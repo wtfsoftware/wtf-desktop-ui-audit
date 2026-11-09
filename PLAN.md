@@ -523,7 +523,7 @@ public static byte[] RenderToBitmap(Control control)
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/ProxyBridgeApp/WinFormsLayoutInspector/main/schema.json",
+  "$schema": "https://raw.githubusercontent.com/your-username/WinFormsLayoutInspector/main/schema.json",
   
   "version": "2.0",
   

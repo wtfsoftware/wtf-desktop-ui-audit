@@ -23,7 +23,7 @@ public class AutoSizeConflictAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description: "Setting both AutoSize=true and a fixed Width is contradictory.",
-        helpLinkUri: "https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/wiki/WFL002");
+        helpLinkUri: "https://github.com/your-username/WinFormsLayoutInspector/wiki/WFL002");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 

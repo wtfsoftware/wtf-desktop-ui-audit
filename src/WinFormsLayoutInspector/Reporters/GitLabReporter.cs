@@ -103,7 +103,7 @@ public static class GitLabReporter
         public string Name { get; set; } = "";
 
         [JsonPropertyName("url")]
-        public string? Url { get; set; } = "https://github.com/ProxyBridgeApp/WinFormsLayoutInspector";
+        public string? Url { get; set; } = "https://github.com/your-username/WinFormsLayoutInspector";
 
         [JsonPropertyName("version")]
         public string Version { get; set; } = "";

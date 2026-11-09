@@ -12,7 +12,7 @@
     <Title>WinForms Layout Inspector CLI</Title>
     <Description>CLI tool for WinForms layout validation. Check, fix, and report layout issues.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ProxyBridgeApp/WinFormsLayoutInspector</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/your-username/WinFormsLayoutInspector</PackageProjectUrl>
     <PackageTags>winforms;layout;testing;inspect;cli;dotnet;roslyn;ci-cd</PackageTags>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>winformslint</ToolCommandName>

@@ -9,7 +9,7 @@
     <Title>WinForms Layout Inspector - WPF</Title>
     <Description>WPF inspector and layout rules for the WinForms Layout Inspector headless UI testing framework. Extends layout validation to WPF applications.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ProxyBridgeApp/WinFormsLayoutInspector</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/your-username/WinFormsLayoutInspector</PackageProjectUrl>
     <PackageTags>winforms;wpf;layout;testing;inspect;dotnet;ui</PackageTags>
     <Summary>WPF inspector for the WinForms Layout Inspector headless UI testing framework</Summary>
   </PropertyGroup>

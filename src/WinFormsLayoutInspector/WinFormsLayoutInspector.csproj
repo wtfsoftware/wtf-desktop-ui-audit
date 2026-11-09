@@ -12,7 +12,7 @@
     <Title>WinForms Layout Inspector</Title>
     <Description>Automated layout validation for WinForms applications. Headless checker, Roslyn analyzers, and CLI tool.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ProxyBridgeApp/WinFormsLayoutInspector</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/your-username/WinFormsLayoutInspector</PackageProjectUrl>
     <PackageTags>winforms;layout;testing;inspect;dotnet</PackageTags>
     <IsPackable>true</IsPackable>
     <InternalsVisibleTo>WinFormsLayoutInspector.Tests</InternalsVisibleTo>

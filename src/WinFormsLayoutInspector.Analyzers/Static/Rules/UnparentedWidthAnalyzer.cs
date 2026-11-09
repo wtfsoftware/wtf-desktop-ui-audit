@@ -25,7 +25,7 @@ public class UnparentedWidthAnalyzer : DiagnosticAnalyzer
         isEnabledByDefault: true,
         description: "Setting Width = parent.Width - X in a constructor reads parent.Width when it is 0. " +
             "Use Anchor or a layout event handler instead.",
-        helpLinkUri: "https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/wiki/WFL001");
+        helpLinkUri: "https://github.com/your-username/WinFormsLayoutInspector/wiki/WFL001");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 

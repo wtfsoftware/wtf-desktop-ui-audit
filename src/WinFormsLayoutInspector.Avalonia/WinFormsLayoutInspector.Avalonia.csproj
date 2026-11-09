@@ -9,7 +9,7 @@
     <Title>WinForms Layout Inspector - Avalonia</Title>
     <Description>Avalonia inspector and layout rules for the WinForms Layout Inspector headless UI testing framework. Extends layout validation to Avalonia applications.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ProxyBridgeApp/WinFormsLayoutInspector</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/your-username/WinFormsLayoutInspector</PackageProjectUrl>
     <PackageTags>winforms;avalonia;layout;testing;inspect;dotnet;ui</PackageTags>
     <Summary>Avalonia inspector for the WinForms Layout Inspector headless UI testing framework</Summary>
   </PropertyGroup>

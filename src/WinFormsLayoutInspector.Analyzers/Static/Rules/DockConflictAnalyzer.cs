@@ -23,7 +23,7 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         description: "A control with Dock=Fill nested inside another with Dock=Fill creates ambiguous layout.",
-        helpLinkUri: "https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/wiki/WFL003");
+        helpLinkUri: "https://github.com/your-username/WinFormsLayoutInspector/wiki/WFL003");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 

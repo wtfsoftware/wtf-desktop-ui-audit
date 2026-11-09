@@ -1,6 +1,6 @@
 # WinForms Layout Inspector
 
-[![Build, Test & Layout Check](https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/actions/workflows/ci.yml/badge.svg)](https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/actions/workflows/ci.yml)
+[![Build, Test & Layout Check](https://github.com/your-username/WinFormsLayoutInspector/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/WinFormsLayoutInspector/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/8.0)
 

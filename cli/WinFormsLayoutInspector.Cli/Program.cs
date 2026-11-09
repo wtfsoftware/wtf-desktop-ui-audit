@@ -552,7 +552,7 @@ class Program
     /// </summary>
     static int CmdSchema()
     {
-        Console.WriteLine("https://raw.githubusercontent.com/ProxyBridgeApp/WinFormsLayoutInspector/main/schema.json");
+        Console.WriteLine("https://raw.githubusercontent.com/your-username/WinFormsLayoutInspector/main/schema.json");
         return 0;
     }
 

@@ -51,5 +51,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SnapshotTester: capture/compare/update with diff overlay
 - 152 MSTest unit tests
 
-[1.1.0]: https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/releases/tag/v1.0.0
+[1.1.0]: https://github.com/your-username/WinFormsLayoutInspector/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/your-username/WinFormsLayoutInspector/releases/tag/v1.0.0

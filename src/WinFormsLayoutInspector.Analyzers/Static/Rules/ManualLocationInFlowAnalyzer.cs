@@ -23,7 +23,7 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         description: "A control with explicit Location inside a FlowLayoutPanel will have its Location ignored.",
-        helpLinkUri: "https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/wiki/WFL005");
+        helpLinkUri: "https://github.com/your-username/WinFormsLayoutInspector/wiki/WFL005");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 

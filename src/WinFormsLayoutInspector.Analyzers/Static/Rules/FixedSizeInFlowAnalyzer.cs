@@ -23,7 +23,7 @@ public class FixedSizeInFlowAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         description: "A control with fixed Width inside a TopDown FlowLayoutPanel will have its Width ignored.",
-        helpLinkUri: "https://github.com/ProxyBridgeApp/WinFormsLayoutInspector/wiki/WFL004");
+        helpLinkUri: "https://github.com/your-username/WinFormsLayoutInspector/wiki/WFL004");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 
