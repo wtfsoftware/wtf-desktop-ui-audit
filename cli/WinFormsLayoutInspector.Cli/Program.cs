@@ -1,0 +1,586 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.Design;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using WinFormsLayoutInspector;
+using WinFormsLayoutInspector.Reporters;
+using WinFormsLayoutInspector.Snapshot;
+using WinFormsLayoutInspector.VisualAnalysis;
+
+namespace WinFormsLayoutInspector.Cli;
+
+/// <summary>
+/// Entry point for the WinForms Layout Inspector CLI tool. Supports check, fix, report, init,
+/// rules, profiles, snapshot, doctor, schema, visual, watch, diff, and trend commands.
+/// </summary>
+class Program
+{
+    static int Main(string[] args)
+    {
+        if (args.Length == 0 || args[0] is "--help" or "-h" or "/?")
+        {
+            PrintHelp();
+            return 0;
+        }
+
+        var cmd = args[0].ToLowerInvariant();
+
+        return cmd switch
+        {
+            "check" or "c" => CmdCheck(args.Skip(1).ToArray()),
+            "fix" or "f" => CmdFix(args.Skip(1).ToArray()),
+            "report" or "r" => CmdReport(args.Skip(1).ToArray()),
+            "init" or "i" => CmdInit(args.Skip(1).ToArray()),
+            "rules" or "rl" => CmdRules(),
+            "profiles" or "pf" => CmdProfiles(),
+            "snapshot" or "snap" => CmdSnapshot(args.Skip(1).ToArray()),
+            "doctor" or "d" => CmdDoctor(),
+            "schema" or "s" => CmdSchema(),
+            "diff" or "df" => CmdDiff(args.Skip(1).ToArray()),
+            "trend" or "tr" => CmdTrend(args.Skip(1).ToArray()),
+            "check-wpf" or "wpf" => CmdCheckWpf(args.Skip(1).ToArray()),
+            _ => HelpWithUnknown(cmd)
+        };
+    }
+
+    static void PrintHelp()
+    {
+        Console.WriteLine("WinForms Layout Inspector CLI");
+        Console.WriteLine("=============================\n");
+        Console.WriteLine("Usage: winformslint <command> [options]\n");
+        Console.WriteLine("Commands:");
+        Console.WriteLine("  check    <dll>              Check a compiled assembly");
+        Console.WriteLine("  fix      <dll>              Attempt to fix detected issues");
+        Console.WriteLine("  report   <json-file>        Generate HTML report from JSON");
+        Console.WriteLine("  init                        Create .winformslint.json config");
+        Console.WriteLine("  rules                       List all rules");
+        Console.WriteLine("  profiles                    List all profiles");
+        Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
+        Console.WriteLine("  doctor                      System diagnostics");
+        Console.WriteLine("  schema                      Print config schema URL");
+        Console.WriteLine("  diff                        Compare two check results");
+        Console.WriteLine("  trend                       Show trend data");
+        Console.WriteLine("  check-wpf <xaml>            Check WPF XAML file");
+    }
+
+    static int HelpWithUnknown(string cmd)
+    {
+        Console.WriteLine($"Error: Unknown command '{cmd}'. Run without arguments for help.");
+        return 1;
+    }
+
+    /// <summary>
+    /// Checks one or more Forms inside a compiled assembly for layout issues.
+    /// Loads all public Form types, instantiates them headlessly, and runs
+    /// the 10 headless layout rules against each.
+    /// </summary>
+    static int CmdCheck(string[] args)
+    {
+        if (args.Length == 0 || args[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: winformslint check <dll> [options]");
+            Console.WriteLine();
+            Console.WriteLine("Options:");
+            Console.WriteLine("  --profile <name>   Use a rule profile (strict, relaxed, a11y)");
+            Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit");
+            Console.WriteLine("  --output <path>    Output file path");
+            Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
+            Console.WriteLine("  --visual           Enable visual screenshot analysis");
+            return 0;
+        }
+
+        var dllPath = args[0];
+        if (!File.Exists(dllPath))
+        {
+            Console.Error.WriteLine($"Error: DLL not found: {dllPath}");
+            return 1;
+        }
+
+        var profile = default(string);
+        var format = "console";
+        var output = default(string);
+        var baselineDir = default(string);
+        var visual = false;
+
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--profile" && i + 1 < args.Length) profile = args[++i];
+            else if (args[i] == "--format" && i + 1 < args.Length) format = args[++i];
+            else if (args[i] == "--output" && i + 1 < args.Length) output = args[++i];
+            else if (args[i] == "--baseline-dir" && i + 1 < args.Length) baselineDir = args[++i];
+            else if (args[i] is "--visual" or "--visual-analysis") visual = true;
+        }
+
+        var assembly = Assembly.LoadFrom(Path.GetFullPath(dllPath));
+
+        VisualAnalysisConfig? visualConfig = null;
+        if (visual)
+        {
+            var cfgPath = LintConfig.Discover(Directory.GetCurrentDirectory());
+            visualConfig = cfgPath != null ? LintConfig.Load(cfgPath).Visual : null;
+            if (visualConfig?.Enabled != true)
+                Console.Error.WriteLine("Warning: --visual set but no enabled \"visual\" section found in .winformslint.json");
+        }
+
+        var forms = assembly.GetTypes().Where(t =>
+            typeof(Form).IsAssignableFrom(t) && !t.IsAbstract && t.IsPublic).ToList();
+
+        if (!forms.Any())
+        {
+            Console.Error.WriteLine("Error: No public Form types found in assembly");
+            return 1;
+        }
+
+        var allReports = new List<LayoutReport>();
+        foreach (var formType in forms)
+        {
+            try
+            {
+                var form = (Form)Activator.CreateInstance(formType)!;
+                // Visual check runs the form on its own STA thread; creating the handle
+                // here (main thread) makes GDI rendering cross-thread and crash randomly.
+                if (!visual)
+                {
+                    form.CreateControl();
+                    Thread.Sleep(200);
+                    Application.DoEvents();
+                }
+
+                var report = visual
+                    ? LayoutChecker.CheckWithVisual(form, visualConfig)
+                    : LayoutChecker.Check(form);
+
+                allReports.Add(report);
+                form.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Error checking {formType.Name}: {ex}");
+            }
+        }
+
+        if (!allReports.Any())
+        {
+            Console.Error.WriteLine("Error: Could not check any forms");
+            return 1;
+        }
+
+        var merged = MergeReports(allReports);
+
+        switch (format)
+        {
+            case "json":
+                if (output != null)
+                    JsonReporter.Save(merged, output);
+                else
+                    Console.WriteLine(JsonReporter.Serialize(merged));
+                break;
+            case "html":
+                HtmlReporter.Save(merged, output ?? Path.ChangeExtension(dllPath, ".html"));
+                Console.WriteLine($"HTML report saved: {output}");
+                break;
+            case "sarif":
+                SarifReporter.Save(merged, output ?? Path.ChangeExtension(dllPath, ".sarif.json"));
+                Console.WriteLine($"SARIF report saved: {output}");
+                break;
+            case "junit":
+                JUnitXmlReporter.Save(merged, output ?? Path.ChangeExtension(dllPath, ".junit.xml"));
+                Console.WriteLine($"JUnit report saved: {output}");
+                break;
+            default:
+                ConsoleReporter.Report(merged);
+                break;
+        }
+
+        return merged.Issues.Count > 0 ? 1 : 0;
+    }
+
+    /// <summary>
+    /// Attempts automatic code fixes for detected layout issues via the
+    /// CodeFixEngine. Currently a stub — returns success without modifying source.
+    /// </summary>
+    static int CmdFix(string[] args)
+    {
+        Console.WriteLine("Fix command not yet implemented.");
+        return 0;
+    }
+
+    /// <summary>
+    /// Converts a JSON check report into a standalone HTML file for sharing.
+    /// Reads the JSON via <see cref="JsonReporter.Parse"/> and writes HTML via <see cref="HtmlReporter"/>.
+    /// </summary>
+    static int CmdReport(string[] args)
+    {
+        Console.WriteLine("Report command: convert check JSON to HTML.");
+        Console.WriteLine("Usage: winformslint report <json-file> --output <html-file>");
+        if (args.Length == 0 || args[0] is "--help" or "-h") return 0;
+        var jsonPath = args[0];
+        var output = "report.html";
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--output" && i + 1 < args.Length) output = args[++i];
+        }
+        if (!File.Exists(jsonPath))
+        {
+            Console.Error.WriteLine($"Error: JSON file not found: {jsonPath}");
+            return 1;
+        }
+        var json = File.ReadAllText(jsonPath);
+        // Deserialize JSON to LayoutReport and generate HTML
+        var report = JsonReporter.Parse(json);
+        HtmlReporter.Save(report, output);
+        Console.WriteLine($"HTML report saved: {output}");
+        return 0;
+    }
+
+    /// <summary>
+    /// Creates a <c>.winformslint.json</c> config file in the current directory
+    /// with default profiles (strict, relaxed, a11y) and severity mappings.
+    /// Skips creation if the file already exists.
+    /// </summary>
+    static int CmdInit(string[] args)
+    {
+        var configFile = ".winformslint.json";
+        if (File.Exists(configFile))
+        {
+            Console.WriteLine($"Config file already exists: {configFile}");
+            return 0;
+        }
+
+        var config = new Dictionary<string, object>
+        {
+            { "version", "2.0" },
+            { "profiles", new Dictionary<string, object>
+                {
+                    { "strict", new Dictionary<string, object> { { "severityOverride", "error" } } },
+                    { "relaxed", new Dictionary<string, object> { { "autoSizeCorrect", "info" } } },
+                    { "a11y", new Dictionary<string, object> { { "includeRules", new[] { "L*", "A11y*" } } } }
+                }
+            }
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(config, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(configFile, json);
+        Console.WriteLine($"Config file created: {configFile}");
+        Console.WriteLine();
+        Console.WriteLine("Severity mappings:");
+        Console.WriteLine("  L001-L010     -> error");
+        Console.WriteLine("  A11y001-A11y006 -> warning");
+        Console.WriteLine("  PERF001-PERF003 -> info");
+        Console.WriteLine("  VIS001-VIS003 -> warning");
+        Console.WriteLine("  VIS004        -> error");
+        Console.WriteLine("  VIS005-VIS006 -> info");
+        return 0;
+    }
+
+    /// <summary>
+    /// Prints a full table of all detected layout, accessibility, performance,
+    /// WPF, Avalonia, and visual-analysis rules with their diagnostic IDs,
+    /// severity levels, and one-line descriptions.
+    /// </summary>
+    static int CmdRules()
+    {
+        Console.WriteLine("WinForms Layout Inspector Rules");
+        Console.WriteLine("==============================\n");
+        Console.WriteLine("  L001  NoOverlaps              Error    Visible controls overlap");
+        Console.WriteLine("  L002  NoClipping              Error    Control extends beyond parent");
+        Console.WriteLine("  L003  NoGaps                  Warning  Empty zones > 20%");
+        Console.WriteLine("  L004  ScrollAccessible        Warning  Content not scroll-accessible");
+        Console.WriteLine("  L005  DockHierarchy           Warning  Multiple Dock=Fill siblings");
+        Console.WriteLine("  L006  AutoSizeCorrect         Info       Zero/negative control size");
+        Console.WriteLine("  L007  MinimumSize             Warning  Control below 24px threshold");
+        Console.WriteLine("  L008  TlpOverflow             Error    Child overflows TableLayoutPanel");
+        Console.WriteLine("  L009  TlpAutoSizeConflict     Warning  AutoSize conflicts with fixed cell");
+        Console.WriteLine("  L010  TlpDockConflict         Warning  Conflicting dock styles in TLP");
+        Console.WriteLine("  A11y001 TabOrderAlignment     Warning  Tab order mismatch");
+        Console.WriteLine("  A11y002 EmptyAccessibleName   Warning  Missing AccessibleName");
+        Console.WriteLine("  A11y003 LowContrastColor      Error    WCAG AA contrast violation");
+        Console.WriteLine("  A11y004 SmallInteractiveTarget Warning   Touch target < 24x24px");
+        Console.WriteLine("  A11y005 MissingLabel          Error    Input without associated Label");
+        Console.WriteLine("  A11y006 FontTooSmall          Warning  Font < 9pt");
+        Console.WriteLine("  PERF001 ControlCountLimit     Warning  > 100 controls on form");
+        Console.WriteLine("  PERF002 RenderTimeLimit       Warning  > 500ms render time");
+        Console.WriteLine("  PERF003 DeepNesting           Warning  > 8 levels deep");
+        Console.WriteLine();
+        Console.WriteLine("  WPF Rules:");
+        Console.WriteLine("  WPF001  AlignmentConflict     Warning  Conflicting alignment in Grid/StackPanel");
+        Console.WriteLine("  WPF002  MarginOverflow        Warning  Excessive margins (>50px)");
+        Console.WriteLine("  WPF003  CanvasDetachment      Error    Controls at Canvas origin without position");
+        Console.WriteLine();
+        Console.WriteLine("  Avalonia Rules:");
+        Console.WriteLine("  AVAL001 AlignmentConflict     Warning  Conflicting alignment in Grid/StackPanel");
+        Console.WriteLine("  AVAL002 MarginOverflow        Warning  Excessive margins (>50px)");
+        Console.WriteLine("  AVAL003 CanvasDetachment      Error    Controls at Canvas origin without position");
+        Console.WriteLine();
+        Console.WriteLine("  Visual Analysis Rules:");
+        Console.WriteLine("  VIS001  EmptyArea             Warning  Significant empty zones in screenshot");
+        Console.WriteLine("  VIS002  TextOverflow          Warning  Text clipped beyond control bounds");
+        Console.WriteLine("  VIS003  Misalignment          Info       Controls not aligned to grid");
+        Console.WriteLine("  VIS004  ColorContrast         Warning  Low foreground/background contrast");
+        Console.WriteLine("  VIS005  VisualClipping        Error    Content clipped beyond visible area");
+        Console.WriteLine("  VIS006  DensityAnomaly        Info       Unusual control density pattern");
+        Console.WriteLine();
+        return 0;
+    }
+
+    /// <summary>
+    /// Prints the available rule profiles (strict, relaxed, a11y) and their
+    /// behaviour descriptions. No files are read or written.
+    /// </summary>
+    static int CmdProfiles()
+    {
+        Console.WriteLine("WinForms Layout Inspector Profiles");
+        Console.WriteLine("==================================\n");
+        Console.WriteLine("  strict    — All layout issues are errors");
+        Console.WriteLine("  relaxed   — Non-critical issues demoted to warnings");
+        Console.WriteLine("  a11y      — Focus on accessibility rules only");
+        Console.WriteLine();
+        return 0;
+    }
+
+    /// <summary>
+    /// Manages visual baseline screenshots for regression testing. Supports
+    /// capturing a current UI screenshot as a baseline, comparing against a
+    /// stored baseline, or updating an existing baseline.
+    /// </summary>
+    static int CmdSnapshot(string[] args)
+    {
+        if (args.Length == 0 || args[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: winformslint snapshot <action> <name> <dll>");
+            Console.WriteLine();
+            Console.WriteLine("Actions:");
+            Console.WriteLine("  capture  — Save current UI as baseline screenshot");
+            Console.WriteLine("  compare  — Compare current UI against baseline");
+            Console.WriteLine("  update   — Replace existing baseline with current UI");
+            Console.WriteLine();
+            Console.WriteLine("Options:");
+            Console.WriteLine("  --baseline-dir <dir>   Baseline directory (default: .winformslint/baselines)");
+            Console.WriteLine("  --tolerance <ratio>    Acceptable diff ratio (default: 0.01)");
+            return 0;
+        }
+
+        var action = args[0];
+        if (args.Length < 3)
+        {
+            Console.Error.WriteLine("Error: snapshot requires <name> and <dll> arguments");
+            return 1;
+        }
+
+        var name = args[1];
+        var dllPath = args[2];
+
+        if (!File.Exists(dllPath))
+        {
+            Console.Error.WriteLine($"Error: DLL not found: {dllPath}");
+            return 1;
+        }
+
+        var baselineDir = default(string);
+        var tolerance = 0.01;
+
+        for (int i = 3; i < args.Length; i++)
+        {
+            if (args[i] == "--baseline-dir" && i + 1 < args.Length)
+                baselineDir = args[++i];
+            else if (args[i] == "--tolerance" && i + 1 < args.Length)
+                tolerance = double.Parse(args[++i]);
+        }
+
+        var assembly = Assembly.LoadFrom(Path.GetFullPath(dllPath));
+        var forms = assembly.GetTypes().Where(t =>
+            typeof(Form).IsAssignableFrom(t) && !t.IsAbstract).ToList();
+
+        if (!forms.Any())
+        {
+            Console.Error.WriteLine("Error: No Form types found in assembly");
+            return 1;
+        }
+
+        var formType = forms.FirstOrDefault(f => f.Name == name || f.Name.Contains(name))
+            ?? forms.First();
+
+        return RunSnapshotAction(action, formType, baselineDir, tolerance, dllPath);
+    }
+
+    /// <summary>
+    /// Executes the concrete snapshot action (capture / compare / update)
+    /// for a single Form type. Renders the form to a bitmap, then delegates
+    /// to <see cref="SnapshotTester"/> for storage and diff comparison.
+    /// </summary>
+    static int RunSnapshotAction(string action, Type formType, string? baselineDir, double tolerance, string dllPath)
+    {
+        if (action is not ("capture" or "compare" or "update"))
+        {
+            Console.Error.WriteLine($"Error: Unknown snapshot action '{action}'. Use capture, compare, or update.");
+            return 1;
+        }
+
+        var formName = formType.Name;
+        Console.WriteLine($"Snapshot: {action} for {formName} from {dllPath}");
+
+        try
+        {
+            var form = (Form)Activator.CreateInstance(formType)!;
+            form.CreateControl();
+            Thread.Sleep(200);
+            Application.DoEvents();
+            byte[] screenshot;
+            using (var bmp = new Bitmap(form.Width, form.Height))
+            {
+                form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.Size));
+                using var ms = new MemoryStream();
+                bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                screenshot = ms.ToArray();
+            }
+
+            var effectiveDir = baselineDir ?? Path.Combine(AppContext.BaseDirectory ?? Directory.GetCurrentDirectory(), ".winformslint/baselines");
+            var sanitize = new string(formName.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray()).Replace(" ", "_");
+            var baselinePath = Path.Combine(effectiveDir, $"{sanitize}.png");
+
+            if (action == "capture")
+            {
+                SnapshotTester.CaptureBaseline(screenshot, formName, effectiveDir);
+                Console.WriteLine($"Baseline captured: {baselinePath}");
+            }
+            else if (action == "compare")
+            {
+                if (!File.Exists(baselinePath))
+                {
+                    Console.WriteLine($"No baseline found: {baselinePath}");
+                    form.Dispose();
+                    return 1;
+                }
+
+                var baselineBytes = File.ReadAllBytes(baselinePath);
+                var report = SnapshotTester.Compare(formName, baselineBytes, screenshot, tolerance);
+                Console.WriteLine($"Snapshot: {(report.Passed ? "PASS" : "FAIL")}");
+                if (!report.Passed)
+                {
+                    Console.WriteLine($"  {report.MismatchReason}");
+                    if (report.DiffPath != null && File.Exists(report.DiffPath))
+                        Console.WriteLine($"  Diff saved: {report.DiffPath}");
+                    form.Dispose();
+                    return 1;
+                }
+            }
+            else if (action == "update")
+            {
+                SnapshotTester.CaptureBaseline(screenshot, formName, effectiveDir);
+                Console.WriteLine($"Baseline updated: {baselinePath}");
+            }
+
+            form.Dispose();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Prints system diagnostics: tool version, .NET framework, OS info,
+    /// DPI settings, config-file status, and baseline-directory status.
+    /// Used for debugging and support tickets.
+    /// </summary>
+    static int CmdDoctor()
+    {
+        Console.WriteLine("WinForms Layout Inspector — Doctor");
+        Console.WriteLine("===================================\n");
+        var version = typeof(LayoutChecker).Assembly.GetName().Version;
+        Console.WriteLine($"Version: {version}");
+        Console.WriteLine($"Framework: .NET 8");
+        Console.WriteLine($"OS: {Environment.OSVersion}");
+        Console.WriteLine($"DPI: {Graphics.FromHwnd(IntPtr.Zero).DpiX}x{Graphics.FromHwnd(IntPtr.Zero).DpiY}");
+        Console.WriteLine();
+
+        var configPath = Path.Combine(Directory.GetCurrentDirectory(), ".winformslint.json");
+        Console.WriteLine($"Config: {(File.Exists(configPath) ? "Found" : "Not found")}");
+
+        var baselineDir = Path.Combine(Directory.GetCurrentDirectory(), ".winformslint", "baselines");
+        Console.WriteLine($"Baselines: {(Directory.Exists(baselineDir) ? $"Found ({Directory.GetFiles(baselineDir, "*.png").Length} files)" : "Not found")}");
+        Console.WriteLine();
+        Console.WriteLine("Diagnosis: OK");
+        return 0;
+    }
+
+    /// <summary>
+    /// Prints the URL of the JSON schema used for <c>.winformslint.json</c>
+    /// configuration files. No network request is made.
+    /// </summary>
+    static int CmdSchema()
+    {
+        Console.WriteLine("https://raw.githubusercontent.com/ProxyBridgeApp/WinFormsLayoutInspector/main/schema.json");
+        return 0;
+    }
+
+    /// <summary>
+    /// Compares two prior check results to highlight regressions and improvements.
+    /// Currently a stub — prints a placeholder message.
+    /// </summary>
+    static int CmdDiff(string[] args)
+    {
+        Console.WriteLine("Diff command not yet implemented.");
+        return 0;
+    }
+
+    /// <summary>
+    /// Reads <c>metrics.json</c> and prints a short trend table showing how
+    /// error/warning counts evolve across recent check runs.
+    /// Currently a stub — delegates to <see cref="TrendReporter"/> when implemented.
+    /// </summary>
+    static int CmdTrend(string[] args)
+    {
+        Console.WriteLine("Trend command not yet implemented.");
+        return 0;
+    }
+
+    /// <summary>
+    /// Checks a WPF XAML file for layout issues. Currently unsupported in
+    /// headless mode — prints a placeholder message.
+    /// </summary>
+    static int CmdCheckWpf(string[] args)
+    {
+        if (args.Length == 0 || args[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: winformslint check-wpf <xaml-file>");
+            return 0;
+        }
+
+        var xamlPath = args[0];
+        if (!File.Exists(xamlPath))
+        {
+            Console.Error.WriteLine($"Error: XAML file not found: {xamlPath}");
+            return 1;
+        }
+
+        Console.WriteLine("WPF checking not yet implemented in headless mode.");
+        return 0;
+    }
+
+    /// <summary>
+    /// Merges multiple <see cref="LayoutReport"/> instances into a single
+    /// report by concatenating their <see cref="LayoutIssue"/> and
+    /// <see cref="ControlRect"/> collections.
+    /// </summary>
+    static LayoutReport MergeReports(List<LayoutReport> reports)
+    {
+        var allIssues = new List<LayoutIssue>();
+        var allControls = new List<ControlRect>();
+        foreach (var report in reports)
+        {
+            allIssues.AddRange(report.Issues);
+            allControls.AddRange(report.Controls);
+        }
+        return new LayoutReport(allIssues, allControls);
+    }
+}

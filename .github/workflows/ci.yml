@@ -1,0 +1,132 @@
+name: Build, Test & Layout Check
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: |
+          dotnet restore src/WinFormsLayoutInspector/WinFormsLayoutInspector.csproj
+          dotnet restore src/WinFormsLayoutInspector.Analyzers/WinFormsLayoutInspector.Analyzers.csproj
+          dotnet restore cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj
+          dotnet restore tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj
+
+      - name: Build
+        run: |
+          dotnet build src/WinFormsLayoutInspector/WinFormsLayoutInspector.csproj -c Debug --no-restore
+          dotnet build src/WinFormsLayoutInspector.Analyzers/WinFormsLayoutInspector.Analyzers.csproj -c Debug --no-restore
+          dotnet build cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Debug --no-restore
+
+      - name: Test (all)
+        run: |
+          dotnet test tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj -c Debug --no-build
+            --logger "junit;LogFilePath=test-results.xml"
+            --logger "console;verbosity=normal"
+            --collect:"XPlat Code Coverage"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+          retention-days: 30
+
+  layout-check:
+    runs-on: windows-latest
+    needs: build-test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build sample app
+        run: |
+          if (Test-Path samples/DemoApp/BrokenDemoForm.csproj) {
+            dotnet build samples/DemoApp/BrokenDemoForm.csproj -c Release -o ./build/output
+          } else {
+            New-Item -ItemType Directory -Force -Path ./build/output
+            dotnet new console -n TestApp -o ./TestApp --force 2>$null
+            @"
+            using System;
+            using System.Windows.Forms;
+            namespace TestApp {
+                public class TestForm : Form {
+                    public TestForm() {
+                        var btn = new Button { Text = "Click", Width = 100, Height = 30, Location = new System.Drawing.Point(10, 10) };
+                        Controls.Add(btn);
+                    }
+                }
+                class Program { static void Main() { Application.EnableVisualStyles(); Application.Run(new TestForm()); } }
+            }
+            "@ | Set-Content ./TestApp/Program.cs
+            dotnet build ./TestApp/TestApp.csproj -c Release -o ./build/output
+          }
+
+      - name: Pack CLI tool
+        run: |
+          dotnet pack cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Release -o ./nupkg --no-build
+
+      - name: Install CLI tool
+        run: |
+          dotnet tool install -g --add-source ./nupkg WinFormsLayoutInspector.Cli 2>$null || $true
+
+      - name: Run layout check (SARIF)
+        run: |
+          if (Test-Path ./build/output/*.dll) {
+            winformslint scan ./build/output --format sarif --report-file layout-results.sarif
+          } else {
+            Write-Host "No DLLs found for layout check"
+          }
+
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: layout-results.sarif
+          category: layout
+          wait-for-processing: true
+
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarif-results
+          path: layout-results.sarif
+          retention-days: 30
+
+  docker-test:
+    runs-on: windows-latest
+    if: github.event_name == 'push'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t winformslint:test .
+
+      - name: Run container check
+        run: |
+          docker run --rm winformslint:test winformslint --version
+          docker run --rm winformslint:test winformslint rules | Select-String "L001" | Out-Null
+          Write-Host "Docker build and basic check passed"

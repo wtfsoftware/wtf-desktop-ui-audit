@@ -1,0 +1,94 @@
+root = true
+
+[**]
+charset = utf-8-bom
+
+[*.cs]
+# Indentation
+indent_size = 4
+indent_style = space
+end_of_line = crlf
+
+# New line preferences
+dotnet_style_empty_constructor_initializer = never:silent
+dotnet_style_explicit_tuple_names = true:silent
+dotnet_style_nested_braces_nestedParentheses = false:silent
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_coalesce_expression = false:suggestion
+dotnet_style_object_creation = always:silent
+dotnet_style_prefer_method_group = true:suggestion
+dotnet_style_prefer_compound_assignment = true:suggestion
+dotnet_style_prefer_simplified_boolean_expression = true:suggestion
+dotnet_style_prefer_simplified_invocation = true:suggestion
+dotnet_style_prefer_async_methods = true:suggestion
+
+# Parameter preferences
+dotnet_style_parameter_name_description_on_use = false:silent
+dotnet_style_readonly_field = true:suggestion
+csharp_style_readonly_field = true:suggestion
+csharp_style_inferred_tuple_entry_name = true:suggestion
+csharp_style_inferred_readonly_member = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_never_use_tuple_replace = true:silent
+
+# Expression-level preferences
+csharp_style_expression_bodied_methods = false:none:silent
+csharp_style_expression_bodied_constructors = false:none:silent
+csharp_style_expression_bodied_properties = true:silent
+csharp_style_expression_binded_index_operators = true:suggestion
+csharp_style_expression_bodied_lambdas = true:suggestion
+csharp_style_expression_bodied_accessors = true:silent
+
+# Space preferences
+csharp_prefer_bias_in_for_loop = true:silent
+csharp_style_deconstructed_variable_declaration = true:suggestion
+csharp_space_around_declaration_statements = false:silent
+csharp_space_after_colon_in_inheritance_clause:always = true
+csharp_space_after_comma = true
+csharp_space_after_dot = true
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_after_semicolon_in_for_statement = true
+csharp_space_around_declaration_statements = false:silent
+csharp_space_before_colon_in_inheritance_clause:always = true
+csharp_space_before_comma = true
+csharp_space_before_dot = true
+csharp_space_before_semicolon_in_for_statement = true
+csharp_space_between_empty_square_brackets = false
+csharp_space_between_square_brackets = false
+
+# Organize imports
+dotnet_sort_system_directives_first = true
+dotnet_namespace_match = prefix_match:silent
+import_sorting:file_namespace = none:none
+
+# Code cleanliness
+trim_trailing_whitespace = true
+cleanup_unused_usings = true
+cleanup_private_field_preferages = true
+organize_imports = true
+
+# Naming conventions
+dotnet_naming_rule.interface_should_begin_with_i.severity = warning
+dotnet_naming_rule.interface_should_begin_with_i.symbols = interface
+dotnet_naming_rule.interface_should_begin_with_i.style = begins_with_i
+dotnet_naming_rule.interface.should_begin_with_i.symbols.interface.pattern = ^I[A-Z]
+dotnet_naming_rule.interface_should_begin_with_i.style.begins_with_i.begins_with = I
+
+dotnet_naming_symbols.interface.applicable_accessibility = public
+dotnet_naming_symbols.interface.applicable_kinds = interface
+dotnet_naming_symbols.interface.style = begins_with_i
+
+dotnet_naming_rule.public_members_documented.severity = suggestion
+dotnet_naming_rule.public_members_documented.symbols = public_members
+dotnet_naming_rule.public_members_documented.style = pascal_case
+dotnet_naming_symbols.public_members.applicable_accessibility = public
+dotnet_naming_symbols.public_members.applicable_kinds = class, struct, interface, enum, field, property, method, event
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+[*.csproj]
+csharp_space_around_declaration_statements = false:silent
+
+[*.csproj]
+indent_size = 4
+indent_style = space

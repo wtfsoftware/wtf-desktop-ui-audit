@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <CollectCoverage>true</CollectCoverage>
+    <CoverletOutputFormat>opencover</CoverletOutputFormat>
+    <CoverletOutput>$(MSBuildThisFileDirectory)coverage\coverage.opencover.xml</CoverletOutput>
+    <CoverletMergeWith>$(MSBuildThisFileDirectory)coverage\coverage.opencover.xml</CoverletMergeWith>
+    <CoverletMergeByFile>true</CoverletMergeByFile>
+    <Threshold>50</Threshold>
+    <ThresholdType>line</ThresholdType>
+    <ThresholdStat>total</ThresholdStat>
+    <ExcludeByFile>**/Migrations/**,**/Generated/**,**/Program.cs</ExcludeByFile>
+    <ExcludeByAttribute>GeneratedCodeAttribute</ExcludeByAttribute>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis" Version="4.8.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.1.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.1.1" />
+    <PackageReference Include="coverlet.msbuild" Version="6.0.2" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WinFormsLayoutInspector\WinFormsLayoutInspector.csproj" />
+    <ProjectReference Include="..\..\src\WinFormsLayoutInspector.Analyzers\WinFormsLayoutInspector.Analyzers.csproj" />
+    <ProjectReference Include="..\..\cli\WinFormsLayoutInspector.Cli\WinFormsLayoutInspector.Cli.csproj" />
+  </ItemGroup>
+
+</Project>

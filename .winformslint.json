@@ -1,0 +1,15 @@
+{
+  "version": "2.0",
+  "visual": {
+    "enabled": true,
+    "layer": "vision",
+    "vision": {
+      "endpoint": "http://127.0.0.1:12345/v1/chat/completions",
+      "model": "qwen2.5-vl-3b-ui-grounding@f16",
+      "timeout_seconds": 25,
+      "questions": [
+        "Are there any visually overlapping UI elements?"
+      ]
+    }
+  }
+}
