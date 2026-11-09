@@ -1,34 +1,16 @@
-# ============================================
-# WinForms Layout Inspector — Docker Image
-# ============================================
-# Multi-stage build for scanning WinForms assemblies
-# Note: Layout checking requires Windows runtime (WinForms).
-# This image is optimized for: building, testing, and CLI operations.
-# ============================================
+# WinForms layout checking instantiates real controls, so this image must be a
+# Windows container. Build and run with Docker Desktop switched to Windows
+# containers mode. GitHub-hosted runners only build Linux images — the image is
+# built manually, not in CI (see .github/workflows/ci.yml).
+#
+#   docker build -t winformslint .
+#   docker run --rm -v C:\path\to\app:C:\app winformslint check C:\app\MyApp.dll
+#
+# The ltsc2022 server-core SDK image includes the Windows Desktop runtime
+# (WinForms/WPF), which runtime-only Windows images do not.
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-base
-WORKDIR /src
-
-# Restore all solutions
-COPY ["WinFormsLayoutInspector.slnx", "."] 2>/dev/null || true
-COPY src/WinFormsLayoutInspector/WinFormsLayoutInspector.csproj src/WinFormsLayoutInspector/
-COPY src/WinFormsLayoutInspector.Analyzers/WinFormsLayoutInspector.Analyzers.csproj src/WinFormsLayoutInspector.Analyzers/
-COPY cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj cli/WinFormsLayoutInspector.Cli/
-COPY tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj tests/WinFormsLayoutInspector.Tests/
-
-RUN dotnet restore
-
-# Copy everything and build
+FROM mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2022
+WORKDIR C:\src
 COPY . .
-
-RUN dotnet build cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Debug --no-restore && \
-    dotnet publish cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Debug -o /app/publish --no-build
-
-# ============================================
-# Runtime stage
-# ============================================
-FROM mcr.microsoft.com/dotnet/runtime:8.0 AS runtime
-WORKDIR /app
-COPY --from=build-base /app/publish .
-
-ENTRYPOINT ["winformslint"]
+RUN dotnet publish cli\WinFormsLayoutInspector.Cli\WinFormsLayoutInspector.Cli.csproj -c Release -o C:\winformslint --nologo
+ENTRYPOINT ["dotnet", "C:\\winformslint\\WinFormsLayoutInspector.Cli.dll"]

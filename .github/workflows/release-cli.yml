@@ -16,7 +16,10 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
+        # .slnx needs SDK 9.0.200+
 
       - name: Publish CLI (win-x64)
         run: dotnet publish cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Release -r win-x64 --self-contained false -o ./cli-publish

@@ -16,7 +16,7 @@ Universal headless UI testing framework for .NET that validates layout correctne
 - **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density).
 - **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
 - **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters.
-- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `diff`, `trend`, `check-wpf`.
+- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`.
 - **Configuration** — `.winformslint.json` v2 with profiles, ignores, severity overrides.
 - **Plugin system** — Register custom rules via `RegisterFromAssembly`.
 
@@ -177,15 +177,15 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
     sarif_file: layout-results.sarif
 ```
 
-### Docker
+### Docker (Windows containers)
+
+Layout checking instantiates real WinForms controls, so the image is a Windows
+container — build it with Docker Desktop in Windows-containers mode:
 
 ```bash
-docker build -t winformslint:test .
-docker run --rm winformslint:test check app.dll --format json
+docker build -t winformslint .
+docker run --rm -v C:\path\to\app:C:\app winformslint check C:\app\MyApp.dll --format json
 ```
-
-> Note: layout checking instantiates real WinForms controls, so a Windows
-> container base (`windowsservercore`) is required at runtime.
 
 ## Code Coverage
 
@@ -204,7 +204,8 @@ MIT — See [LICENSE](LICENSE) for details.
 1. Fork the repository
 2. Create a feature branch
 3. Add tests for new rules/features
-4. Run `dotnet build WinFormsLayoutInspector.slnx` and `dotnet test`
+4. Run `dotnet build WinFormsLayoutInspector.slnx` and
+   `dotnet test tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj`
 5. Submit a pull request
 
 ## Roadmap

@@ -19,7 +19,10 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
+        # 10.0.x last => default SDK (needed to parse .slnx); 8.0 runtime available for tests
 
       - name: Restore solution
         run: dotnet restore WinFormsLayoutInspector.slnx
@@ -37,7 +40,7 @@ jobs:
       - name: Test (all)
         run: >
           dotnet test tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj -c Debug --no-build
-          --logger "junit;LogFilePath=test-results.xml"
+          --logger "trx;LogFileName=test-results.trx"
           --logger "console;verbosity=minimal"
 
       - name: Test (WPF + Avalonia modules)
@@ -50,7 +53,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: test-results.xml
+          path: '**/test-results.trx'
           retention-days: 30
 
   layout-check:
@@ -62,7 +65,9 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Build sample app
         run: |
@@ -96,18 +101,6 @@ jobs:
           path: layout-results.sarif
           retention-days: 30
 
-  docker-test:
-    runs-on: windows-latest
-    if: github.event_name == 'push'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build Docker image
-        run: docker build -t winformslint:test .
-
-      - name: Run container check
-        run: |
-          docker run --rm winformslint:test winformslint --version
-          docker run --rm winformslint:test winformslint rules | Select-String "L001" | Out-Null
-          Write-Host "Docker build and basic check passed"
+  # The Dockerfile targets Windows containers (WinForms needs the Windows desktop
+  # runtime). GitHub-hosted runners only build Linux images, so the image is built
+  # manually with Docker Desktop in Windows-containers mode — see README.
