@@ -1,0 +1,226 @@
+using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Shapes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace WinFormsLayoutInspector.Wpf.Tests;
+
+/// <summary>
+/// Tests for WpfWalker and WpfInspector. WPF has thread affinity, so visual trees
+/// are built and walked on a single STA thread (Sta.Run).
+/// </summary>
+[TestClass]
+public class WpfInspectorTests
+{
+    private static void RunSta(Action action)
+    {
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { error = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        if (!thread.Join(TimeSpan.FromSeconds(60)))
+            Assert.Fail("STA thread timed out");
+        if (error != null)
+            ExceptionDispatchInfo.Capture(error).Throw();
+    }
+
+    [TestMethod]
+    public void Walk_NullRoot_ReturnsEmpty()
+    {
+        RunSta(() =>
+        {
+            Assert.AreEqual(0, WpfWalker.Walk((UIElement)null!).Count);
+        });
+    }
+
+    [TestMethod]
+    public void Walk_StackPanel_ReturnsNamedChildrenWithParents()
+    {
+        RunSta(() =>
+        {
+            var panel = new StackPanel { Name = "sp" };
+            panel.Children.Add(new Button { Name = "btnOk", Content = "OK", Width = 80, Height = 24 });
+            panel.Children.Add(new TextBox { Name = "txtName", Width = 120, Height = 22 });
+
+            var rects = WpfWalker.Walk(panel);
+
+            var ok = rects.FirstOrDefault(r => r.Name == "btnOk");
+            Assert.IsNotNull(ok, "btnOk should be in the walk results");
+            Assert.AreEqual("StackPanel", ok.ParentType);
+            Assert.AreEqual("sp", ok.ParentName);
+            Assert.IsTrue(ok.Bounds.Width >= 80 && ok.Bounds.Height >= 24);
+            Assert.IsTrue(rects.Any(r => r.Name == "txtName"));
+        });
+    }
+
+    [TestMethod]
+    public void Walk_CollapsedChild_IsSkipped()
+    {
+        RunSta(() =>
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(new Button { Name = "visible", Content = "V", Width = 50, Height = 20 });
+            panel.Children.Add(new Button { Name = "hidden", Content = "H", Width = 50, Height = 20, Visibility = Visibility.Collapsed });
+
+            var rects = WpfWalker.Walk(panel);
+
+            Assert.IsTrue(rects.Any(r => r.Name == "visible"));
+            Assert.IsFalse(rects.Any(r => r.Name == "hidden"));
+        });
+    }
+
+    [TestMethod]
+    public void Walk_CanvasPositions_AreCaptured()
+    {
+        RunSta(() =>
+        {
+            var canvas = new Canvas { Width = 300, Height = 200 };
+            var r1 = new Rectangle { Width = 40, Height = 40, Fill = System.Windows.Media.Brushes.Black };
+            var r2 = new Rectangle { Width = 40, Height = 40, Fill = System.Windows.Media.Brushes.Black };
+            Canvas.SetLeft(r1, 100);
+            Canvas.SetTop(r1, 50);
+            canvas.Children.Add(r1);
+            canvas.Children.Add(r2);
+
+            var rects = WpfWalker.Walk(canvas);
+
+            var first = rects.FirstOrDefault(r => r.Type == "Rectangle" && Math.Abs(r.Bounds.X - 100) < 1);
+            Assert.IsNotNull(first, "Rectangle positioned via Canvas.Left should report its X");
+            Assert.AreEqual(100, first.CanvasLeft);
+            Assert.AreEqual(50, first.CanvasTop);
+        });
+    }
+
+    [TestMethod]
+    public void Walk_AutomationNameAndToolTip_AreCaptured()
+    {
+        RunSta(() =>
+        {
+            var panel = new StackPanel();
+            var btn = new Button { Content = "Save", Width = 80, Height = 24, ToolTip = "Save the file" };
+            AutomationProperties.SetName(btn, "Save button");
+            panel.Children.Add(btn);
+
+            var rects = WpfWalker.Walk(panel);
+
+            var saved = rects.First(r => r.AccessibleName == "Save button");
+            Assert.AreEqual("Save the file", saved.ToolTip);
+        });
+    }
+
+    [TestMethod]
+    public void Walk_NestedPanels_DepthIncreases()
+    {
+        RunSta(() =>
+        {
+            var outer = new StackPanel { Name = "outer" };
+            var inner = new StackPanel { Name = "inner" };
+            inner.Children.Add(new Button { Name = "deep", Content = "D", Width = 40, Height = 20 });
+            outer.Children.Add(inner);
+
+            var rects = WpfWalker.Walk(outer);
+
+            var innerRect = rects.First(r => r.Name == "inner");
+            var deepRect = rects.First(r => r.Name == "deep");
+            Assert.IsTrue(deepRect.Depth > innerRect.Depth, "nested child must be deeper than its panel");
+        });
+    }
+
+    [TestMethod]
+    public void CheckWindow_Null_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckWindow(null!));
+    }
+
+    [TestMethod]
+    public void CheckUserControl_Null_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckUserControl(null!));
+    }
+
+    [TestMethod]
+    public void CheckUserControl_GridWithButtons_ReturnsReport()
+    {
+        RunSta(() =>
+        {
+            var grid = new Grid { Width = 300, Height = 200 };
+            grid.Children.Add(new Button { Name = "btnOk", Content = "OK", Width = 80, Height = 24 });
+            var control = new UserControl { Content = grid, Width = 300, Height = 200 };
+
+            var report = WpfInspector.CheckUserControl(control, startupDelayMs: 10);
+
+            Assert.IsNotNull(report);
+            Assert.IsTrue(report.Controls.Count > 0, "report should contain walked controls");
+        });
+    }
+
+    [TestMethod]
+    public void CheckUserControlAsync_OwnerNotPumping_ThrowsTimeout()
+    {
+        var ready = new ManualResetEventSlim();
+        var release = new ManualResetEventSlim();
+        UserControl? control = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var grid = new Grid { Width = 100, Height = 80 };
+                grid.Children.Add(new Button { Content = "X", Width = 50, Height = 20 });
+                control = new UserControl { Content = grid, Width = 100, Height = 80 };
+                ready.Set();
+                release.Wait(); // hold the thread so its dispatcher never pumps
+            }
+            catch (Exception ex) { error = ex; ready.Set(); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.IsTrue(ready.Wait(TimeSpan.FromSeconds(10)));
+
+        try
+        {
+            var ex = Assert.ThrowsException<TimeoutException>(() =>
+                WpfInspector.CheckUserControlAsync(control!, startupDelayMs: 0, timeoutSeconds: 1).GetAwaiter().GetResult());
+            StringAssert.Contains(ex.Message, "pumping");
+        }
+        finally
+        {
+            release.Set();
+            thread.Join(TimeSpan.FromSeconds(10));
+            if (error != null)
+                ExceptionDispatchInfo.Capture(error).Throw();
+        }
+    }
+
+    [TestMethod]
+    public void CheckWithRules_CustomRuleRegistry_RunsOnlyRegisteredRules()
+    {
+        RunSta(() =>
+        {
+            var panel = new StackPanel { Width = 300 };
+            panel.Children.Add(new Button
+            {
+                Name = "far",
+                Content = "X",
+                Width = 50,
+                Height = 20,
+                Margin = new Thickness(60, 0, 0, 0),
+            });
+            var control = new UserControl { Content = panel, Width = 300, Height = 100 };
+
+            var report = WpfInspector.CheckWithRules(
+                control,
+                rules => rules.Register<Headless.WpfRules.MarginOverflowRule>(),
+                startupDelayMs: 10);
+
+            Assert.IsTrue(report.Issues.Any(i => i.RuleId == "WPF002"),
+                "excessive left margin should trigger WPF002");
+        });
+    }
+}

@@ -10,7 +10,7 @@
     <CoverletOutputFormat>opencover</CoverletOutputFormat>
     <CoverletOutput>$(MSBuildThisFileDirectory)coverage\coverage.opencover.xml</CoverletOutput>
     <Include>[WinFormsLayoutInspector.Wpf]*</Include>
-    <Threshold>15</Threshold>
+    <Threshold>70</Threshold>
     <ThresholdType>line</ThresholdType>
     <ThresholdStat>total</ThresholdStat>
   </PropertyGroup>

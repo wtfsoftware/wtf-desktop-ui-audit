@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using SWRect = System.Windows.Rect;
 using WinFormsLayoutInspector.Headless.Rules;
 using WinFormsLayoutInspector.Rules;
@@ -20,112 +21,48 @@ public static class WpfInspector
 
     /// <summary>
     /// Check a WPF Window using default settings.
+    /// WPF thread affinity: the check runs on the thread that owns the window
+    /// (inline when called from it).
     /// </summary>
     public static LayoutReport CheckWindow(Window window, int? startupDelayMs = null, int? timeoutSeconds = null)
     {
-        return CheckWindowAsync(window, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds).GetAwaiter().GetResult();
+        if (window is null)
+            throw new ArgumentNullException(nameof(window));
+        return window.Dispatcher.Invoke(() => RunWindowCheck(window, startupDelayMs ?? DefaultStartupDelayMs, null));
     }
 
     /// <summary>
     /// Check a WPF UserControl using default settings.
+    /// WPF thread affinity: the check runs on the thread that owns the control
+    /// (inline when called from it).
     /// </summary>
     public static LayoutReport CheckUserControl(ContentControl control, int? startupDelayMs = null, int? timeoutSeconds = null)
     {
-        return CheckUserControlAsync(control, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds).GetAwaiter().GetResult();
+        if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return control.Dispatcher.Invoke(() => RunContentCheck(control, startupDelayMs ?? DefaultStartupDelayMs, null));
     }
 
     /// <summary>
-    /// Check a WPF Window async using default settings.
+    /// Check a WPF Window async. The check runs on the window's dispatcher thread;
+    /// if that thread does not pump within timeoutSeconds, a TimeoutException is thrown.
     /// </summary>
     public static async Task<LayoutReport> CheckWindowAsync(Window window, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        var resultTcs = new TaskCompletionSource<LayoutReport>();
-        var exceptionTcs = new TaskCompletionSource<Exception>();
-
         if (window is null)
-        {
-            exceptionTcs.TrySetResult(new ArgumentNullException(nameof(window)));
-            throw exceptionTcs.Task.Result;
-        }
-
-        Thread thread = new Thread(() =>
-        {
-            try
-            {
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Thread.Sleep(startupDelayMs);
-
-                List<WpfControlRect> wpfRects = WpfWalker.Walk(window);
-                var controls = ConvertToControlRects(wpfRects);
-                var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
-
-                var registry = CreateDefaultRegistry();
-                var context = new RuleContext(controls, GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
-
-                resultTcs.SetResult(new LayoutReport(issues, controls));
-            }
-            catch (Exception ex)
-            {
-                exceptionTcs.TrySetResult(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Name = $"WpfInspector-{window.GetType().Name}";
-        thread.Start();
-
-        var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
-        if (completed == exceptionTcs.Task)
-            throw await exceptionTcs.Task.ConfigureAwait(false);
-        return resultTcs.Task.Result!;
+            throw new ArgumentNullException(nameof(window));
+        return await DispatchedCheck(window, () => RunWindowCheck(window, startupDelayMs, null), timeoutSeconds).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Check a WPF UserControl async using default settings.
+    /// Check a WPF UserControl async. The check runs on the control's dispatcher thread;
+    /// if that thread does not pump within timeoutSeconds, a TimeoutException is thrown.
     /// </summary>
     public static async Task<LayoutReport> CheckUserControlAsync(ContentControl control, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        var resultTcs = new TaskCompletionSource<LayoutReport>();
-        var exceptionTcs = new TaskCompletionSource<Exception>();
-
         if (control is null)
-        {
-            exceptionTcs.TrySetResult(new ArgumentNullException(nameof(control)));
-            throw exceptionTcs.Task.Result;
-        }
-
-        Thread thread = new Thread(() =>
-        {
-            try
-            {
-                control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                control.Arrange(new SWRect(control.DesiredSize));
-
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Thread.Sleep(startupDelayMs);
-
-                List<WpfControlRect> wpfRects = WpfWalker.Walk(control);
-                var controls = ConvertToControlRects(wpfRects);
-                var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
-
-                var registry = CreateDefaultRegistry();
-                var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
-
-                resultTcs.SetResult(new LayoutReport(issues, controls));
-            }
-            catch (Exception ex)
-            {
-                exceptionTcs.TrySetResult(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
-        if (completed == exceptionTcs.Task)
-            throw await exceptionTcs.Task.ConfigureAwait(false);
-        return resultTcs.Task.Result!;
+            throw new ArgumentNullException(nameof(control));
+        return await DispatchedCheck(control, () => RunContentCheck(control, startupDelayMs, null), timeoutSeconds).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -133,53 +70,75 @@ public static class WpfInspector
     /// </summary>
     public static LayoutReport CheckWithRules(ContentControl control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        return CheckWithRulesAsync(control, configureRules, startupDelayMs, timeoutSeconds).GetAwaiter().GetResult();
+        if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return control.Dispatcher.Invoke(() => RunContentCheck(control, startupDelayMs, configureRules));
     }
 
+    /// <summary>
+    /// Check a WPF control using custom rules, async.
+    /// </summary>
     public static async Task<LayoutReport> CheckWithRulesAsync(ContentControl control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        var resultTcs = new TaskCompletionSource<LayoutReport>();
-        var exceptionTcs = new TaskCompletionSource<Exception>();
-
         if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return await DispatchedCheck(control, () => RunContentCheck(control, startupDelayMs, configureRules), timeoutSeconds).ConfigureAwait(false);
+    }
+
+    // WPF objects must be accessed on their owning thread — never walk from a fresh one.
+    // shortcut: sync overloads ignore timeoutSeconds (Dispatcher.Invoke blocks until the
+    // owner runs the check); upgrade to InvokeAsync + wait if a hard sync timeout is needed.
+    private static async Task<LayoutReport> DispatchedCheck(DispatcherObject target, Func<LayoutReport> check, int timeoutSeconds)
+    {
+        var op = target.Dispatcher.InvokeAsync(check);
+        var completed = await Task.WhenAny(op.Task, Task.Delay(TimeSpan.FromSeconds(timeoutSeconds))).ConfigureAwait(false);
+        if (completed != op.Task)
+            throw new TimeoutException($"WPF layout check exceeded {timeoutSeconds}s — the owning thread is not pumping its dispatcher.");
+        return await op.Task.ConfigureAwait(false);
+    }
+
+    private static LayoutReport RunWindowCheck(Window window, int startupDelayMs, Action<RuleRegistry>? configureRules)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        if (startupDelayMs > 0)
+            Thread.Sleep(startupDelayMs);
+
+        List<WpfControlRect> wpfRects = WpfWalker.Walk(window);
+        var controls = ConvertToControlRects(wpfRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+
+        var registry = CreateRegistry(configureRules);
+        var context = new RuleContext(controls, GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        return new LayoutReport(registry.Execute(context), controls);
+    }
+
+    private static LayoutReport RunContentCheck(ContentControl control, int startupDelayMs, Action<RuleRegistry>? configureRules)
+    {
+        control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        control.Arrange(new SWRect(control.DesiredSize));
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        if (startupDelayMs > 0)
+            Thread.Sleep(startupDelayMs);
+
+        List<WpfControlRect> wpfRects = WpfWalker.Walk(control);
+        var controls = ConvertToControlRects(wpfRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+
+        var registry = CreateRegistry(configureRules);
+        var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        return new LayoutReport(registry.Execute(context), controls);
+    }
+
+    private static RuleRegistry CreateRegistry(Action<RuleRegistry>? configureRules)
+    {
+        if (configureRules is not null)
         {
-            exceptionTcs.TrySetResult(new ArgumentNullException(nameof(control)));
-            throw exceptionTcs.Task.Result;
+            var custom = new RuleRegistry();
+            configureRules(custom);
+            return custom;
         }
-
-        Thread thread = new Thread(() =>
-        {
-            try
-            {
-                control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                control.Arrange(new SWRect(control.DesiredSize));
-
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Thread.Sleep(startupDelayMs);
-
-                List<WpfControlRect> wpfRects = WpfWalker.Walk(control);
-                var controls = ConvertToControlRects(wpfRects);
-                var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
-
-                var registry = new RuleRegistry();
-                configureRules(registry);
-                var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
-
-                resultTcs.SetResult(new LayoutReport(issues, controls));
-            }
-            catch (Exception ex)
-            {
-                exceptionTcs.TrySetResult(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
-        if (completed == exceptionTcs.Task)
-            throw await exceptionTcs.Task.ConfigureAwait(false);
-        return resultTcs.Task.Result!;
+        return CreateDefaultRegistry();
     }
 
     private static IReadOnlyList<ControlRect> ConvertToControlRects(List<WpfControlRect> wpfRects)
@@ -260,11 +219,5 @@ public static class WpfInspector
             .Register<DeepNestingRule>()
             .Register<LargeControlCountRule>()
             .Register<HiddenControlWasteRule>();
-    }
-
-    private static async Task<Task> WaitForAny(Task t1, Task t2, int timeoutSeconds)
-    {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
-        return await Task.WhenAny(t1, t2, Task.Delay(int.MaxValue, cts.Token)).ConfigureAwait(false);
     }
 }
