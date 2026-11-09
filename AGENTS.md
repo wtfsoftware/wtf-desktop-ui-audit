@@ -9,8 +9,12 @@
 |---------|--------|------------|------------|
 | `src/WinFormsLayoutInspector/` | `net8.0-windows` | `WinFormsLayoutInspector` | Headless checker, models, reporters, CodeFix engine |
 | `src/WinFormsLayoutInspector.Analyzers/` | `netstandard2.0` | `WinFormsLayoutInspector.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
-| `cli/WinFormsLayoutInspector.Cli/` | `net8.0` | `WinFormsLayoutInspector.Cli` | `dotnet tool` — command `winformslint` |
-| `tests/WinFormsLayoutInspector.Tests/` | `net8.0-windows` | — | MSTest — 625 tests, ~16s |
+| `src/WinFormsLayoutInspector.Wpf/` | `net8.0-windows` | `WinFormsLayoutInspector.Wpf` | WPF inspector, walker, rules (WPF001–WPF003) |
+| `src/WinFormsLayoutInspector.Avalonia/` | `net8.0-windows` | `WinFormsLayoutInspector.Avalonia` | Avalonia inspector and rules (AVAL00x) |
+| `cli/WinFormsLayoutInspector.Cli/` | `net8.0-windows` | `WinFormsLayoutInspector.Cli` | Command `winformslint`; not packable as dotnet tool (NETSDK1146) — distribute via GitHub Releases |
+| `tests/WinFormsLayoutInspector.Tests/` | `net8.0-windows` | — | MSTest — 1290 tests, ~41s |
+| `tests/WinFormsLayoutInspector.Wpf.Tests/` | `net8.0-windows` | — | MSTest — 18 tests |
+| `tests/WinFormsLayoutInspector.Avalonia.Tests/` | `net8.0-windows` | — | MSTest — 15 tests |
 
 ## Commands
 
@@ -74,8 +78,10 @@ LayoutChecker.Check<Form>()          ← public entry point
 4. **`Reporters.JsonReporter.Save()` and `HtmlReporter.Save()` write to disk; `ConsoleReporter.Report()` writes to stdout.** Do not confuse the three.
 5. **`LayoutChecker.Check<T>()` uses `Activator.CreateInstance` and expects a parameterless public constructor.** Generic type parameter must be a concrete `Form` subclass.
 6. **`LayoutChecker.CheckAsync` prevents STA hangs.** If the form is already created (`IsHandleCreated`), it spawns a fresh STA thread and instantiates a new form via `Activator.CreateInstance`. All generic `CheckAsync<T>()` variants set `form.Visible = true` before `CreateControl()`.
-7. **625 MSTest tests exist and pass.** Layer 1 (heuristic) tests use real PNG images via System.Drawing; Layer 2 (vision backend) tests mock HTTP responses via HttpMessageHandler.
+7. **1290 MSTest tests exist and pass** (main suite; plus 18 WPF + 15 Avalonia). Layer 1 (heuristic) tests use real PNG images via System.Drawing; Layer 2 (vision backend) tests mock HTTP responses via HttpMessageHandler.
 8. **`BrokenDemoForm.cs` in `samples/` is deliberately broken** — it is a test fixture that should trigger all detected rules.
+9. **OCR runs on real Tesseract 5** (`TesseractOcr`). `eng.traineddata` auto-downloads once to `%LOCALAPPDATA%\WinFormsLayoutInspector\tessdata`; offline the methods degrade to empty results. The netstandard Tesseract build has no `Pix.FromImage` — bitmaps round-trip through PNG. A fresh page iterator is already at the first element (do-while, not while-Next).
+10. **`WpfInspector` checks run on the object's own dispatcher thread** (WPF thread affinity — walking from a foreign thread always throws). WPF trees must be created on an STA thread; layout (Measure/Arrange) does not work on MTA.
 
 ## Planning
 

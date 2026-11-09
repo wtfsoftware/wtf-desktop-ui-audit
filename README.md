@@ -16,7 +16,7 @@ Universal headless UI testing framework for .NET that validates layout correctne
 - **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density).
 - **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
 - **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters.
-- **CLI tool** — `check`, `fix`, `report`, `init`, `snapshot`, `watch`, `visual`.
+- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `diff`, `trend`, `check-wpf`.
 - **Configuration** — `.winformslint.json` v2 with profiles, ignores, severity overrides.
 - **Plugin system** — Register custom rules via `RegisterFromAssembly`.
 
@@ -24,8 +24,16 @@ Universal headless UI testing framework for .NET that validates layout correctne
 
 ### Install CLI
 
+The CLI targets `net8.0-windows` (it hosts WinForms), so it is distributed as a
+self-contained build from GitHub Releases rather than a NuGet dotnet tool:
+
 ```bash
-dotnet tool install -g WinFormsLayoutInspector.Cli
+# Option 1: download winformslint-<version>-win-x64.zip from GitHub Releases,
+# extract it and add the folder to PATH.
+
+# Option 2: build from source and run the CLI dll directly
+dotnet build cli/WinFormsLayoutInspector.Cli
+dotnet cli/WinFormsLayoutInspector.Cli/bin/Debug/net8.0-windows/WinFormsLayoutInspector.Cli.dll check MyApp.dll
 ```
 
 ### Check a WinForms Assembly
@@ -34,23 +42,24 @@ dotnet tool install -g WinFormsLayoutInspector.Cli
 winformslint check MyApp.dll
 ```
 
-### Run All Rules (incl. WPF, Avalonia)
+### Check with SARIF Output (for CI code scanning)
 
 ```bash
-winformslint scan ./build --format sarif --report-file results.sarif
+winformslint check MyApp.dll --format sarif --output results.sarif
 ```
 
-### Auto-Fix Layout Issues
+### Auto-Fix Layout Issues (source files)
 
 ```bash
-winformslint fix MyApp.dll --auto
+winformslint fix ./src --dry-run
+winformslint fix Form1.cs
 ```
 
 ### Snapshot & Compare
 
 ```bash
-winformslint snapshot capture MyApp.dll
-winformslint snapshot compare --baseline .winformslint/baselines/
+winformslint snapshot capture baseline MyApp.dll
+winformslint snapshot compare baseline MyApp.dll
 ```
 
 ## Programmatic API
@@ -64,7 +73,7 @@ if (report.ErrorCount > 0)
 {
     Console.WriteLine($"Found {report.ErrorCount} layout issues.");
     foreach (var issue in report.Issues)
-        Console.WriteLine($"  [{issue.RuleId}] {issue.Description}");
+        Console.WriteLine($"  [{issue.RuleId}] {issue.Detail}");
 }
 ```
 
@@ -113,7 +122,7 @@ Create `.winformslint.json` in your project root:
 | `WinFormsLayoutInspector.Analyzers` | `netstandard2.0` | `WinFormsLayoutInspector.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
 | `WinFormsLayoutInspector.Wpf` | `net8.0-windows` | `WinFormsLayoutInspector.Wpf` | WPF inspector and layout rules |
 | `WinFormsLayoutInspector.Avalonia` | `net8.0-windows` | `WinFormsLayoutInspector.Avalonia` | Avalonia inspector and layout rules |
-| `WinFormsLayoutInspector.Cli` | `net8.0` | `WinFormsLayoutInspector.Cli` | CLI tool (dotnet tool) |
+| `WinFormsLayoutInspector.Cli` | `net8.0-windows` | `WinFormsLayoutInspector.Cli` | CLI tool (`winformslint`); not packable as a dotnet tool — distributed via GitHub Releases |
 
 ## Rule Reference
 
@@ -160,7 +169,7 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
 
 ```yaml
 - name: Run layout check
-  run: winformslint scan ./build --format sarif --report-file layout-results.sarif
+  run: winformslint check ./build/MyApp.dll --format sarif --output layout-results.sarif
 
 - name: Upload SARIF
   uses: github/codeql-action/upload-sarif@v3
@@ -172,8 +181,11 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
 
 ```bash
 docker build -t winformslint:test .
-docker run --rm winformslint:test winformslint check app.dll --format json
+docker run --rm winformslint:test check app.dll --format json
 ```
+
+> Note: layout checking instantiates real WinForms controls, so a Windows
+> container base (`windowsservercore`) is required at runtime.
 
 ## Code Coverage
 
