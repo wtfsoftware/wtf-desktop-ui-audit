@@ -1664,12 +1664,12 @@ public void Program_CheckCommand_OutputsReport()
 | # | Проблема | Решение | Статус |
 |---|----------|---------|--------|
 | T1 | Тестовые проекты `WinFormsLayoutInspector.Avalonia.Tests` / `Wpf.Tests` существуют, но не входят в прогоны | Запустить, починить, включить в CI | ✅ (7 WPF + 15 Avalonia, в slnx и ci.yml) |
-| T2 | Analyzers ~18% покрытия | Roslyn Verifier-тесты для WFL001–WFL005 | ⏳ |
+| T2 | Analyzers ~18% покрытия | Roslyn Verifier-тесты для WFL001–WFL005 | ✅ (компиляция-тесты pos/neg ×5; попутно исправлен мёртвый баг: цели присваиваний в object-initializer — `IdentifierNameSyntax` — не распознавались, анализаторы никогда не срабатывали на валидном коде; `SyntaxHelpers.TargetName/GetTypeName`) |
 | T3 | Нет сканирования CVE зависимостей | `dotnet list package --vulnerable` шаг в CI + Dependabot | ✅ |
-| T4 | Порог покрытия `total=50` маскирует пер-модульную деградацию | Вернуть per-module gate после T1/T2 | ⏳ (после T1-T2) |
-| T5 | CLI грузит проверяемую DLL в свой процесс (нет изоляции) | Отдельный process / collectible ALC | ⏸ Отложено (большой рефакторинг) |
-| T6 | Tesseract — тяжёлая native-зависимость ради OCR-хелпера | Сделать опциональным (plugins) | ⏸ Отложено |
-| T7 | CLI не пакуется как dotnet-tool: `PackAsTool` не поддерживает windows TFM (NETSDK1146), а WinForms хостить некуда | Выбрать модель дистрибуции: `dotnet publish` + GitHub Releases, или вынести WinForms-хост в windows-подпроцесс | ⏸ Отложено |
+| T4 | Порог покрытия `total=50` маскирует пер-модульную деградацию | Вернуть per-module gate после T1/T2 | ⏳ (гейты в csproj добавлены, пороги финализируются по замерам) |
+| T5 | CLI грузит проверяемую DLL в свой процесс (нет изоляции) | Отдельный process / collectible ALC | ✅ (`TargetLoadContext` — collectible ALC с probe по каталогу цели; общие контракты резолвятся в Default ради type identity) |
+| T6 | Tesseract — тяжёлая native-зависимость ради OCR-хелпера | Сделать опциональным (plugins) | ✅ (PackageReference удалён — OCR-хелпер грузит Tesseract рефлексией и деградирует в ""; пакет был мёртвым грузом: Bitmap→Pix конвертера в Tesseract 5.x нет) |
+| T7 | CLI не пакуется как dotnet-tool: `PackAsTool` не поддерживает windows TFM (NETSDK1146), а WinForms хостить некуда | Выбрать модель дистрибуции: `dotnet publish` + GitHub Releases, или вынести WinForms-хост в windows-подпроцесс | ✅ (`release-cli.yml`: tag v* → publish win-x64 → zip → GitHub Release) |
 
 ### Порядок выполнения
 

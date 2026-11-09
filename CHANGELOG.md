@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Roslyn analyzers WFL001–WFL005 never fired on valid C#: object-initializer targets are
+  bare identifiers (`Width = 100`) but rules required `MemberAccessExpressionSyntax`;
+  shared `SyntaxHelpers.TargetName`/`GetTypeName` now accept both forms (plus qualified type names)
+- Test-host deadlock: async analyzer tests deadlocked on the `WindowsFormsSynchronizationContext`
+  installed by preceding WinForms tests (`ConfigureAwait(false)`)
+
+### Added
+- `AnalyzerDiagnosticTests`: compilation-based positive/negative tests for WFL001–WFL005
+  (analyzers module coverage 18% → 85%)
+- `release-cli.yml`: on `v*` tags, `dotnet publish` win-x64 zip attached to a GitHub Release
+  (CLI cannot ship as a NuGet dotnet-tool due to NETSDK1146)
+
+### Changed
+- CLI loads target assemblies into a collectible `AssemblyLoadContext` probing the target's
+  directory instead of `Assembly.LoadFrom` — wrong-version dependencies next to the target
+  can no longer poison the CLI process
+- Removed the `Tesseract` package dependency: `TesseractOcr` loads it via reflection and
+  degrades to `""` when absent (it never worked end-to-end — no Bitmap→Pix conversion in 5.x)
+- Coverage gates: per-module — WPF 15%, Avalonia 30%; main suite gate raised 50% → 70%
+  (WPF/Avalonia modules excluded, they gate their own test runs)
+
 ## [1.1.0] — 2026-11-09
 
 ### Fixed
