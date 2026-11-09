@@ -11,9 +11,10 @@
     <CoverletOutput>$(MSBuildThisFileDirectory)coverage\coverage.opencover.xml</CoverletOutput>
     <CoverletMergeWith>$(MSBuildThisFileDirectory)coverage\coverage.opencover.xml</CoverletMergeWith>
     <CoverletMergeByFile>true</CoverletMergeByFile>
-    <Threshold>50</Threshold>
+    <Threshold>70</Threshold>
     <ThresholdType>line</ThresholdType>
     <ThresholdStat>total</ThresholdStat>
+    <Exclude>[WinFormsLayoutInspector.Wpf]*,[WinFormsLayoutInspector.Avalonia]*</Exclude>
     <ExcludeByFile>**/Migrations/**,**/Generated/**,**/Program.cs</ExcludeByFile>
     <ExcludeByAttribute>GeneratedCodeAttribute</ExcludeByAttribute>
   </PropertyGroup>
