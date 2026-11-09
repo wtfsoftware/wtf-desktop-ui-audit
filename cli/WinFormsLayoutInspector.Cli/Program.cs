@@ -119,7 +119,10 @@ class Program
             else if (args[i] is "--visual" or "--visual-analysis") visual = true;
         }
 
-        var assembly = Assembly.LoadFrom(Path.GetFullPath(dllPath));
+        // shortcut: no explicit Unload; the context is collectible and the process is short-lived
+        var targetPath = Path.GetFullPath(dllPath);
+        var loadContext = new TargetLoadContext(Path.GetDirectoryName(targetPath)!);
+        var assembly = loadContext.LoadFromAssemblyPath(targetPath);
 
         VisualAnalysisConfig? visualConfig = null;
         if (visual)
@@ -427,7 +430,9 @@ class Program
                 tolerance = double.Parse(args[++i]);
         }
 
-        var assembly = Assembly.LoadFrom(Path.GetFullPath(dllPath));
+        var targetPath = Path.GetFullPath(dllPath);
+        var loadContext = new TargetLoadContext(Path.GetDirectoryName(targetPath)!);
+        var assembly = loadContext.LoadFromAssemblyPath(targetPath);
         var forms = assembly.GetTypes().Where(t =>
             typeof(Form).IsAssignableFrom(t) && !t.IsAbstract).ToList();
 
