@@ -103,12 +103,14 @@ public static class WpfInspector
         if (startupDelayMs > 0)
             Thread.Sleep(startupDelayMs);
 
-        List<WpfControlRect> wpfRects = WpfWalker.Walk(window);
+        // An unshown Window never lays out its template; walk its content element directly.
+        UIElement root = window.Content as UIElement ?? window;
+        List<WpfControlRect> wpfRects = WpfWalker.Walk(root);
         var controls = ConvertToControlRects(wpfRects);
         var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
         var registry = CreateRegistry(configureRules);
-        var context = new RuleContext(controls, GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        var context = new RuleContext(controls, GetWindowSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
         return new LayoutReport(registry.Execute(context), controls);
     }
 
@@ -182,9 +184,14 @@ public static class WpfInspector
         return results;
     }
 
-    private static System.Drawing.Size GetFormSize(Window window)
+    // ActualWidth is 0 until the window is shown; fall back to the declared size.
+    private static System.Drawing.Size GetWindowSize(Window window)
     {
-        return new System.Drawing.Size((int)window.ActualWidth, (int)window.ActualHeight);
+        var w = window.ActualWidth > 0 ? window.ActualWidth
+            : double.IsNaN(window.Width) ? 800.0 : window.Width;
+        var h = window.ActualHeight > 0 ? window.ActualHeight
+            : double.IsNaN(window.Height) ? 600.0 : window.Height;
+        return new System.Drawing.Size((int)w, (int)h);
     }
 
     private static System.Drawing.Size GetFormSize(ContentControl control)

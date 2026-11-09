@@ -133,6 +133,23 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void Walk_TemplatePartsSkipped_ContentNameFallback()
+    {
+        RunSta(() =>
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(new Button { Content = "Click", Width = 80, Height = 24 });
+
+            var rects = WpfWalker.Walk(panel);
+
+            var button = rects.Single(r => r.Type == "Button");
+            Assert.AreEqual("Click", button.AccessibleName, "string Content is the UIA name fallback");
+            Assert.IsFalse(rects.Any(r => r.Type == "ContentPresenter" || r.Type == "Border" || r.Type == "TextBlock"),
+                "unnamed template parts must not be recorded");
+        });
+    }
+
+    [TestMethod]
     public void CheckWindow_Null_ThrowsArgumentNullException()
     {
         Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckWindow(null!));
@@ -142,6 +159,26 @@ public class WpfInspectorTests
     public void CheckUserControl_Null_ThrowsArgumentNullException()
     {
         Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckUserControl(null!));
+    }
+
+    [TestMethod]
+    public void CheckWindow_OverlappingButtons_FindsControlsAndOverlap()
+    {
+        RunSta(() =>
+        {
+            var canvas = new Canvas();
+            canvas.Children.Add(new Button { Name = "a", Content = "A", Width = 120, Height = 40 });
+            var b = new Button { Name = "b", Content = "B", Width = 120, Height = 40 };
+            Canvas.SetLeft(b, 60);
+            Canvas.SetTop(b, 25);
+            canvas.Children.Add(b);
+            var window = new Window { Content = canvas, Width = 300, Height = 200 };
+
+            var report = WpfInspector.CheckWindow(window, startupDelayMs: 10);
+
+            Assert.IsTrue(report.Controls.Count >= 2, "window content must be walked");
+            Assert.IsTrue(report.Issues.Any(i => i.RuleId == "L001"), "overlap should be detected");
+        });
     }
 
     [TestMethod]

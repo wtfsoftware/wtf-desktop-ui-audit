@@ -28,8 +28,8 @@ public static class WpfWalker
             // Ignored if element is not yet measured
         }
 
-        SWRect rootRect = GetBounds(root);
-        WalkRecursive(root, results, 0, rootRect);
+        SWRect rootRect = GetBounds(root, root);
+        WalkRecursive(root, results, 0, rootRect, root);
         return results;
     }
 
@@ -38,7 +38,7 @@ public static class WpfWalker
         return Walk(root as UIElement);
     }
 
-    private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds)
+    private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds, UIElement root)
     {
         int childCount = VisualTreeHelper.GetChildrenCount(parent);
         for (int i = 0; i < childCount; i++)
@@ -50,9 +50,20 @@ public static class WpfWalker
             if (uiElement.Visibility != Visibility.Visible)
                 continue;
 
-            SWRect bounds = GetBounds(uiElement);
+            // Record user-meaningful elements only (controls, panels, shapes); template
+            // plumbing (Border, ContentPresenter, TextBlock) is descended but not recorded —
+            // it has no user meaning and duplicates names across controls.
+            bool record = child is System.Windows.Controls.Control or System.Windows.Controls.Panel or Shape;
+
+            SWRect bounds = GetBounds(uiElement, root);
             if (bounds.IsEmpty || (bounds.Width < 0.5 || bounds.Height < 0.5))
                 continue;
+
+            if (!record)
+            {
+                WalkRecursive(child, results, depth + 1, bounds, root);
+                continue;
+            }
 
             FrameworkElement? fe = child as FrameworkElement;
             FrameworkContentElement? fce = child as FrameworkContentElement;
@@ -63,6 +74,9 @@ public static class WpfWalker
 
             double fontSize = fe is not null ? TextElement.GetFontSize(fe) : 12.0;
             string? accessibleName = fe is not null ? System.Windows.Automation.AutomationProperties.GetName(fe) : null;
+            // WPF derives the UIA name from string Content when AutomationProperties.Name is unset.
+            if (string.IsNullOrEmpty(accessibleName) && (fe as System.Windows.Controls.ContentControl)?.Content is string contentText)
+                accessibleName = contentText;
             string? toolTip = fe?.ToolTip?.ToString();
             double opacity = fe?.Opacity ?? 1.0;
             bool isEnabled = fe?.IsEnabled ?? true;
@@ -137,26 +151,22 @@ public static class WpfWalker
                 dock,
                 fe?.HorizontalAlignment));
 
-            WalkRecursive(child, results, depth + 1, bounds);
+            WalkRecursive(child, results, depth + 1, bounds, root);
         }
     }
 
-    private static SWRect GetBounds(UIElement element)
+    private static SWRect GetBounds(UIElement element, UIElement root)
     {
         try
         {
             if (element is FrameworkElement fe)
             {
-                var parent = GetParentUIElement(element);
-                if (parent is not null)
+                GeneralTransform? transform = element.TransformToAncestor(root);
+                if (transform is not null)
                 {
-                    GeneralTransform? transform = element.TransformToAncestor(parent);
-                    if (transform is not null)
-                    {
-                        SWRect bounds = transform.TransformBounds(new SWRect(0, 0, fe.ActualWidth, fe.ActualHeight));
-                        if (!bounds.IsEmpty)
-                            return bounds;
-                    }
+                    SWRect bounds = transform.TransformBounds(new SWRect(0, 0, fe.ActualWidth, fe.ActualHeight));
+                    if (!bounds.IsEmpty)
+                        return bounds;
                 }
             }
         }
@@ -178,12 +188,6 @@ public static class WpfWalker
         }
 
         return new SWRect(0, 0, 0, 0);
-    }
-
-    private static UIElement? GetParentUIElement(UIElement element)
-    {
-        DependencyObject? parent = VisualTreeHelper.GetParent(element);
-        return parent as UIElement;
     }
 
     private static string GetElementName(DependencyObject obj)
