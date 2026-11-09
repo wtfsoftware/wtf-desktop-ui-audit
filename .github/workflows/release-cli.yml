@@ -1,0 +1,30 @@
+name: Release CLI
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release-cli:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish CLI (win-x64)
+        run: dotnet publish cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Release -r win-x64 --self-contained false -o ./cli-publish
+
+      - name: Zip
+        run: Compress-Archive -Path ./cli-publish/* -DestinationPath winformslint-${{ github.ref_name }}-win-x64.zip
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create ${{ github.ref_name }} winformslint-${{ github.ref_name }}-win-x64.zip --title "WinFormsLayoutInspector ${{ github.ref_name }}" --generate-notes
