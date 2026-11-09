@@ -123,7 +123,7 @@ public sealed class VisualIssue
 
             if (ctrlRect.X <= box.XCenter && box.XCenter < ctrlRect.X + ctrlRect.Width &&
                 ctrlRect.Y <= box.YCenter && box.YCenter < ctrlRect.Y + ctrlRect.Height)
-                return (ctrl.Name, ctrl.GetType().Name);
+                return (ctrl.Name, ctrl.Type);
 
             var ix1 = Math.Max(ctrlRect.X, elRect.X);
             var iy1 = Math.Max(ctrlRect.Y, elRect.Y);
@@ -133,7 +133,7 @@ public sealed class VisualIssue
             var interH = Math.Max(0, iy2 - iy1);
             var elArea = elRect.Width * elRect.Height;
             if (interW * interH > elArea * 0.5f)
-                return (ctrl.Name, ctrl.GetType().Name);
+                return (ctrl.Name, ctrl.Type);
         }
 
         return null;

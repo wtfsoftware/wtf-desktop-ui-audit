@@ -498,4 +498,39 @@ public class VisionAnswerParserTests
             0, 0, 0, 0,
             true, true, null, null, 0);
     }
+
+    [TestMethod]
+    public void ParseAnswer_StructuredIssuesJson_ReturnsTypedIssues()
+    {
+        var json = """
+            { "issues": [
+                { "type": "overlap", "controls": ["TextBox1", "Button1"], "severity": "error", "detail": "TextBox1 overlaps Button1." },
+                { "type": "clipping", "controls": ["Label2"], "severity": "warning", "detail": "Label2 clipped by parent." }
+            ] }
+            """;
+        var issues = VisionAnswerParser.ParseAnswer(json, "Any overlapping elements?");
+
+        Assert.AreEqual(2, issues.Count);
+        Assert.AreEqual(Severity.Error, issues[0].Severity);
+        Assert.AreEqual("TextBox1, Button1", issues[0].ControlName);
+        Assert.AreEqual("VisionOverlap", issues[0].RuleName);
+        Assert.AreEqual(Severity.Warning, issues[1].Severity);
+    }
+
+    [TestMethod]
+    public void ParseAnswer_StructuredIssuesInMarkdownFence_Parsed()
+    {
+        var answer = "```json\n{ \"issues\": [ { \"type\": \"clipping\", \"severity\": \"warning\", \"detail\": \"Text cut off.\" } ] }\n```";
+        var issues = VisionAnswerParser.ParseAnswer(answer, "test");
+
+        Assert.AreEqual(1, issues.Count);
+        Assert.AreEqual("VisionClipping", issues[0].RuleName);
+    }
+
+    [TestMethod]
+    public void ParseAnswer_StructuredEmptyIssues_ReturnsEmpty()
+    {
+        var issues = VisionAnswerParser.ParseAnswer("{ \"issues\": [] }", "test");
+        Assert.AreEqual(0, issues.Count);
+    }
 }

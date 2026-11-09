@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace WinFormsLayoutInspector.VisualAnalysis;
@@ -50,6 +51,11 @@ public static class VisionAnswerParser
             issues.AddRange(VisualIssue.FromVisionBoxes(boxResult, context));
             return issues;
         }
+
+        // Structured issue list from our prompt: {"issues":[{type,controls,severity,detail}]}
+        var structured = TryParseStructuredIssues(answer, question);
+        if (structured != null)
+            return structured;
 
         var normalizedAnswer = answer.ToLowerInvariant().Trim();
 
@@ -107,6 +113,70 @@ public static class VisionAnswerParser
         var result = VisionAnalysisResult.ParseBoxesFromJson(trimmed);
         return result.HasGrounding ? result : null;
     }
+
+    /// <summary>
+    /// Try to parse {"issues":[{"type":...,"controls":[...],"severity":...,"detail":...}]}
+    /// (possibly wrapped in a ```json fence) into typed issues.
+    /// Returns null when the answer is not that shape, so callers fall back to text heuristics;
+    /// returns an empty list when the model explicitly reported no issues.
+    /// </summary>
+    private static List<VisualIssue>? TryParseStructuredIssues(string answer, string question)
+    {
+        var trimmed = answer.Trim();
+        if (trimmed.StartsWith("```"))
+        {
+            var start = trimmed.IndexOf('{');
+            var end = trimmed.LastIndexOf('}');
+            if (start < 0 || end <= start)
+                return null;
+            trimmed = trimmed[start..(end + 1)];
+        }
+        if (!trimmed.StartsWith('{') || !trimmed.Contains("\"issues\""))
+            return null;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(trimmed);
+            if (!doc.RootElement.TryGetProperty("issues", out var issuesEl) ||
+                issuesEl.ValueKind != JsonValueKind.Array)
+                return null;
+
+            var issues = new List<VisualIssue>();
+            foreach (var item in issuesEl.EnumerateArray())
+            {
+                var type = GetStr(item, "type") ?? "issue";
+                var detail = GetStr(item, "detail");
+                var severity = (GetStr(item, "severity")?.ToLowerInvariant()) switch
+                {
+                    "error" or "critical" or "high" => Severity.Error,
+                    "info" or "low" => Severity.Info,
+                    _ => Severity.Warning,
+                };
+                var controls = item.TryGetProperty("controls", out var c) && c.ValueKind == JsonValueKind.Array
+                    ? c.EnumerateArray().Select(e => e.GetString()).Where(n => !string.IsNullOrEmpty(n)).ToList()
+                    : new List<string?>();
+
+                var issue = VisualIssue.Create(
+                    ruleId: "VIS007",
+                    ruleName: "Vision" + char.ToUpperInvariant(type[0]) + type[1..],
+                    severity: severity,
+                    detail: detail ?? $"Vision model reported a {type} issue.",
+                    controlName: controls.Count > 0 ? string.Join(", ", controls) : null,
+                    fixSuggestion: "Review the visual issue identified by the vision model.");
+                issue.Metadata["question"] = question;
+                issue.Metadata["visionType"] = type;
+                issues.Add(issue);
+            }
+            return issues;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? GetStr(JsonElement item, string property) =>
+        item.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     /// <summary>
     /// Parse multiple answers from a batch of questions.

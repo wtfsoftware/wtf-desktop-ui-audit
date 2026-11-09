@@ -395,6 +395,7 @@ public static class LayoutChecker
     public static async Task<LayoutReport> CheckWithVisualAsync<T>(VisualAnalysisConfig? visualConfig = null,
         int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds) where T : Form, new()
     {
+        timeoutSeconds = ScaleTimeoutForVisual(visualConfig, timeoutSeconds);
         var resultTcs = new TaskCompletionSource<LayoutReport>();
         var exceptionTcs = new TaskCompletionSource<Exception>();
 
@@ -551,6 +552,7 @@ public static class LayoutChecker
     public static async Task<LayoutReport> CheckWithVisualAsync(Form form, VisualAnalysisConfig? visualConfig = null,
         int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
+        timeoutSeconds = ScaleTimeoutForVisual(visualConfig, timeoutSeconds);
         var resultTcs = new TaskCompletionSource<LayoutReport>();
         var exceptionTcs = new TaskCompletionSource<Exception>();
 
@@ -697,6 +699,19 @@ public static class LayoutChecker
         var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
         if (completed == exceptionTcs.Task) throw await exceptionTcs.Task.ConfigureAwait(false);
         return resultTcs.Task.Result!;
+    }
+
+    // Vision questions run sequentially, each up to Vision.TimeoutSeconds; the overall
+    // check timeout must outlive them or the analysis is killed mid-flight.
+    private static int ScaleTimeoutForVisual(VisualAnalysisConfig? visualConfig, int timeoutSeconds)
+    {
+        if (visualConfig is { Enabled: true } && (visualConfig.Layer == "vision" || visualConfig.Layer == "both")
+            && visualConfig.Vision is { } vc)
+        {
+            var needed = vc.Questions.Count * Math.Max(vc.TimeoutSeconds, 1) + 15;
+            return Math.Max(timeoutSeconds, needed);
+        }
+        return timeoutSeconds;
     }
 
     private static async Task<Task> WaitForAny(Task t1, Task t2, int timeoutSeconds)
