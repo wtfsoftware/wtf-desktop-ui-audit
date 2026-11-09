@@ -329,7 +329,7 @@ public class ScreenshotImageTests
     }
 
     [TestMethod]
-    public void OcrText_NoTesseract_ReturnsEmptyString()
+    public void OcrText_BlankImage_ReturnsEmptyString()
     {
         var bytes = WhiteImage(100, 100);
         var img = ScreenshotImage.FromBytes(bytes);
@@ -340,7 +340,7 @@ public class ScreenshotImageTests
     }
 
     [TestMethod]
-    public void OcrText_WithRegion_NoTesseract_ReturnsEmptyString()
+    public void OcrText_WithRegion_BlankImage_ReturnsEmptyString()
     {
         var bytes = WhiteImage(100, 100);
         var img = ScreenshotImage.FromBytes(bytes);

@@ -1,42 +1,83 @@
 using System.Drawing;
-using System.Reflection;
+using Tesseract;
 
 namespace WinFormsLayoutInspector.VisualAnalysis;
 
 /// <summary>
 /// OCR helper using Tesseract for text extraction from screenshots.
-/// Uses reflection to interact with Tesseract so it gracefully degrades
-/// when the library is unavailable.
+/// English tessdata is auto-downloaded to %LOCALAPPDATA%\WinFormsLayoutInspector\tessdata
+/// on first use; when it cannot be obtained, all methods degrade to empty results.
 /// </summary>
 public static class TesseractOcr
 {
-    private static readonly object _lock = new();
-    private static readonly Lazy<TesseractInfo?> _info = new(() => CreateTesseractInfo());
+    private const string TrainedDataUrl =
+        "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata";
 
-    private sealed class TesseractInfo
+    private static readonly object _lock = new();
+    private static TesseractEngine? _engine;
+    private static bool _initFailed;
+
+    /// <summary>True when an OCR engine could be initialized (tessdata available).</summary>
+    public static bool IsAvailable => GetEngine() != null;
+
+    private static TesseractEngine? GetEngine()
     {
-        public Assembly? Assembly { get; set; }
-        public Type? EngineType { get; set; }
-        public Type? PageType { get; set; }
-        public Type? PageIteratorLevel { get; set; }
-        public Type? RectType { get; set; }
-        public Type? PixType { get; set; }
+        if (_engine != null || _initFailed)
+            return _engine;
+        lock (_lock)
+        {
+            if (_engine != null || _initFailed)
+                return _engine;
+            try
+            {
+                var dataPath = ResolveTessDataPath() ?? DownloadTessData();
+                if (dataPath == null)
+                {
+                    _initFailed = true;
+                    return null;
+                }
+                _engine = new TesseractEngine(dataPath, "eng", EngineMode.Default);
+                AppDomain.CurrentDomain.ProcessExit += (_, _) => _engine?.Dispose();
+            }
+            catch
+            {
+                _initFailed = true;
+            }
+            return _engine;
+        }
     }
 
-    private static TesseractInfo? CreateTesseractInfo()
+    private static string? ResolveTessDataPath()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tessdata"),
+            Path.Combine(Path.GetDirectoryName(typeof(TesseractOcr).Assembly.Location) ?? ".", "tessdata"),
+            CachedTessDataDir()
+        };
+        return candidates.FirstOrDefault(c => File.Exists(Path.Combine(c, "eng.traineddata")));
+    }
+
+    private static string CachedTessDataDir() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                     "WinFormsLayoutInspector", "tessdata");
+
+    private static string? DownloadTessData()
     {
         try
         {
-            var assembly = Assembly.Load("Tesseract");
-            return new TesseractInfo
-            {
-                Assembly = assembly,
-                EngineType = assembly.GetType("Tesseract.TesseractEngine"),
-                PageType = assembly.GetType("Tesseract.Page"),
-                PageIteratorLevel = assembly.GetType("Tesseract.PageIteratorLevel"),
-                RectType = assembly.GetType("Tesseract.Rect"),
-                PixType = assembly.GetType("Tesseract.Pix")
-            };
+            var dir = CachedTessDataDir();
+            Directory.CreateDirectory(dir);
+            var target = Path.Combine(dir, "eng.traineddata");
+            if (File.Exists(target))
+                return dir;
+
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+            var bytes = http.GetByteArrayAsync(TrainedDataUrl).GetAwaiter().GetResult();
+            var temp = target + ".download";
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, target, overwrite: true);
+            return dir;
         }
         catch
         {
@@ -44,69 +85,25 @@ public static class TesseractOcr
         }
     }
 
-    private static TesseractInfo? Info => _info.Value;
-
-    private static object? GetEngine()
-    {
-        var info = Info;
-        if (info?.EngineType == null || info.PixType == null) return null;
-
-        lock (_lock)
-        {
-            var dataPath = FindTesseractDataPath();
-
-            try
-            {
-                var ctor = info.EngineType.GetConstructor(new[] { typeof(string), typeof(string) });
-                if (ctor == null) return null;
-                return ctor.Invoke(new object?[] { dataPath, "eng" });
-            }
-            catch
-            {
-                return null;
-            }
-        }
-    }
-
-    private static string? FindTesseractDataPath()
-    {
-        var candidates = new[]
-        {
-            ".",
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tessdata"),
-            Path.Combine(Path.GetDirectoryName(typeof(TesseractOcr).Assembly.Location) ?? ".", "tessdata")
-        };
-
-        foreach (var candidate in candidates)
-        {
-            if (candidate != null && Directory.Exists(Path.Combine(candidate, "tessdata")))
-                return candidate;
-            if (candidate != null && Directory.Exists(candidate))
-                return candidate;
-        }
-
-        return null;
-    }
-
     /// <summary>
-    /// Extract text from a bitmap region using Tesseract OCR.
+    /// Extract text from a bitmap (optionally a sub-region) using Tesseract OCR.
     /// Returns empty string if OCR is not available.
     /// </summary>
     public static string ExtractText(Bitmap bitmap, Rectangle? region = null)
     {
         var engine = GetEngine();
-        if (engine == null) return "";
+        if (engine == null)
+            return "";
 
         try
         {
-            var info = Info!;
-            var processMethod = info.EngineType!.GetMethod("Process", new[] { info.PixType!, typeof(Rectangle?) });
-            if (processMethod == null) processMethod = info.EngineType!.GetMethod("Process");
-
-            // Tesseract 5.x Process takes a Pix (IntPtr handle to pixStruct), not Bitmap.
-            // Since there is no Bitmap->Pix converter in Tesseract 5.x,
-            // we fall back to returning empty.
-            return "";
+            // No Rectangle overload on Process in Tesseract 5 core — crop the bitmap instead.
+            if (region.HasValue)
+            {
+                using var cropped = bitmap.Clone(region.Value, bitmap.PixelFormat);
+                return ProcessPage(engine, cropped);
+            }
+            return ProcessPage(engine, bitmap);
         }
         catch
         {
@@ -114,18 +111,52 @@ public static class TesseractOcr
         }
     }
 
+    private static string ProcessPage(TesseractEngine engine, Bitmap bitmap)
+    {
+        using var pix = PixFromBitmap(bitmap);
+        using var page = engine.Process(pix);
+        return page.GetText().Trim();
+    }
+
+    // netstandard build of Tesseract has no System.Drawing interop (Pix.FromImage);
+    // round-trip through PNG instead.
+    private static Pix PixFromBitmap(Bitmap bitmap)
+    {
+        using var ms = new MemoryStream();
+        bitmap.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+        return Pix.LoadFromMemory(ms.ToArray());
+    }
+
     /// <summary>
-    /// Extract text and bounding boxes from a screenshot.
-    /// Returns list of (text, bounds) tuples.
+    /// Extract text lines and their bounding boxes (image coordinates) from a screenshot.
+    /// Returns an empty list if OCR is not available.
     /// </summary>
     public static List<(string Text, Rectangle Bounds)> ExtractTextWithBounds(Bitmap bitmap)
     {
         var results = new List<(string Text, Rectangle Bounds)>();
+        var engine = GetEngine();
+        if (engine == null)
+            return results;
 
-        // Tesseract 5.x requires Tesseract.Pix which can only be constructed
-        // from a Leptonica pix handle (IntPtr), not from a System.Drawing.Bitmap.
-        // Bitmap-to-Pix conversion requires Leptonica API which is not exposed
-        // by the Tesseract NuGet package. Returning empty for graceful degradation.
+        try
+        {
+            using var pix = PixFromBitmap(bitmap);
+            using var page = engine.Process(pix);
+            using var iter = page.GetIterator();
+            // Fresh iterator is already positioned at the first element — read, then advance.
+            do
+            {
+                var text = (iter.GetText(PageIteratorLevel.TextLine) ?? "").Trim();
+                if (text.Length > 0 &&
+                    iter.TryGetBoundingBox(PageIteratorLevel.TextLine, out var bounds))
+                    results.Add((text, new Rectangle(bounds.X1, bounds.Y1, bounds.X2 - bounds.X1, bounds.Y2 - bounds.Y1)));
+            }
+            while (iter.Next(PageIteratorLevel.TextLine));
+        }
+        catch
+        {
+            // OCR failed — degrade gracefully with whatever was collected
+        }
         return results;
     }
 }
