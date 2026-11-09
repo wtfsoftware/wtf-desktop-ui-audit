@@ -183,6 +183,10 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
 `--format github-actions` prints `::error::`/`::warning::` annotations inline instead (write them to
 `$GITHUB_STEP_SUMMARY` with `--output`); `--format gitlab` writes a `gl-code-quality-report.json`.
 
+> AI-assistant users: an agent skill for this framework ships at
+> [`skills/winformslint/SKILL.md`](skills/winformslint/SKILL.md) — copy it into your agent's skills
+> directory (`~/.claude/skills/`, `~/.opencode/skills/`, …).
+
 ### Docker (Windows containers)
 
 Layout checking instantiates real WinForms controls, so the image is a Windows
