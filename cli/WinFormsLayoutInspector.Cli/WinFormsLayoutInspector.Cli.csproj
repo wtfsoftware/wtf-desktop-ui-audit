@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <PackageType>DotTool</PackageType>
     <PackageId>WinFormsLayoutInspector.Cli</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Title>WinForms Layout Inspector CLI</Title>
     <Description>CLI tool for WinForms layout validation. Check, fix, and report layout issues.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -16,6 +16,10 @@
     <PackageTags>winforms;layout;testing;inspect;cli;dotnet;roslyn;ci-cd</PackageTags>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>winformslint</ToolCommandName>
+    <!-- shortcut: PackAsTool rejects windows TFMs (NETSDK1146), so the CLI cannot ship as a
+         NuGet dotnet-tool while it hosts WinForms. Distribute via dotnet publish / GitHub Releases.
+         See PLAN.md T7. -->
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>

@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
     <RootNamespace>WinFormsLayoutInspector.Analyzers</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <PackageId>WinFormsLayoutInspector.Analyzers</PackageId>
     <Title>WinForms Layout Inspector - Roslyn Analyzers</Title>
     <Description>Roslyn analyzers for WinForms layout issues. Catches bugs at build time.</Description>
@@ -15,6 +15,7 @@
     <PackageTags>roslyn;analyzer;winforms;layout;dotnet</PackageTags>
     <IsPackable>true</IsPackable>
     <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <NoWarn>$(NoWarn);RS1035</NoWarn>
   </PropertyGroup>

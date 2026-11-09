@@ -10,5 +10,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj" />
+    <Project Path="tests/WinFormsLayoutInspector.Wpf.Tests/WinFormsLayoutInspector.Wpf.Tests.csproj" />
+    <Project Path="tests/WinFormsLayoutInspector.Avalonia.Tests/WinFormsLayoutInspector.Avalonia.Tests.csproj" />
   </Folder>
 </Solution>
