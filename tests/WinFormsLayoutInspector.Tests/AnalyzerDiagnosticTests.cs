@@ -217,4 +217,74 @@ public class AnalyzerDiagnosticTests
             """;
         Assert.IsFalse(await DiagnosticFiresAsync(new ManualLocationInFlowAnalyzer(), code, "WFL005").ConfigureAwait(false));
     }
+
+    // WFL003/004/005 — variable-based `parent.Controls.Add(child)` form
+
+    [TestMethod]
+    public async Task WFL003_Fires_OnDockFillChildAddedByVariable()
+    {
+        var code = """
+            class C
+            {
+                void M()
+                {
+                    var inner = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
+                    var outer = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
+                    outer.Controls.Add(inner);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new DockConflictAnalyzer(), code, "WFL003").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL004_Fires_OnWidthChildAddedByVariable()
+    {
+        var code = """
+            class C
+            {
+                void M()
+                {
+                    var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.TopDown };
+                    var btn = new System.Windows.Forms.Button { Width = 100 };
+                    flow.Controls.Add(btn);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new FixedSizeInFlowAnalyzer(), code, "WFL004").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL004_DoesNotFire_OnNonTopDownFlowVariable()
+    {
+        var code = """
+            class C
+            {
+                void M()
+                {
+                    var flow = new System.Windows.Forms.FlowLayoutPanel();
+                    var btn = new System.Windows.Forms.Button { Width = 100 };
+                    flow.Controls.Add(btn);
+                }
+            }
+            """;
+        Assert.IsFalse(await DiagnosticFiresAsync(new FixedSizeInFlowAnalyzer(), code, "WFL004").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL005_Fires_OnLocationChildAddedByVariable()
+    {
+        var code = """
+            class C
+            {
+                void M()
+                {
+                    var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.TopDown };
+                    var btn = new System.Windows.Forms.Button { Location = new System.Drawing.Point(5, 5) };
+                    flow.Controls.Add(btn);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new ManualLocationInFlowAnalyzer(), code, "WFL005").ConfigureAwait(false));
+    }
 }

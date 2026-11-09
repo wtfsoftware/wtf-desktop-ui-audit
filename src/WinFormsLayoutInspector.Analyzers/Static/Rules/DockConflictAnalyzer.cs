@@ -43,9 +43,30 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
         bool hasDockFill = HasMember(creation, "Dock", "Fill");
         if (!hasDockFill)
             return;
-        var parentPanel = FindParentPanelWithDockFill(creation);
-        if (parentPanel != null)
+        if (FindParentPanelWithDockFill(creation) != null)
+        {
             ctx.ReportDiagnostic(Diagnostic.Create(Rule, creation.GetLocation()));
+            return;
+        }
+
+        // variable-based form: parent.Controls.Add(child) with a Dock=Fill parent
+        var childVar = SyntaxHelpers.LocalVariableName(creation);
+        if (childVar == null)
+            return;
+        var scope = SyntaxHelpers.ContainingScope(creation);
+        foreach (var receiver in SyntaxHelpers.FindControlsAddReceivers(scope, childVar))
+        {
+            var parentCreation = SyntaxHelpers.FindLocalCreation(scope, receiver);
+            if (parentCreation == null)
+                continue;
+            var parentType = SyntaxHelpers.GetTypeName(parentCreation);
+            if ((parentType == "Panel" || parentType == "TabControl" || parentType == "GroupBox") &&
+                HasMember(parentCreation, "Dock", "Fill"))
+            {
+                ctx.ReportDiagnostic(Diagnostic.Create(Rule, creation.GetLocation()));
+                return;
+            }
+        }
     }
 
     private static bool HasMember(ObjectCreationExpressionSyntax creation, string memberName, string value)

@@ -37,19 +37,42 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
     private void AnalyzeObjectCreation(SyntaxNodeAnalysisContext ctx)
     {
         var creation = (ObjectCreationExpressionSyntax)ctx.Node;
-        if (SyntaxHelpers.GetTypeName(creation) != "FlowLayoutPanel")
-            return;
-        if (!HasMember(creation, "FlowDirection", "TopDown"))
-            return;
-        var children = FindChildControls(creation);
-        foreach (var child in children)
+        if (SyntaxHelpers.GetTypeName(creation) == "FlowLayoutPanel")
         {
-            if (child.Initializer == null)
+            if (!HasMember(creation, "FlowDirection", "TopDown"))
+                return;
+            foreach (var child in FindChildControls(creation))
+                CheckForManualLocation(ctx, child);
+            return;
+        }
+
+        // variable-based child: flow.Controls.Add(child) where flow is a FlowLayoutPanel
+        if (creation.Initializer == null)
+            return;
+        var childVar = SyntaxHelpers.LocalVariableName(creation);
+        if (childVar == null)
+            return;
+        var scope = SyntaxHelpers.ContainingScope(creation);
+        foreach (var receiver in SyntaxHelpers.FindControlsAddReceivers(scope, childVar))
+        {
+            var flow = SyntaxHelpers.FindLocalCreation(scope, receiver);
+            if (flow == null ||
+                SyntaxHelpers.GetTypeName(flow) != "FlowLayoutPanel" ||
+                !HasMember(flow, "FlowDirection", "TopDown"))
                 continue;
-            foreach (var expr in child.Initializer.Expressions)
+            CheckForManualLocation(ctx, creation);
+            return;
+        }
+    }
+
+    private void CheckForManualLocation(SyntaxNodeAnalysisContext ctx, ObjectCreationExpressionSyntax child)
+    {
+        if (child.Initializer == null)
+            return;
+        foreach (var expr in child.Initializer.Expressions)
+        {
+            if (expr is AssignmentExpressionSyntax assign)
             {
-                if (expr is not AssignmentExpressionSyntax assign)
-                    continue;
                 var name = SyntaxHelpers.TargetName(assign.Left);
                 if (name == "Location" || name == "Left" || name == "Top")
                 {
@@ -75,8 +98,8 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    // shortcut: tracks only inline `Controls = { child }` nesting; variable-based
-    // `flow.Controls.Add(child)` needs semantic analysis — upgrade if requested.
+    // shortcut: tracks inline `Controls = { child }` nesting and name-resolved
+    // `flow.Controls.Add(child)` locals; fields/cross-method need semantic analysis.
     private static List<ObjectCreationExpressionSyntax> FindChildControls(ObjectCreationExpressionSyntax parent)
     {
         var children = new List<ObjectCreationExpressionSyntax>();
