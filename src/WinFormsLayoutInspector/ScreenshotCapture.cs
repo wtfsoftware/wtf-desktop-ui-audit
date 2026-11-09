@@ -36,14 +36,14 @@ public static class ScreenshotCapture
     private static void RenderControl(Graphics g, Control control, Rectangle bounds)
     {
         // Draw control background
-        g.FillRectangle(new SolidBrush(control.BackColor), bounds);
+        using var bgBrush = new SolidBrush(control.BackColor);
+        g.FillRectangle(bgBrush, bounds);
 
         // Draw control text
         if (!string.IsNullOrEmpty(control.Text))
         {
-            var textSize = g.MeasureString(control.Text, control.Font);
-            g.DrawString(control.Text, control.Font, new SolidBrush(control.ForeColor),
-                bounds.X + 2, bounds.Y + 2);
+            using var fgBrush = new SolidBrush(control.ForeColor);
+            g.DrawString(control.Text, control.Font, fgBrush, bounds.X + 2, bounds.Y + 2);
         }
 
         // Recursively render child controls
@@ -96,19 +96,14 @@ public static class ScreenshotCapture
         if (bmp1.Width != bmp2.Width || bmp1.Height != bmp2.Height)
             return 1.0; // Different sizes = complete mismatch
 
-        int totalPixels = bmp1.Width * bmp1.Height;
+        var p1 = Snapshot.SnapshotTester.GetBgra(bmp1);
+        var p2 = Snapshot.SnapshotTester.GetBgra(bmp2);
         int diffPixels = 0;
+        for (int i = 0; i < p1.Length; i += 4)
+            if (p1[i] != p2[i] || p1[i + 1] != p2[i + 1] || p1[i + 2] != p2[i + 2] || p1[i + 3] != p2[i + 3])
+                diffPixels++;
 
-        for (int y = 0; y < bmp1.Height; y++)
-        {
-            for (int x = 0; x < bmp1.Width; x++)
-            {
-                if (bmp1.GetPixel(x, y) != bmp2.GetPixel(x, y))
-                    diffPixels++;
-            }
-        }
-
-        return (double)diffPixels / totalPixels;
+        return (double)diffPixels / (bmp1.Width * bmp1.Height);
     }
 
     /// <summary>
@@ -123,18 +118,27 @@ public static class ScreenshotCapture
         using var bmp1 = new Bitmap(new MemoryStream(baseline));
         using var bmp2 = new Bitmap(new MemoryStream(current));
 
-        var diffRegions = new List<Rectangle>();
-        var visited = new bool[bmp1.Width, bmp1.Height];
-
-        for (int y = 0; y < bmp1.Height; y++)
+        int w = bmp1.Width, h = bmp1.Height;
+        var p1 = Snapshot.SnapshotTester.GetBgra(bmp1);
+        var p2 = Snapshot.SnapshotTester.GetBgra(bmp2);
+        var differs = new bool[w * h];
+        for (int i = 0; i < differs.Length; i++)
         {
-            for (int x = 0; x < bmp1.Width; x++)
+            int j = i * 4;
+            differs[i] = p1[j] != p2[j] || p1[j + 1] != p2[j + 1] || p1[j + 2] != p2[j + 2] || p1[j + 3] != p2[j + 3];
+        }
+
+        var diffRegions = new List<Rectangle>();
+        var visited = new bool[w, h];
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
             {
-                if (visited[x, y]) continue;
-                if (bmp1.GetPixel(x, y) == bmp2.GetPixel(x, y)) continue;
+                if (visited[x, y] || !differs[y * w + x]) continue;
 
                 // Start of a new diff region — flood fill
-                var region = FloodFillDiffRegion(bmp1, bmp2, x, y, visited);
+                var region = FloodFillDiffRegion(differs, w, h, x, y, visited);
                 if (!region.IsEmpty)
                     diffRegions.Add(region);
             }
@@ -143,7 +147,7 @@ public static class ScreenshotCapture
         return diffRegions;
     }
 
-    private static Rectangle FloodFillDiffRegion(Bitmap bmp1, Bitmap bmp2,
+    private static Rectangle FloodFillDiffRegion(bool[] differs, int width, int height,
         int startX, int startY, bool[,] visited)
     {
         var queue = new Queue<(int x, int y)>();
@@ -163,10 +167,10 @@ public static class ScreenshotCapture
             maxY = Math.Max(maxY, y);
 
             // Check neighbors
-            foreach (var (nx, ny) in GetNeighbors(x, y, bmp1.Width, bmp1.Height))
+            foreach (var (nx, ny) in GetNeighbors(x, y, width, height))
             {
                 if (visited[nx, ny]) continue;
-                if (bmp1.GetPixel(nx, ny) == bmp2.GetPixel(nx, ny)) continue;
+                if (!differs[ny * width + nx]) continue;
 
                 visited[nx, ny] = true;
                 queue.Enqueue((nx, ny));

@@ -1,10 +1,12 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 
 namespace WinFormsLayoutInspector.Snapshot;
 
 /// <summary>
 /// Snapshot tester — captures, compares, and updates visual baselines.
+/// Uses System.Drawing (project is Windows-only via UseWindowsForms).
 /// </summary>
 public static class SnapshotTester
 {
@@ -23,8 +25,8 @@ public static class SnapshotTester
 
     public static SnapshotComparison Compare(string formName, byte[] baselineBytes, byte[] currentBytes, double tolerance = 0.01)
     {
-        using var baseline = SixLabors.ImageSharp.Image.Load<Rgba32>(baselineBytes);
-        using var current = SixLabors.ImageSharp.Image.Load<Rgba32>(currentBytes);
+        using var baseline = new Bitmap(new MemoryStream(baselineBytes));
+        using var current = new Bitmap(new MemoryStream(currentBytes));
 
         if (baseline.Width != current.Width || baseline.Height != current.Height)
         {
@@ -39,9 +41,9 @@ public static class SnapshotTester
             };
         }
 
-        var (pass, diffBytes) = ComputePixelDiff(baselineBytes, currentBytes, tolerance);
+        var (mismatchedPixels, diffBytes) = ComputePixelDiff(baseline, current, tolerance);
 
-        if (pass)
+        if (mismatchedPixels == 0)
         {
             return new SnapshotComparison { FormName = formName, Passed = true };
         }
@@ -52,7 +54,6 @@ public static class SnapshotTester
         var diffPath = Path.Combine(dir, fileName);
         File.WriteAllBytes(diffPath, diffBytes);
 
-        var mismatchedPixels = CountMismatchedPixels(baselineBytes, currentBytes, tolerance);
         var totalPixels = baseline.Width * baseline.Height;
         var diffRatio = (double)mismatchedPixels / totalPixels;
 
@@ -88,58 +89,65 @@ public static class SnapshotTester
         return Directory.GetFiles(dir, "*.png").Select(Path.GetFileNameWithoutExtension).ToList();
     }
 
-    private static (bool pass, byte[] diffBytes) ComputePixelDiff(byte[] baselineBytes, byte[] currentBytes, double tolerance)
+    // LockBits instead of GetPixel: a 4K screenshot would take minutes per pixel loop.
+    // BGRA byte order matches PixelFormat.Format32bppArgb.
+    private static (int mismatched, byte[] diffBytes) ComputePixelDiff(Bitmap baseline, Bitmap current, double tolerance)
     {
-        using var baseline = SixLabors.ImageSharp.Image.Load<Rgba32>(baselineBytes);
-        using var current = SixLabors.ImageSharp.Image.Load<Rgba32>(currentBytes);
-        var diffImage = new SixLabors.ImageSharp.Image<Rgba32>(baseline.Width, baseline.Height);
-        long mismatchedCount = 0;
+        int w = baseline.Width, h = baseline.Height;
+        var bp = GetBgra(baseline);
+        var cp = GetBgra(current);
+        var diff = new byte[bp.Length];
+        int mismatched = 0;
+        int limit = (int)(255 * tolerance); // pixel diffs are integers: d > x ≡ d > floor(x)
 
-        for (int y = 0; y < baseline.Height; y++)
+        for (int i = 0; i < bp.Length; i += 4)
         {
-            for (int x = 0; x < baseline.Width; x++)
+            if (Math.Abs(bp[i] - cp[i]) > limit || Math.Abs(bp[i + 1] - cp[i + 1]) > limit ||
+                Math.Abs(bp[i + 2] - cp[i + 2]) > limit || Math.Abs(bp[i + 3] - cp[i + 3]) > limit)
             {
-                var b = baseline[x, y];
-                var c = current[x, y];
-                if (Math.Abs(b.R - c.R) > 255 * tolerance || Math.Abs(b.G - c.G) > 255 * tolerance ||
-                    Math.Abs(b.B - c.B) > 255 * tolerance || Math.Abs(b.A - c.A) > 255 * tolerance)
-                {
-                    mismatchedCount++;
-                    diffImage[x, y] = new Rgba32(255, 0, 0, 200);
-                }
-                else
-                {
-                    diffImage[x, y] = c;
-                }
+                mismatched++;
+                diff[i] = 0; diff[i + 1] = 0; diff[i + 2] = 255; diff[i + 3] = 200; // red overlay
+            }
+            else
+            {
+                Array.Copy(cp, i, diff, i, 4);
             }
         }
 
-        byte[] diffBytes;
+        using var diffBmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        var rect = new Rectangle(0, 0, w, h);
+        var data = diffBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            for (int y = 0; y < h; y++)
+                Marshal.Copy(diff, y * w * 4, IntPtr.Add(data.Scan0, y * data.Stride), w * 4);
+        }
+        finally
+        {
+            diffBmp.UnlockBits(data);
+        }
+
         using var ms = new MemoryStream();
-        diffImage.SaveAsPng(ms);
-        diffBytes = ms.ToArray();
-        return (mismatchedCount == 0, diffBytes);
+        diffBmp.Save(ms, ImageFormat.Png);
+        return (mismatched, ms.ToArray());
     }
 
-    private static int CountMismatchedPixels(byte[] baselineBytes, byte[] currentBytes, double tolerance)
+    internal static byte[] GetBgra(Bitmap bmp)
     {
-        using var baseline = SixLabors.ImageSharp.Image.Load<Rgba32>(baselineBytes);
-        using var current = SixLabors.ImageSharp.Image.Load<Rgba32>(currentBytes);
-        int count = 0;
-        for (int y = 0; y < baseline.Height; y++)
+        int w = bmp.Width, h = bmp.Height;
+        var pixels = new byte[w * h * 4];
+        var rect = new Rectangle(0, 0, w, h);
+        var data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
         {
-            for (int x = 0; x < baseline.Width; x++)
-            {
-                var b = baseline[x, y];
-                var c = current[x, y];
-                if (Math.Abs(b.R - c.R) > 255 * tolerance || Math.Abs(b.G - c.G) > 255 * tolerance ||
-                    Math.Abs(b.B - c.B) > 255 * tolerance || Math.Abs(b.A - c.A) > 255 * tolerance)
-                {
-                    count++;
-                }
-            }
+            for (int y = 0; y < h; y++)
+                Marshal.Copy(IntPtr.Add(data.Scan0, y * data.Stride), pixels, y * w * 4, w * 4);
         }
-        return count;
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+        return pixels;
     }
 
     private static string SanitizeName(string name)

@@ -1,5 +1,3 @@
-using SixLabors.ImageSharp.PixelFormats;
-
 namespace WinFormsLayoutInspector.VisualAnalysis;
 
 /// <summary>
