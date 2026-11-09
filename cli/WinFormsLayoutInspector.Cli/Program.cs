@@ -19,7 +19,7 @@ namespace WinFormsLayoutInspector.Cli;
 
 /// <summary>
 /// Entry point for the WinForms Layout Inspector CLI tool. Supports check, fix, report, init,
-/// rules, profiles, snapshot, doctor, schema, visual, watch, diff, and trend commands.
+/// rules, profiles, snapshot, doctor, schema, check-wpf, diff, and trend commands.
 /// </summary>
 class Program
 {
@@ -28,6 +28,13 @@ class Program
         if (args.Length == 0 || args[0] is "--help" or "-h" or "/?")
         {
             PrintHelp();
+            return 0;
+        }
+
+        if (args[0] is "--version" or "-v" or "/v")
+        {
+            var version = typeof(Program).Assembly.GetName().Version;
+            Console.WriteLine($"winformslint {version?.Major}.{version?.Minor}.{version?.Build}");
             return 0;
         }
 
@@ -66,9 +73,9 @@ class Program
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
         Console.WriteLine("  doctor                      System diagnostics");
         Console.WriteLine("  schema                      Print config schema URL");
-        Console.WriteLine("  diff                        Compare two check results");
-        Console.WriteLine("  trend                       Show trend data");
-        Console.WriteLine("  check-wpf <xaml>            Check WPF XAML file");
+        Console.WriteLine("  diff                        Compare two check results (not yet implemented)");
+        Console.WriteLine("  trend                       Show trend data (not yet implemented)");
+        Console.WriteLine("  check-wpf <xaml>            Check a WPF XAML file");
     }
 
     static int HelpWithUnknown(string cmd)
@@ -583,14 +590,14 @@ class Program
     }
 
     /// <summary>
-    /// Checks a WPF XAML file for layout issues. Currently unsupported in
-    /// headless mode — prints a placeholder message.
+    /// Checks a WPF XAML file for layout issues. The XAML is parsed and checked
+    /// headlessly on an STA thread (WPF thread affinity).
     /// </summary>
     static int CmdCheckWpf(string[] args)
     {
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
-            Console.WriteLine("Usage: winformslint check-wpf <xaml-file>");
+            Console.WriteLine("Usage: winformslint check-wpf <xaml-file> [--format <console|json|sarif>] [--output <path>]");
             return 0;
         }
 
@@ -601,8 +608,64 @@ class Program
             return 1;
         }
 
-        Console.WriteLine("WPF checking not yet implemented in headless mode.");
-        return 0;
+        var format = "console";
+        var output = default(string);
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--format" && i + 1 < args.Length) format = args[++i];
+            else if (args[i] == "--output" && i + 1 < args.Length) output = args[++i];
+        }
+
+        var xaml = File.ReadAllText(xamlPath);
+        LayoutReport? report = null;
+        Exception? error = null;
+
+        // XAML parsing and the layout check need an STA thread; the check runs on
+        // the thread that created the tree (WpfInspector uses the owning dispatcher).
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var root = System.Windows.Markup.XamlReader.Parse(xaml);
+                if (root is System.Windows.Window window)
+                    report = WpfInspector.CheckWindow(window, startupDelayMs: 50);
+                else if (root is System.Windows.FrameworkElement element)
+                    report = WpfInspector.CheckUserControl(
+                        new System.Windows.Controls.ContentControl { Content = element }, startupDelayMs: 50);
+                else
+                    error = new InvalidOperationException("XAML root must be a Window or a framework element");
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (error != null)
+        {
+            Console.Error.WriteLine($"Error: {error.Message}");
+            return 1;
+        }
+
+        switch (format)
+        {
+            case "json":
+                if (output != null) JsonReporter.Save(report!, output);
+                else Console.WriteLine(JsonReporter.Serialize(report!));
+                break;
+            case "sarif":
+                SarifReporter.Save(report!, output ?? Path.ChangeExtension(xamlPath, ".sarif"));
+                Console.WriteLine($"SARIF report saved: {output ?? Path.ChangeExtension(xamlPath, ".sarif")}");
+                break;
+            default:
+                ConsoleReporter.Report(report!);
+                break;
+        }
+
+        return report!.ErrorCount > 0 ? 1 : 0;
     }
 
     /// <summary>
