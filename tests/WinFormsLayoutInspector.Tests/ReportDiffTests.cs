@@ -94,4 +94,18 @@ public class ReportDiffTests
         Assert.AreEqual(0, removed.Count);
         Assert.AreEqual(0, unchanged);
     }
+
+    [TestMethod]
+    public void Compare_AgainstParsedSarifReports_Works()
+    {
+        // diff also accepts SARIF baselines (winformslint diff --against baseline.sarif current.sarif).
+        var before = SarifReporter.Parse(SarifReporter.Serialize(Report(Overlap("btn1"), Overlap("btn2"))));
+        var after = SarifReporter.Parse(SarifReporter.Serialize(Report(Overlap("btn1"))));
+
+        var (added, removed, unchanged) = ReportDiff.Compare(before, after);
+
+        Assert.AreEqual(0, added.Count);
+        Assert.AreEqual(1, removed.Count);
+        Assert.AreEqual("btn2", removed[0].ControlName);
+    }
 }

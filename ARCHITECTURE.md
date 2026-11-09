@@ -23,7 +23,7 @@ The project is split into **six** packages:
 | `src/WinFormsLayoutInspector.Analyzers/` | `netstandard2.0` | `WinFormsLayoutInspector.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
 | `src/WinFormsLayoutInspector.Wpf/` | `net8.0-windows` | `WinFormsLayoutInspector.Wpf` | WPF-specific walker + inspector |
 | `src/WinFormsLayoutInspector.Avalonia/` | `net8.0-windows` | `WinFormsLayoutInspector.Avalonia` | Avalonia-specific walker + inspector |
-| `cli/WinFormsLayoutInspector.Cli/` | `net8.0` | `WinFormsLayoutInspector.Cli` | CLI tool (`dotnet tool`), commands: check, fix, report, etc. |
+| `cli/WinFormsLayoutInspector.Cli/` | `net8.0-windows` | `WinFormsLayoutInspector.Cli` | CLI tool (distributed via GitHub Releases), commands: check, fix, report, diff, trend, etc. |
 | `tests/WinFormsLayoutInspector.Tests/` | `net8.0-windows` | — | MSTest test suite (625 tests) |
 
 ---

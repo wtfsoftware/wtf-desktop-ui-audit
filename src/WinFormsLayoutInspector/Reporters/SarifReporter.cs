@@ -97,6 +97,71 @@ public static class SarifReporter
         File.WriteAllText(filePath, json);
     }
 
+    /// <summary>
+    /// Parses a SARIF report (as written by <see cref="Serialize"/>) back into a
+    /// <see cref="LayoutReport"/>. Results only — SARIF carries no control snapshots.
+    /// Used by <c>winformslint diff</c> to accept .sarif baselines.
+    /// </summary>
+    public static LayoutReport Parse(string sarifJson)
+    {
+        var sarif = JsonSerializer.Deserialize<SarifDto>(sarifJson, Options)
+            ?? throw new InvalidOperationException("Invalid SARIF");
+
+        var issues = sarif.Runs.SelectMany(run =>
+        {
+            var rules = run.Tool.Driver.Rules;
+            return run.Results.Select(res =>
+            {
+                // Serialize writes messages as "RuleName: Detail" — recover both halves.
+                var message = res.Message.Text ?? "";
+                var colon = message.IndexOf(": ", StringComparison.Ordinal);
+                var ruleName = rules.FirstOrDefault(r => r.Id == res.RuleId)?.Name
+                    ?? (colon > 0 ? message[..colon] : "");
+                var detail = colon > 0 ? message[(colon + 2)..] : message;
+
+                string? controlName = null, controlType = null;
+                var annotation = res.Annotations?.FirstOrDefault()?.Value;
+                if (annotation is not null && annotation.StartsWith("Control: ", StringComparison.Ordinal))
+                {
+                    var body = annotation["Control: ".Length..];
+                    var paren = body.LastIndexOf(" (", StringComparison.Ordinal);
+                    if (paren >= 0 && body.EndsWith(")", StringComparison.Ordinal))
+                    {
+                        controlName = body[..paren];
+                        controlType = body[(paren + 2)..^1];
+                    }
+                    else
+                    {
+                        controlName = body;
+                    }
+                }
+
+                var location = res.Locations?.FirstOrDefault()?.PhysicalLocation;
+                return new LayoutIssue
+                {
+                    RuleId = res.RuleId,
+                    RuleName = ruleName,
+                    Severity = res.Level switch
+                    {
+                        "error" => Severity.Error,
+                        "warning" => Severity.Warning,
+                        _ => Severity.Info
+                    },
+                    ControlName = controlName,
+                    ControlType = controlType,
+                    Detail = detail,
+                    FilePath = location?.ArtifactLocation?.Uri,
+                    Line = location?.Region is { StartLine: > 0 } region ? region.StartLine : null,
+                    Region = res.Properties?.Region is { } rect
+                        ? new Rect(rect.X, rect.Y, rect.Width, rect.Height)
+                        : null
+                };
+            });
+        }).ToList();
+
+        return new LayoutReport(issues, Array.Empty<ControlRect>());
+    }
+
     private sealed class SarifDto
     {
         [JsonPropertyName("$schema")]

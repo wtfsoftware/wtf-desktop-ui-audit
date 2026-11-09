@@ -280,6 +280,18 @@ public class TrendReporterTests
     }
 
     [TestMethod]
+    public void RecordRun_RenderTimeMs_Recorded()
+    {
+        var report = new LayoutReport(Array.Empty<LayoutIssue>(), Array.Empty<ControlRect>());
+
+        TrendReporter.RecordRun(report, "TimedForm", renderTimeMs: 42);
+
+        var json = File.ReadAllText(TrendReporter_GetMetricsPath());
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.AreEqual(42, doc.RootElement[0].GetProperty("renderTimeMs").GetInt32());
+    }
+
+    [TestMethod]
     public void RecordRun_JsonIsValid_AfterMultipleAppends()
     {
         for (int i = 0; i < 5; i++)

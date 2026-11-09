@@ -73,7 +73,7 @@ class Program
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
         Console.WriteLine("  doctor                      System diagnostics");
         Console.WriteLine("  schema                      Print config schema URL");
-        Console.WriteLine("  diff     <before> <after>   Compare two JSON check reports (exit 1 if issues added)");
+        Console.WriteLine("  diff     <before> <after>   Compare JSON/SARIF reports (exit 1 if issues added)");
         Console.WriteLine("  trend    [--runs N]         Show check-run history (.winformslint/metrics.json)");
         Console.WriteLine("  check-wpf <xaml>            Check a WPF XAML file");
     }
@@ -97,7 +97,7 @@ class Program
             Console.WriteLine();
             Console.WriteLine("Options:");
             Console.WriteLine("  --profile <name>   Use a rule profile (strict, relaxed, a11y)");
-            Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit");
+            Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit, github-actions, gitlab");
             Console.WriteLine("  --output <path>    Output file path");
             Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
             Console.WriteLine("  --visual           Enable visual screenshot analysis");
@@ -164,13 +164,14 @@ class Program
                     Application.DoEvents();
                 }
 
+                var swCheck = System.Diagnostics.Stopwatch.StartNew();
                 var report = visual
                     ? LayoutChecker.CheckWithVisual(form, visualConfig)
                     : LayoutChecker.Check(form);
 
                 allReports.Add(report);
                 form.Dispose();
-                try { TrendReporter.RecordRun(report, formType.Name); }
+                try { TrendReporter.RecordRun(report, formType.Name, (int)swCheck.ElapsedMilliseconds); }
                 catch { /* trend recording must never fail a check */ }
             }
             catch (Exception ex)
@@ -206,6 +207,15 @@ class Program
             case "junit":
                 JUnitXmlReporter.Save(merged, output ?? Path.ChangeExtension(dllPath, ".junit.xml"));
                 Console.WriteLine($"JUnit report saved: {output}");
+                break;
+            case "github-actions":
+                // ::error::/::warning:: annotations on stdout, or to $GITHUB_STEP_SUMMARY via --output
+                if (output != null) GitHubActionsReporter.ReportFile(merged, output);
+                else GitHubActionsReporter.Report(merged);
+                break;
+            case "gitlab":
+                GitLabReporter.Save(merged, output ?? "gl-code-quality-report.json");
+                Console.WriteLine($"GitLab code-quality report saved: {output ?? "gl-code-quality-report.json"}");
                 break;
             default:
                 ConsoleReporter.Report(merged);
@@ -578,15 +588,25 @@ class Program
     {
         if (args.Length > 0 && args[0] is "--help" or "-h")
         {
-            Console.WriteLine("Usage: winformslint diff <before.json> <after.json>");
+            Console.WriteLine("Usage: winformslint diff <before> <after> | diff --against <baseline> <current>");
+            Console.WriteLine("       Inputs may be JSON (check --format json) or SARIF (check --format sarif).");
+            Console.WriteLine("       Exit code is 1 when issues were added.");
             return 0;
         }
-        if (args.Length < 2)
+
+        // --against <file> is an alias for the before-position (PLAN.md CI example).
+        var paths = new List<string>();
+        for (int i = 0; i < args.Length; i++)
         {
-            Console.Error.WriteLine("Error: two JSON report paths required. See: winformslint diff --help");
+            if (args[i] == "--against" && i + 1 < args.Length) paths.Insert(0, args[++i]);
+            else if (!args[i].StartsWith("-")) paths.Add(args[i]);
+        }
+        if (paths.Count < 2)
+        {
+            Console.Error.WriteLine("Error: two report paths required. See: winformslint diff --help");
             return 1;
         }
-        foreach (var path in args.Take(2))
+        foreach (var path in paths.Take(2))
         {
             if (!File.Exists(path))
             {
@@ -598,8 +618,8 @@ class Program
         LayoutReport before, after;
         try
         {
-            before = JsonReporter.Parse(File.ReadAllText(args[0]));
-            after = JsonReporter.Parse(File.ReadAllText(args[1]));
+            before = LoadReport(paths[0]);
+            after = LoadReport(paths[1]);
         }
         catch (Exception ex)
         {
@@ -608,13 +628,24 @@ class Program
         }
 
         var (added, removed, unchangedCount) = ReportDiff.Compare(before, after);
-        Console.WriteLine($"Diff {args[0]} -> {args[1]}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
+        Console.WriteLine($"Diff {paths[0]} -> {paths[1]}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
         foreach (var issue in added)
             Console.WriteLine($"  + [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
         foreach (var issue in removed)
             Console.WriteLine($"  - [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
 
         return added.Count > 0 ? 1 : 0;
+    }
+
+    // A JSON object with a top-level "runs" array is SARIF; anything else is our own report format.
+    private static LayoutReport LoadReport(string path)
+    {
+        var text = File.ReadAllText(path);
+        using var probe = System.Text.Json.JsonDocument.Parse(text);
+        return probe.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+               && probe.RootElement.TryGetProperty("runs", out _)
+            ? SarifReporter.Parse(text)
+            : JsonReporter.Parse(text);
     }
 
     /// <summary>

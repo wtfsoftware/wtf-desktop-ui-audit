@@ -175,7 +175,13 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
   uses: github/codeql-action/upload-sarif@v3
   with:
     sarif_file: layout-results.sarif
+
+- name: Fail on regressions
+  run: winformslint diff --against .winformslint/baseline.sarif layout-results.sarif
 ```
+
+`--format github-actions` prints `::error::`/`::warning::` annotations inline instead (write them to
+`$GITHUB_STEP_SUMMARY` with `--output`); `--format gitlab` writes a `gl-code-quality-report.json`.
 
 ### Docker (Windows containers)
 

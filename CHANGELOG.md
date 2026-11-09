@@ -19,8 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (analyzers module coverage 18% → 85%)
 - `release-cli.yml`: on `v*` tags, `dotnet publish` win-x64 zip attached to a GitHub Release
   (CLI cannot ship as a NuGet dotnet-tool due to NETSDK1146)
-- `winformslint diff <before.json> <after.json>`: issue-level diff of two JSON reports
-  (multiset by RuleId+ControlName), exit 1 when issues were added
+- `winformslint diff <before> <after>` / `diff --against <baseline> <current>`: issue-level diff of
+  two reports (multiset by RuleId+ControlName), exit 1 when issues were added. Inputs may be JSON
+  (`check --format json`) or SARIF (`check --format sarif`) — format detected from content;
+  `SarifReporter.Parse` added for the SARIF side
 - `winformslint trend [--runs N]`: reads `.winformslint/metrics.json`, which `check` now
   appends to after every form check (per-form error/warning/total counts)
 - `winformslint check-wpf <xaml>`: parses XAML on an STA thread and runs WpfInspector
@@ -71,7 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 7 runtime rules: L001-L007 (overlaps, clipping, gaps, scroll, auto-size, dock, min-size)
 - 5 Roslyn static analyzers: WFL001-WFL005
 - Roslyn-based CodeFix engine (AST manipulation)
-- CLI tool: `check`, `fix`, `report`, `init`, `snapshot`, `watch`, `visual`
+- CLI tool: `check`, `fix`, `report`, `init`, `snapshot`, `doctor`
 - 7 reporters: Console, JSON, HTML, SARIF, JUnit XML, GitHub Actions, GitLab
 - WPF inspector and rules (WPF001-WPF003)
 - Avalonia inspector and rules (AVAL001-AVAL003)

@@ -341,4 +341,53 @@ public class SarifReporterTests
         var rules = doc.RootElement.GetProperty("runs")[0].GetProperty("tool").GetProperty("driver").GetProperty("rules");
         Assert.IsTrue(rules.ValueKind == JsonValueKind.Array);
     }
+
+    [TestMethod]
+    public void Parse_RoundTripsIssues()
+    {
+        var issues = new[]
+        {
+            LayoutIssue.CreateForSource("L001", "NoOverlaps", Severity.Error, "MainForm.Designer.cs", 42,
+                "btn1", "Button", "btn1 overlaps btn2"),
+            LayoutIssue.Create("L003", "NoGaps", Severity.Warning, "panel1", "Panel", "coverage 10%"),
+            LayoutIssue.Create("L006", "AutoSizeCorrect", Severity.Info, "lbl1", "Label", "info detail"),
+        };
+        var sarif = SarifReporter.Serialize(new LayoutReport(issues, Array.Empty<ControlRect>()));
+
+        var parsed = SarifReporter.Parse(sarif);
+
+        Assert.AreEqual(3, parsed.Issues.Count);
+        var first = parsed.Issues.Single(i => i.RuleId == "L001");
+        Assert.AreEqual("NoOverlaps", first.RuleName);
+        Assert.AreEqual(Severity.Error, first.Severity);
+        Assert.AreEqual("btn1", first.ControlName);
+        Assert.AreEqual("Button", first.ControlType);
+        Assert.AreEqual("btn1 overlaps btn2", first.Detail);
+        Assert.AreEqual("MainForm.Designer.cs", first.FilePath);
+        Assert.AreEqual(42, first.Line);
+        Assert.AreEqual(Severity.Warning, parsed.Issues.Single(i => i.RuleId == "L003").Severity);
+        Assert.AreEqual(Severity.Info, parsed.Issues.Single(i => i.RuleId == "L006").Severity);
+    }
+
+    [TestMethod]
+    public void Parse_EmptyResults_ReturnsEmptyReport()
+    {
+        var sarif = SarifReporter.Serialize(new LayoutReport(Array.Empty<LayoutIssue>(), Array.Empty<ControlRect>()));
+
+        var parsed = SarifReporter.Parse(sarif);
+
+        Assert.AreEqual(0, parsed.Issues.Count);
+    }
+
+    [TestMethod]
+    public void Parse_KeepsRegion()
+    {
+        var issue = LayoutIssue.CreateWithRegion("L001", "NoOverlaps", Severity.Error,
+            new Rect(10, 20, 30, 40), "btn1", "Button", "overlap");
+        var sarif = SarifReporter.Serialize(new LayoutReport(new[] { issue }, Array.Empty<ControlRect>()));
+
+        var parsed = SarifReporter.Parse(sarif);
+
+        Assert.AreEqual(new Rect(10, 20, 30, 40), parsed.Issues[0].Region);
+    }
 }

@@ -19,7 +19,7 @@ static class TrendReporter
     /// entry containing error/warning/info counts, form name, and timestamp.
     /// Appends to the existing JSON array or creates the file if it does not exist.
     /// </summary>
-    public static void RecordRun(LayoutReport report, string formName)
+    public static void RecordRun(LayoutReport report, string formName, int renderTimeMs = 0)
     {
         var dir = Path.GetDirectoryName(MetricsPath);
         if (dir != null && !Directory.Exists(dir))
@@ -34,7 +34,7 @@ static class TrendReporter
             info = report.InfoCount,
             total = report.TotalCount,
             controls = report.Controls?.Count ?? 0,
-            renderTimeMs = 0
+            renderTimeMs = renderTimeMs
         };
 
         string json;
