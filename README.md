@@ -16,7 +16,7 @@ Universal headless UI testing framework for .NET that validates layout correctne
 - **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density).
 - **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
 - **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters.
-- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`.
+- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`.
 - **Configuration** — `.winformslint.json` v2 with profiles, ignores, severity overrides.
 - **Plugin system** — Register custom rules via `RegisterFromAssembly`.
 

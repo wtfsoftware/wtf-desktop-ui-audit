@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (analyzers module coverage 18% → 85%)
 - `release-cli.yml`: on `v*` tags, `dotnet publish` win-x64 zip attached to a GitHub Release
   (CLI cannot ship as a NuGet dotnet-tool due to NETSDK1146)
+- `winformslint diff <before.json> <after.json>`: issue-level diff of two JSON reports
+  (multiset by RuleId+ControlName), exit 1 when issues were added
+- `winformslint trend [--runs N]`: reads `.winformslint/metrics.json`, which `check` now
+  appends to after every form check (per-form error/warning/total counts)
+- `winformslint check-wpf <xaml>`: parses XAML on an STA thread and runs WpfInspector
+  (`--format console|json|sarif`, exit 1 on errors); `--version` prints the tool version
 
 ### Changed
 - CLI loads target assemblies into a collectible `AssemblyLoadContext` probing the target's

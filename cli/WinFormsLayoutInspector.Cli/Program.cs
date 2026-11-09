@@ -73,8 +73,8 @@ class Program
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
         Console.WriteLine("  doctor                      System diagnostics");
         Console.WriteLine("  schema                      Print config schema URL");
-        Console.WriteLine("  diff                        Compare two check results (not yet implemented)");
-        Console.WriteLine("  trend                       Show trend data (not yet implemented)");
+        Console.WriteLine("  diff     <before> <after>   Compare two JSON check reports (exit 1 if issues added)");
+        Console.WriteLine("  trend    [--runs N]         Show check-run history (.winformslint/metrics.json)");
         Console.WriteLine("  check-wpf <xaml>            Check a WPF XAML file");
     }
 
@@ -170,6 +170,8 @@ class Program
 
                 allReports.Add(report);
                 form.Dispose();
+                try { TrendReporter.RecordRun(report, formType.Name); }
+                catch { /* trend recording must never fail a check */ }
             }
             catch (Exception ex)
             {
@@ -569,23 +571,69 @@ class Program
     }
 
     /// <summary>
-    /// Compares two prior check results to highlight regressions and improvements.
-    /// Currently a stub — prints a placeholder message.
+    /// Compares two JSON check reports (produced with <c>check --format json --output</c>)
+    /// and prints added/removed issues. Exit code 1 when issues were added.
     /// </summary>
     static int CmdDiff(string[] args)
     {
-        Console.WriteLine("Diff command not yet implemented.");
-        return 0;
+        if (args.Length > 0 && args[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: winformslint diff <before.json> <after.json>");
+            return 0;
+        }
+        if (args.Length < 2)
+        {
+            Console.Error.WriteLine("Error: two JSON report paths required. See: winformslint diff --help");
+            return 1;
+        }
+        foreach (var path in args.Take(2))
+        {
+            if (!File.Exists(path))
+            {
+                Console.Error.WriteLine($"Error: report not found: {path}");
+                return 1;
+            }
+        }
+
+        LayoutReport before, after;
+        try
+        {
+            before = JsonReporter.Parse(File.ReadAllText(args[0]));
+            after = JsonReporter.Parse(File.ReadAllText(args[1]));
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error parsing reports: {ex.Message}");
+            return 1;
+        }
+
+        var (added, removed, unchangedCount) = ReportDiff.Compare(before, after);
+        Console.WriteLine($"Diff {args[0]} -> {args[1]}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
+        foreach (var issue in added)
+            Console.WriteLine($"  + [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
+        foreach (var issue in removed)
+            Console.WriteLine($"  - [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
+
+        return added.Count > 0 ? 1 : 0;
     }
 
     /// <summary>
-    /// Reads <c>metrics.json</c> and prints a short trend table showing how
-    /// error/warning counts evolve across recent check runs.
-    /// Currently a stub — delegates to <see cref="TrendReporter"/> when implemented.
+    /// Prints the recent check-run history recorded by <c>check</c> into
+    /// <c>.winformslint/metrics.json</c> (next to the config or in the current directory).
     /// </summary>
     static int CmdTrend(string[] args)
     {
-        Console.WriteLine("Trend command not yet implemented.");
+        if (args.Length > 0 && args[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: winformslint trend [--runs <N>]");
+            return 0;
+        }
+
+        var runs = 5;
+        for (int i = 0; i < args.Length; i++)
+            if (args[i] == "--runs" && i + 1 < args.Length && int.TryParse(args[++i], out var n)) runs = n;
+
+        TrendReporter.ShowTrend(runs);
         return 0;
     }
 

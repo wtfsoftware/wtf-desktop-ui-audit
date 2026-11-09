@@ -68,7 +68,7 @@ LayoutChecker.Check<Form>()          ← public entry point
 | `src/WinFormsLayoutInspector/CodeFix/*.cs` | Roslyn-based source code fixers (AST manipulation) |
 | `src/WinFormsLayoutInspector/Reporters/*.cs` | Console/Json/Html output |
 | `src/WinFormsLayoutInspector.Analyzers/Static/Rules/*.cs` | 5 Roslyn `DiagnosticAnalyzer` implementations |
-| `cli/WinFormsLayoutInspector.Cli/Program.cs` | CLI commands: `check`, `fix`, `report`, `init`, `snapshot`, `watch`, `visual` |
+| `cli/WinFormsLayoutInspector.Cli/Program.cs` | CLI commands: `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend` |
 
 ## Gotchas
 
