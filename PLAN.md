@@ -1635,3 +1635,42 @@ public void Program_CheckCommand_OutputsReport()
 4. 🟣 **Фаза 3** — VisualAnalysis (главное USP проекта)
 5. 🟡 **Фаза 4-5** — HTTP/Snapshot + CLI (интеграция)
 6. 🟠 **Фаза 6** — Integration edge cases (полировка)
+
+---
+
+## Production-Readiness v2 (2026-11-09)
+
+### 🔴 Блокирующие релиз
+
+| # | Проблема | Решение | Статус |
+|---|----------|---------|--------|
+| P1 | Ноль коммитов в git | .gitignore + initial commit | ✅ |
+| P2 | Release-сборка заблокирована лицензией SixLabors ImageSharp 4.1.3 | Перевести `ColorAnalyzer` + `SnapshotTester` на System.Drawing, удалить пакет | ✅ |
+| P3 | CI сломан: триггеры на `main` (ветка `master`), тесты запускаются с `--no-build` без сборки тестового проекта, шаг SARIF зовёт несуществующую команду `winformslint scan`, samples-fallback без `UseWindowsForms` | Переписать `ci.yml` | ✅ |
+| P4 | Нет релизного конвейера; версия 1.0.0 «сожжена», CHANGELOG с датой `2025-xx-xx` | `publish.yml` по тегу + версия 1.1.0 | ✅ |
+
+### 🟡 Качество инструмента
+
+| # | Проблема | Решение | Статус |
+|---|----------|---------|--------|
+| Q1 | `VisionAnswerParser` кладёт сырой JSON модели в VIS007 Info | Маппинг `{"issues":[{type,controls,severity,detail}]}` → типизированные VisualIssue | ✅ |
+| Q2 | Таймаут чека (30с) < сумма таймаутов vision-вопросов (N×25с) → визуальный чек с 5 вопросами гарантированно убивается | Масштабировать timeout от числа вопросов | ✅ |
+| Q3 | `ScreenshotCapture.RenderControl` не Dispose'ит SolidBrush (текут GDI-ручки) | using-var | ✅ |
+| Q4 | `Compare`/`FindDiffRegions` — GetPixel по пикселю (минуты на 4K) | LockBits | ✅ |
+| Q5 | `fix` мутирует исходники пользователя — проверить dry-run/backup | Атомарная запись + `--dry-run` | ✅ (команда реализована: `fix <file|dir> [--dry-run]`) |
+
+### 🟢 Доверие и долг
+
+| # | Проблема | Решение | Статус |
+|---|----------|---------|--------|
+| T1 | Тестовые проекты `WinFormsLayoutInspector.Avalonia.Tests` / `Wpf.Tests` существуют, но не входят в прогоны | Запустить, починить, включить в CI | ✅ (7 WPF + 15 Avalonia, в slnx и ci.yml) |
+| T2 | Analyzers ~18% покрытия | Roslyn Verifier-тесты для WFL001–WFL005 | ⏳ |
+| T3 | Нет сканирования CVE зависимостей | `dotnet list package --vulnerable` шаг в CI + Dependabot | ✅ |
+| T4 | Порог покрытия `total=50` маскирует пер-модульную деградацию | Вернуть per-module gate после T1/T2 | ⏳ (после T1-T2) |
+| T5 | CLI грузит проверяемую DLL в свой процесс (нет изоляции) | Отдельный process / collectible ALC | ⏸ Отложено (большой рефакторинг) |
+| T6 | Tesseract — тяжёлая native-зависимость ради OCR-хелпера | Сделать опциональным (plugins) | ⏸ Отложено |
+| T7 | CLI не пакуется как dotnet-tool: `PackAsTool` не поддерживает windows TFM (NETSDK1146), а WinForms хостить некуда | Выбрать модель дистрибуции: `dotnet publish` + GitHub Releases, или вынести WinForms-хост в windows-подпроцесс | ⏸ Отложено |
+
+### Порядок выполнения
+
+① P1 ✅ → ② P3 + T3 (CI) → ③ P2 (ImageSharp) → ④ Q1–Q3 → ⑤ T1 (Avalonia/Wpf тесты) → ⑥ P4 (версии + publish) → ⑦ Q4–Q5, T2 по остатку.
