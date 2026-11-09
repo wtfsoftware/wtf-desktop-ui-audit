@@ -38,20 +38,18 @@ public class AutoSizeConflictAnalyzer : DiagnosticAnalyzer
     {
         var init = (InitializerExpressionSyntax)ctx.Node;
         bool hasAutoSizeTrue = false;
-        SyntaxToken? widthToken = null;
+        AssignmentExpressionSyntax? widthAssign = null;
         foreach (var expr in init.Expressions)
         {
             if (expr is not AssignmentExpressionSyntax assign)
                 continue;
-            if (assign.Left is not MemberAccessExpressionSyntax memberAccess)
-                continue;
-            var name = memberAccess.Name.Identifier.Text;
+            var name = SyntaxHelpers.TargetName(assign.Left);
             if (name == "AutoSize" && assign.Right.ToString() == "true")
                 hasAutoSizeTrue = true;
-            if (name == "Width" && widthToken == default)
-                widthToken = memberAccess.Name.Identifier;
+            if (name == "Width" && widthAssign == null)
+                widthAssign = assign;
         }
-        if (hasAutoSizeTrue && widthToken.HasValue)
-            ctx.ReportDiagnostic(Diagnostic.Create(Rule, widthToken.Value.GetLocation()));
+        if (hasAutoSizeTrue && widthAssign != null)
+            ctx.ReportDiagnostic(Diagnostic.Create(Rule, widthAssign.GetLocation()));
     }
 }

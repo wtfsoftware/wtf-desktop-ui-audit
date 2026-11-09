@@ -37,7 +37,7 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
     private void AnalyzeObjectCreation(SyntaxNodeAnalysisContext ctx)
     {
         var creation = (ObjectCreationExpressionSyntax)ctx.Node;
-        var typeName = GetTypeName(creation);
+        var typeName = SyntaxHelpers.GetTypeName(creation);
         if (typeName != "Panel" && typeName != "TabControl" && typeName != "GroupBox")
             return;
         bool hasDockFill = HasMember(creation, "Dock", "Fill");
@@ -48,7 +48,7 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
             ctx.ReportDiagnostic(Diagnostic.Create(Rule, creation.GetLocation()));
     }
 
-    private bool HasMember(ObjectCreationExpressionSyntax creation, string memberName, string value)
+    private static bool HasMember(ObjectCreationExpressionSyntax creation, string memberName, string value)
     {
         if (creation.Initializer == null)
             return false;
@@ -56,8 +56,7 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
         {
             if (expr is not AssignmentExpressionSyntax assign)
                 continue;
-            if (assign.Left is MemberAccessExpressionSyntax ma &&
-                ma.Name.Identifier.Text == memberName &&
+            if (SyntaxHelpers.TargetName(assign.Left) == memberName &&
                 assign.Right.ToString().Contains(value))
                 return true;
         }
@@ -67,31 +66,22 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
     private ObjectCreationExpressionSyntax? FindParentPanelWithDockFill(SyntaxNode node)
     {
         var current = node.Parent;
+        bool viaControls = false;
         while (current != null)
         {
-            if (current is ObjectCreationExpressionSyntax objCreation)
+            if (current is AssignmentExpressionSyntax assign &&
+                SyntaxHelpers.TargetName(assign.Left) == "Controls")
+                viaControls = true;
+            else if (current is ObjectCreationExpressionSyntax objCreation && viaControls)
             {
-                var typeName = GetTypeName(objCreation);
+                var typeName = SyntaxHelpers.GetTypeName(objCreation);
                 if ((typeName == "Panel" || typeName == "TabControl" || typeName == "GroupBox") &&
                     HasMember(objCreation, "Dock", "Fill"))
                     return objCreation;
+                viaControls = false;
             }
-            if (current is AssignmentExpressionSyntax assign &&
-                assign.Left is MemberAccessExpressionSyntax ma &&
-                ma.Name.Identifier.Text == "Controls")
-                current = assign.Parent;
-            else
-                current = current.Parent;
+            current = current.Parent;
         }
-        return null;
-    }
-
-    private string? GetTypeName(ObjectCreationExpressionSyntax objCreation)
-    {
-        if (objCreation.Type is IdentifierNameSyntax ident)
-            return ident.Identifier.Text;
-        if (objCreation.Type is GenericNameSyntax generic)
-            return generic.Identifier.Text;
         return null;
     }
 }

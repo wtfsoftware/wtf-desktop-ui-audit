@@ -43,8 +43,7 @@ public class UnparentedWidthAnalyzer : DiagnosticAnalyzer
         {
             if (expr is not AssignmentExpressionSyntax assign)
                 continue;
-            if (assign.Left is not MemberAccessExpressionSyntax memberAccess ||
-                memberAccess.Name.Identifier.Text != "Width")
+            if (SyntaxHelpers.TargetName(assign.Left) != "Width")
                 continue;
             if (assign.Right.ToString().Contains(".Width"))
             {

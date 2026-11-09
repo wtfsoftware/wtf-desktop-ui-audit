@@ -37,7 +37,7 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
     private void AnalyzeObjectCreation(SyntaxNodeAnalysisContext ctx)
     {
         var creation = (ObjectCreationExpressionSyntax)ctx.Node;
-        if (GetTypeName(creation) != "FlowLayoutPanel")
+        if (SyntaxHelpers.GetTypeName(creation) != "FlowLayoutPanel")
             return;
         if (!HasMember(creation, "FlowDirection", "TopDown"))
             return;
@@ -50,20 +50,17 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
             {
                 if (expr is not AssignmentExpressionSyntax assign)
                     continue;
-                if (assign.Left is MemberAccessExpressionSyntax ma)
+                var name = SyntaxHelpers.TargetName(assign.Left);
+                if (name == "Location" || name == "Left" || name == "Top")
                 {
-                    var name = ma.Name.Identifier.Text;
-                    if (name == "Location" || name == "Left" || name == "Top")
-                    {
-                        ctx.ReportDiagnostic(Diagnostic.Create(Rule, ma.Name.GetLocation()));
-                        return;
-                    }
+                    ctx.ReportDiagnostic(Diagnostic.Create(Rule, assign.Left.GetLocation()));
+                    return;
                 }
             }
         }
     }
 
-    private bool HasMember(ObjectCreationExpressionSyntax creation, string memberName, string value)
+    private static bool HasMember(ObjectCreationExpressionSyntax creation, string memberName, string value)
     {
         if (creation.Initializer == null)
             return false;
@@ -71,43 +68,31 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
         {
             if (expr is not AssignmentExpressionSyntax assign)
                 continue;
-            if (assign.Left is MemberAccessExpressionSyntax ma &&
-                ma.Name.Identifier.Text == memberName &&
+            if (SyntaxHelpers.TargetName(assign.Left) == memberName &&
                 assign.Right.ToString().Contains(value))
                 return true;
         }
         return false;
     }
 
-    private List<ObjectCreationExpressionSyntax> FindChildControls(ObjectCreationExpressionSyntax parent)
+    // shortcut: tracks only inline `Controls = { child }` nesting; variable-based
+    // `flow.Controls.Add(child)` needs semantic analysis — upgrade if requested.
+    private static List<ObjectCreationExpressionSyntax> FindChildControls(ObjectCreationExpressionSyntax parent)
     {
         var children = new List<ObjectCreationExpressionSyntax>();
-        var current = parent.Parent;
-        while (current != null)
+        if (parent.Initializer == null)
+            return children;
+        foreach (var expr in parent.Initializer.Expressions)
         {
-            if (current is AssignmentExpressionSyntax assign &&
-                assign.Left is MemberAccessExpressionSyntax ma &&
-                ma.Name.Identifier.Text == "Controls")
+            if (expr is AssignmentExpressionSyntax assign &&
+                SyntaxHelpers.TargetName(assign.Left) == "Controls" &&
+                assign.Right is InitializerExpressionSyntax collection)
             {
-                if (assign.Right is ObjectCreationExpressionSyntax childCreation)
-                    children.Add(childCreation);
-                if (assign.Right is InvocationExpressionSyntax invocation &&
-                    invocation.ArgumentList.Arguments.Count > 0 &&
-                    invocation.ArgumentList.Arguments[0].Expression is ObjectCreationExpressionSyntax childCreation2)
-                    children.Add(childCreation2);
-                break;
+                foreach (var element in collection.Expressions)
+                    if (element is ObjectCreationExpressionSyntax childCreation)
+                        children.Add(childCreation);
             }
-            current = current.Parent;
         }
         return children;
-    }
-
-    private string? GetTypeName(ObjectCreationExpressionSyntax objCreation)
-    {
-        if (objCreation.Type is IdentifierNameSyntax ident)
-            return ident.Identifier.Text;
-        if (objCreation.Type is GenericNameSyntax generic)
-            return generic.Identifier.Text;
-        return null;
     }
 }
