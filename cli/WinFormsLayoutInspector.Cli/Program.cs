@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WinFormsLayoutInspector;
+using WinFormsLayoutInspector.CodeFix;
 using WinFormsLayoutInspector.Reporters;
 using WinFormsLayoutInspector.Snapshot;
 using WinFormsLayoutInspector.VisualAnalysis;
@@ -203,12 +204,44 @@ class Program
     }
 
     /// <summary>
-    /// Attempts automatic code fixes for detected layout issues via the
-    /// CodeFixEngine. Currently a stub — returns success without modifying source.
+    /// Applies pattern-based code fixes (WFL001-WFL005) directly to .cs source files.
+    /// Writes are atomic (temp file + move); use --dry-run to preview without touching files.
     /// </summary>
     static int CmdFix(string[] args)
     {
-        Console.WriteLine("Fix command not yet implemented.");
+        Console.WriteLine("Usage: winformslint fix <file.cs|directory> [--dry-run]");
+        if (args.Length == 0 || args[0] is "--help" or "-h") return 0;
+
+        var dryRun = args.Contains("--dry-run");
+        var path = args[0];
+        List<string> files;
+        if (Directory.Exists(path))
+            files = Directory.EnumerateFiles(path, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains("\\bin\\") && !f.Contains("\\obj\\")).ToList();
+        else if (File.Exists(path))
+            files = new List<string> { path };
+        else
+        {
+            Console.Error.WriteLine($"Error: path not found: {path}");
+            return 1;
+        }
+
+        var fixedCount = 0;
+        foreach (var file in files)
+        {
+            var result = CodeFixEngine.FixAll(File.ReadAllText(file));
+            if (!result.Applied || result.NewSource == null) continue;
+
+            fixedCount++;
+            Console.WriteLine($"{(dryRun ? "[dry-run] would fix" : "fixed")}: {file} ({result.Description})");
+            if (!dryRun)
+            {
+                var temp = file + ".wflint.tmp";
+                File.WriteAllText(temp, result.NewSource);
+                File.Move(temp, file, overwrite: true);
+            }
+        }
+        Console.WriteLine($"{fixedCount} file(s) {(dryRun ? "would be fixed" : "fixed")} out of {files.Count} scanned.");
         return 0;
     }
 

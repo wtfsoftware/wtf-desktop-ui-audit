@@ -46,6 +46,38 @@ public static class CodeFixEngine
         return AutofixResult.ManualReview($"No Roslyn fix available for rules: {string.Join(", ", issues.Select(i => i.RuleId))}");
     }
 
+    /// <summary>
+    /// Apply all registered fixers repeatedly (pattern-based, no diagnostics required)
+    /// until the source stops changing.
+    /// </summary>
+    public static AutofixResult FixAll(string sourceCode)
+    {
+        if (string.IsNullOrWhiteSpace(sourceCode))
+            return AutofixResult.NoChange();
+
+        var current = sourceCode;
+        var appliedIds = new List<string>();
+        for (int pass = 0; pass < 10; pass++)
+        {
+            var changed = false;
+            foreach (var provider in _providers)
+            {
+                var result = TryRoslynFix(provider, current, Array.Empty<LayoutIssue>());
+                if (result is { Applied: true } && result.NewSource != null)
+                {
+                    current = result.NewSource;
+                    appliedIds.Add(provider.FixId);
+                    changed = true;
+                }
+            }
+            if (!changed) break;
+        }
+
+        return current == sourceCode
+            ? AutofixResult.NoChange()
+            : AutofixResult.AppliedFix($"{string.Join(", ", appliedIds.Distinct())} fixes applied", current);
+    }
+
     private static AutofixResult? TryRoslynFix(ICodeFixProvider provider, string sourceCode, IEnumerable<LayoutIssue> issues)
     {
         try

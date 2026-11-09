@@ -325,4 +325,33 @@ button1.Top = 40;
         Assert.IsTrue(result.RequiresReview);
         Assert.AreEqual("Manual fix required: Test detail", result.Description);
     }
+
+    [TestMethod]
+    public void FixAll_AutoSizeConflict_AppliesWithoutDiagnostics()
+    {
+        const string source = @"
+using System.Windows.Forms;
+public class Form1 { void Method() {
+    var b = new Button { AutoSize = true, Text = ""Hello"" };
+} }
+";
+        var result = CodeFixEngine.FixAll(source);
+        Assert.IsTrue(result.Applied);
+        Assert.IsNotNull(result.NewSource);
+        Assert.IsFalse(result.NewSource.Contains("AutoSize = true"));
+        Assert.IsTrue(result.NewSource.Contains("Text"));
+    }
+
+    [TestMethod]
+    public void FixAll_CleanSource_NoChange()
+    {
+        const string source = @"
+using System.Windows.Forms;
+public class Form1 { void Method() {
+    var b = new Button { Text = ""Hello"" };
+} }
+";
+        var result = CodeFixEngine.FixAll(source);
+        Assert.IsFalse(result.Applied);
+    }
 }
