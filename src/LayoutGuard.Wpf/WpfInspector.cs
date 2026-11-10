@@ -22,25 +22,27 @@ public static class WpfInspector
     /// <summary>
     /// Check a WPF Window using default settings.
     /// WPF thread affinity: the check runs on the thread that owns the window
-    /// (inline when called from it).
+    /// (inline when called from it); if the owning thread does not run it within
+    /// timeoutSeconds, a TimeoutException is thrown.
     /// </summary>
     public static LayoutReport CheckWindow(Window window, int? startupDelayMs = null, int? timeoutSeconds = null)
     {
         if (window is null)
             throw new ArgumentNullException(nameof(window));
-        return window.Dispatcher.Invoke(() => RunWindowCheck(window, startupDelayMs ?? DefaultStartupDelayMs, null));
+        return SyncDispatch(window.Dispatcher, () => RunWindowCheck(window, startupDelayMs ?? DefaultStartupDelayMs, null), timeoutSeconds ?? DefaultTimeoutSeconds);
     }
 
     /// <summary>
     /// Check a WPF UserControl using default settings.
     /// WPF thread affinity: the check runs on the thread that owns the control
-    /// (inline when called from it).
+    /// (inline when called from it); if the owning thread does not run it within
+    /// timeoutSeconds, a TimeoutException is thrown.
     /// </summary>
     public static LayoutReport CheckUserControl(ContentControl control, int? startupDelayMs = null, int? timeoutSeconds = null)
     {
         if (control is null)
             throw new ArgumentNullException(nameof(control));
-        return control.Dispatcher.Invoke(() => RunContentCheck(control, startupDelayMs ?? DefaultStartupDelayMs, null));
+        return SyncDispatch(control.Dispatcher, () => RunContentCheck(control, startupDelayMs ?? DefaultStartupDelayMs, null), timeoutSeconds ?? DefaultTimeoutSeconds);
     }
 
     /// <summary>
@@ -66,13 +68,14 @@ public static class WpfInspector
     }
 
     /// <summary>
-    /// Check a WPF control using custom rules.
+    /// Check a WPF control using custom rules; if the owning thread does not run the
+    /// check within timeoutSeconds, a TimeoutException is thrown.
     /// </summary>
     public static LayoutReport CheckWithRules(ContentControl control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
         if (control is null)
             throw new ArgumentNullException(nameof(control));
-        return control.Dispatcher.Invoke(() => RunContentCheck(control, startupDelayMs, configureRules));
+        return SyncDispatch(control.Dispatcher, () => RunContentCheck(control, startupDelayMs, configureRules), timeoutSeconds);
     }
 
     /// <summary>
@@ -86,8 +89,17 @@ public static class WpfInspector
     }
 
     // WPF objects must be accessed on their owning thread — never walk from a fresh one.
-    // shortcut: sync overloads ignore timeoutSeconds (Dispatcher.Invoke blocks until the
-    // owner runs the check); upgrade to InvokeAsync + wait if a hard sync timeout is needed.
+    // Same thread runs inline; foreign thread waits on the dispatcher up to timeoutSeconds.
+    private static LayoutReport SyncDispatch(Dispatcher dispatcher, Func<LayoutReport> check, int timeoutSeconds)
+    {
+        if (dispatcher.CheckAccess())
+            return check();
+        var op = dispatcher.InvokeAsync(check);
+        if (op.Wait(TimeSpan.FromSeconds(timeoutSeconds)) != DispatcherOperationStatus.Completed)
+            throw new TimeoutException($"WPF layout check exceeded {timeoutSeconds}s — the owning thread is not pumping its dispatcher.");
+        return op.Result;
+    }
+
     private static async Task<LayoutReport> DispatchedCheck(DispatcherObject target, Func<LayoutReport> check, int timeoutSeconds)
     {
         var op = target.Dispatcher.InvokeAsync(check);

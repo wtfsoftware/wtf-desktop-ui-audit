@@ -260,4 +260,36 @@ public class WpfInspectorTests
                 "excessive left margin should trigger WPF002");
         });
     }
+
+    [TestMethod]
+    [Timeout(15000)]
+    public void CheckWindow_BlockedDispatcher_ThrowsTimeout()
+    {
+        // Owner thread creates the window, then blocks without pumping its dispatcher —
+        // the sync overload must give up after timeoutSeconds instead of hanging forever.
+        var created = new ManualResetEventSlim();
+        var release = new ManualResetEventSlim();
+        Window? window = null;
+        var thread = new Thread(() =>
+        {
+            window = new Window { Content = new Button { Content = "OK", Width = 80 } };
+            created.Set();
+            release.Wait();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+        Assert.IsTrue(created.Wait(TimeSpan.FromSeconds(10)), "STA thread did not create the window");
+        try
+        {
+            var ex = Assert.ThrowsException<TimeoutException>(
+                () => WpfInspector.CheckWindow(window!, startupDelayMs: 0, timeoutSeconds: 1));
+            StringAssert.Contains(ex.Message, "not pumping");
+        }
+        finally
+        {
+            release.Set();
+            thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 }
