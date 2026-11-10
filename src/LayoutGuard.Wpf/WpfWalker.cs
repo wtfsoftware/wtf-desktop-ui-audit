@@ -12,7 +12,7 @@ namespace LayoutGuard;
 /// </summary>
 public static class WpfWalker
 {
-    public static List<WpfControlRect> Walk(UIElement root)
+    public static List<WpfControlRect> Walk(UIElement root, bool expandTabs = true)
     {
         var results = new List<WpfControlRect>();
         if (root is null)
@@ -30,14 +30,16 @@ public static class WpfWalker
 
         SWRect rootRect = GetBounds(root, root);
         WalkRecursive(root, results, 0, rootRect, root);
-        ExpandUnselectedTabs(root, results);
+        if (expandTabs)
+            ExpandUnselectedTabs(root, results);
         return results;
     }
 
     // Unselected TabItem content never materializes in the visual tree, so a plain walk
     // only ever checks the active tab. Temporarily select each other tab (its content is
     // laid out under the control's PART_SelectedContentHost), walk that subtree, then
-    // restore the selection. Side effect: SelectionChanged handlers run during the check.
+    // restore the selection. Side effect: the app's SelectionChanged handlers run during
+    // the check — a handler that throws leaves only that tab unchecked.
     private static void ExpandUnselectedTabs(UIElement root, List<WpfControlRect> results)
     {
         var processed = new HashSet<TabControl>();
@@ -53,23 +55,36 @@ public static class WpfWalker
                 continue;
 
             var original = tc.SelectedItem;
+            // Snapshot: a SelectionChanged handler could mutate Items mid-loop.
+            var items = new List<object?>();
+            foreach (var item in tc.Items)
+                items.Add(item);
             int depth = DepthOf(tc, root) + 1;
-            for (int i = 0; i < tc.Items.Count; i++)
+            for (int i = 0; i < items.Count; i++)
             {
-                var item = tc.Items[i];
+                var item = items[i];
                 if (ReferenceEquals(item, original))
                     continue;
-                tc.SelectedItem = item;
-                tc.UpdateLayout();
-                // Content of every tab hangs under the same host, so tag the recorded
-                // parent with the tab index — otherwise sibling overlap rules would
-                // compare controls from different tabs that share the host's rectangle.
-                WalkRecursive(host, results, depth, GetBounds(host, root), root,
-                    parentNameOverride: host.Name + "[" + i + "]");
-                CollectTabControllers(host, pending);
+                try
+                {
+                    tc.SelectedItem = item;
+                    tc.UpdateLayout();
+                    // Content of every tab hangs under the same host, so tag the recorded
+                    // parent with the tab index — otherwise sibling overlap rules would
+                    // compare controls from different tabs that share the host's rectangle.
+                    WalkRecursive(host, results, depth, GetBounds(host, root), root,
+                        parentNameOverride: host.Name + "[" + i + "]");
+                    CollectTabControllers(host, pending);
+                }
+                catch
+                {
+                    // A SelectionChanged handler or template threw: skip only this tab.
+                }
+                finally
+                {
+                    tc.SelectedItem = original;
+                }
             }
-            tc.SelectedItem = original;
-            tc.UpdateLayout();
         }
     }
 
@@ -99,9 +114,9 @@ public static class WpfWalker
         return depth;
     }
 
-    public static List<WpfControlRect> Walk(FrameworkElement root)
+    public static List<WpfControlRect> Walk(FrameworkElement root, bool expandTabs = true)
     {
-        return Walk(root as UIElement);
+        return Walk(root as UIElement, expandTabs);
     }
 
     private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds, UIElement root,

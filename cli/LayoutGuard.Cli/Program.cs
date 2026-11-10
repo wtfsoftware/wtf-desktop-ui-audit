@@ -1201,7 +1201,10 @@ class Program
     {
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
-            Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|summary|json|sarif>] [--exclude-rules <ids>] [--output <path>]");
+            Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|summary|json|sarif>] [--exclude-rules <ids>] [--no-tab-expansion] [--output <path>]");
+            Console.WriteLine("  --no-tab-expansion  Check only the active tab; do not switch TabItems");
+            Console.WriteLine("                      (their SelectionChanged handlers run during a normal check)");
+            Console.WriteLine("  The XAML is parsed without code-behind: remove x:Class and event-handler attributes first.");
             return 0;
         }
 
@@ -1215,11 +1218,13 @@ class Program
         var format = "console";
         var output = default(string);
         var excludeRules = default(string);
+        var expandTabs = true;
         for (int i = 1; i < args.Length; i++)
         {
             if (args[i] == "--format" && i + 1 < args.Length) format = args[++i];
             else if (args[i] == "--output" && i + 1 < args.Length) output = args[++i];
             else if (args[i] == "--exclude-rules" && i + 1 < args.Length) excludeRules = args[++i];
+            else if (args[i] == "--no-tab-expansion") expandTabs = false;
         }
 
         var xaml = File.ReadAllText(xamlPath);
@@ -1234,10 +1239,10 @@ class Program
             {
                 var root = System.Windows.Markup.XamlReader.Parse(xaml);
                 if (root is System.Windows.Window window)
-                    report = WpfInspector.CheckWindow(window, startupDelayMs: 50);
+                    report = WpfInspector.CheckWindow(window, startupDelayMs: 50, expandTabs: expandTabs);
                 else if (root is System.Windows.FrameworkElement element)
                     report = WpfInspector.CheckUserControl(
-                        new System.Windows.Controls.ContentControl { Content = element }, startupDelayMs: 50);
+                        new System.Windows.Controls.ContentControl { Content = element }, startupDelayMs: 50, expandTabs: expandTabs);
                 else
                     error = new InvalidOperationException("XAML root must be a Window or a framework element");
             }

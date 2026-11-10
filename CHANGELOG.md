@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `check-wpf --no-tab-expansion` (and `expandTabs: false` on every `WpfInspector` entry point) —
+  check only the active tab when the app's `SelectionChanged` handlers must not run; during a
+  normal check a handler that throws leaves only its tab unchecked instead of failing the run
 - WPF rules WPF004 `ControlOverlap` (two interactive controls from one parent intersect —
   the later one steals clicks; text/image overlays stay legal) and WPF005
   `MissingAutomationName` (interactive control with no AutomationProperties.Name, no text
@@ -77,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile and the CLI `--profile` flag
 
 ### Fixed
+- WPF `check-wpf`/`WpfInspector.Check*` now run WPF001–WPF005 in the default rule set — they
+  were implemented but never registered, so plain runs silently skipped them
 - WPF walker: controls without `x:Name` are reported by type name instead of an empty string;
   content of unselected `TabItem`s is now walked (each tab is temporarily selected, laid out
   and restored; `SelectionChanged` handlers run during the check); tab contents get per-tab

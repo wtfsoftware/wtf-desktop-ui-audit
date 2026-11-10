@@ -203,6 +203,70 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void Walk_TabExpansionDisabled_SkipsInactiveTab()
+    {
+        RunSta(() =>
+        {
+            var tabs = new TabControl { Width = 300, Height = 150 };
+            tabs.Items.Add(new TabItem { Header = "One", Content = new Button { Name = "inTab1", Content = "1", Width = 60, Height = 24 } });
+            tabs.Items.Add(new TabItem { Header = "Two", Content = new Button { Name = "inTab2", Content = "2", Width = 60, Height = 24 } });
+            var control = new UserControl { Content = tabs, Width = 300, Height = 150 };
+
+            var rects = WpfWalker.Walk(control, expandTabs: false);
+
+            Assert.IsTrue(rects.Any(r => r.Name == "inTab1"), "active tab is always walked");
+            Assert.IsFalse(rects.Any(r => r.Name == "inTab2"), "--no-tab-expansion keeps inactive tabs untouched");
+        });
+    }
+
+    [TestMethod]
+    public void Walk_SelectionChangedThrows_TabSkipped_WalkCompletes()
+    {
+        RunSta(() =>
+        {
+            var tabs = new TabControl { Width = 300, Height = 150 };
+            tabs.Items.Add(new TabItem { Header = "One", Content = new Button { Name = "inTab1", Content = "1", Width = 60, Height = 24 } });
+            tabs.Items.Add(new TabItem { Header = "Two", Content = new Button { Name = "inTab2", Content = "2", Width = 60, Height = 24 } });
+            tabs.SelectionChanged += (s, e) =>
+            {
+                if (e.AddedItems.Count > 0 && (e.AddedItems[0] as TabItem)?.Header as string == "Two")
+                    throw new InvalidOperationException("app handler exploded");
+            };
+            var control = new UserControl { Content = tabs, Width = 300, Height = 150 };
+
+            var rects = WpfWalker.Walk(control);
+
+            Assert.IsTrue(rects.Any(r => r.Name == "inTab1"), "the check completes despite the throwing handler");
+            Assert.IsFalse(rects.Any(r => r.Name == "inTab2"), "only the tab whose handler threw stays unchecked");
+            Assert.AreEqual(0, tabs.SelectedIndex, "selection is restored even when the handler throws");
+        });
+    }
+
+    [TestMethod]
+    public void Walk_ItemsSourceTabs_WalkCompletes_AndSelectionRestored()
+    {
+        RunSta(() =>
+        {
+            // Data-item tabs exercise the snapshot/restore path in the expansion. Note the
+            // WPF limitation this documents: ItemTemplate realizes in the HEADERS headless;
+            // the content host only realizes explicit TabItem.Content or implicit
+            // DataType templates from app resources — so assert robustness, not content.
+            var tabs = new TabControl
+            {
+                Width = 300,
+                Height = 150,
+                ItemsSource = new[] { "A", "B" },
+            };
+            var control = new UserControl { Content = tabs, Width = 300, Height = 150 };
+
+            var rects = WpfWalker.Walk(control);
+
+            Assert.AreEqual(2, rects.Count(r => r.Type == "TabItem"), "both tab headers are walked");
+            Assert.AreEqual(0, tabs.SelectedIndex, "selection is restored after the walk");
+        });
+    }
+
+    [TestMethod]
     public void CheckWindow_Null_ThrowsArgumentNullException()
     {
         Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckWindow(null!));
@@ -350,6 +414,24 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void CheckUserControl_DefaultRules_RunWpfRules()
+    {
+        // Regression guard: WPF00x rules were once absent from the default registry,
+        // so plain CheckUserControl/check-wpf never ran them without explicit Register.
+        RunSta(() =>
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(new Button { Name = "iconOnly", Width = 32, Height = 32 });
+            var control = new UserControl { Content = panel, Width = 200, Height = 100 };
+
+            var report = WpfInspector.CheckUserControl(control, startupDelayMs: 10);
+
+            Assert.IsTrue(report.Issues.Any(i => i.RuleId == "WPF005"),
+                "the default rule set must include the WPF rules");
+        });
+    }
+
+    [TestMethod]
     [Timeout(15000)]
     public void CheckWindow_BlockedDispatcher_ThrowsTimeout()
     {
@@ -381,3 +463,4 @@ public class WpfInspectorTests
         }
     }
 }
+
