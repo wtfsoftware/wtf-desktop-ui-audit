@@ -12,6 +12,7 @@ using System.Windows.Forms;
 using LayoutGuard;
 using LayoutGuard.CodeFix;
 using LayoutGuard.Reporters;
+using LayoutGuard.Rules;
 using LayoutGuard.Snapshot;
 using LayoutGuard.VisualAnalysis;
 
@@ -154,6 +155,42 @@ class Program
             else if (args[i] == "--rtl") rtl = true;
         }
 
+        // Resolve --profile once: built-in names map to RuleProfile, anything else is a
+        // named profile in .layoutguard.json. Unknown names fail loudly — silently ignoring
+        // the flag was the original bug.
+        Action<RuleRegistry>? configureRules = null;
+        if (profile is not null)
+        {
+            RuleProfile? builtin = profile.ToLowerInvariant() switch
+            {
+                "strict" => RuleProfile.Strict,
+                "relaxed" => RuleProfile.Relaxed,
+                "a11y" or "accessibility" => RuleProfile.Accessibility,
+                "performance" => RuleProfile.Performance,
+                "layout-only" or "layoutonly" => RuleProfile.LayoutOnly,
+                _ => null,
+            };
+            if (builtin is { } bp)
+            {
+                configureRules = r => r.ApplyProfile(bp);
+            }
+            else
+            {
+                var profileCfgPath = LintConfig.Discover(Directory.GetCurrentDirectory());
+                var named = profileCfgPath != null
+                    ? LintConfig.Load(profileCfgPath).Profiles?.GetValueOrDefault(profile)
+                    : null;
+                if (named is null)
+                {
+                    Console.Error.WriteLine(
+                        $"Error: unknown profile '{profile}'. Built-in: strict, relaxed, a11y, performance, layout-only; " +
+                        "or define it under \"profiles\" in .layoutguard.json");
+                    return 1;
+                }
+                configureRules = r => LayoutChecker.ApplyProfileConfig(r, named);
+            }
+        }
+
         // DPI×font-scale matrix; DPI is emulated as a font multiplier (per-process DPI is
         // not controllable in headless CI). shortcut: font emulation only; revisit if a
         // DPI-accurate simulation lands (SetThreadDpiHostingBehavior on scaling systems).
@@ -233,8 +270,8 @@ class Program
 
                     var swCheck = System.Diagnostics.Stopwatch.StartNew();
                     var report = variant is null
-                        ? LayoutChecker.Check(form)
-                        : LayoutChecker.Check(form, options: variant);
+                        ? LayoutChecker.Check(form, configureRules: configureRules)
+                        : LayoutChecker.Check(form, options: variant, configureRules: configureRules);
 
                     // --visual is a final pass: screenshot analysis only for variants the
                     // geometry rules left without errors (it is slow and finds polish issues).
@@ -251,7 +288,7 @@ class Program
                             form = hasParameterlessCtor
                                 ? (Form)Activator.CreateInstance(formType)!
                                 : (Form)factory!.Invoke(null, null)!;
-                            report = LayoutChecker.CheckWithVisual(form, visualConfig);
+                            report = LayoutChecker.CheckWithVisual(form, visualConfig, configureRules: configureRules);
                         }
                     }
 
@@ -530,6 +567,9 @@ class Program
         Console.WriteLine("  VIS004  ColorContrast         Warning  Low foreground/background contrast");
         Console.WriteLine("  VIS005  VisualClipping        Error    Content clipped beyond visible area");
         Console.WriteLine("  VIS006  DensityAnomaly        Info       Unusual control density pattern");
+        Console.WriteLine("  VIS007  VisionFinding         Warning  VLM-reported issue, verified against geometry");
+        Console.WriteLine("  VIS008  GroundingBox          Info       VLM grounding bounding box annotation");
+        Console.WriteLine("  VIS009  TextTruncated         Error    OCR proves text is cut at the control edge");
         Console.WriteLine();
         return 0;
     }

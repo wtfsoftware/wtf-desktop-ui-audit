@@ -214,6 +214,11 @@ public static class TextOverflowAnalyzer
                         fixSuggestion: "Increase control width/height, reduce font size, or enable auto-size."));
                 }
             }
+
+            // VIS009 rides the same OCR pass (Tesseract is the expensive step):
+            // expected Text vs what pixels actually show, for fixed-size text controls.
+            issues.AddRange(TextTruncationDetector.Detect(
+                context.Controls.Where(c => !context.ShouldIgnoreControl(c)).ToList(), textRegions, bmp));
         }
         catch
         {

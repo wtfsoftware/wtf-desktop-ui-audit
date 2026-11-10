@@ -190,7 +190,7 @@ powershell -File scripts/vision-bench.ps1 -BaseUrl http://127.0.0.1:12345
 
 Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, and keyboard navigation.
 
-### Visual Heuristic Rules (VIS001–VIS006)
+### Visual Heuristic Rules (VIS001–VIS006, VIS009)
 
 | ID | Name | Description |
 |----|------|-------------|
@@ -200,6 +200,7 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
 | VIS004 | ColorAnomaly | Unusual color combinations |
 | VIS005 | ControlClipping | Visual clipping detection |
 | VIS006 | LowVisualDensity | Sparse UI areas |
+| VIS009 | TextTruncated | OCR proves text is cut at the control edge |
 
 ### Roslyn Analyzers (WFL001–WFL005)
 

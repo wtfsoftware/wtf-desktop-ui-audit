@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **VIS009 TextTruncated** (`--visual`): OCR compares each fixed-size text control's expected
+  `Text` with what Tesseract actually reads inside its bounds; an Error fires only when the read
+  text anchors on the expected first word (or a ≥3-char slice of it), stops short of the expected
+  last word, and there is cut evidence — the last OCR line runs to within ~one line height of the
+  control's right edge, or clipped glyph ink touches the bottom edge (wrapped Labels cut
+  vertically). Tesseract recall on 9 pt UI text is partial (docs/PROOF-POINTS.md), so missing
+  words alone never report; measured 0 false positives on a real app. Rides the same OCR pass as
+  VIS002 (`TextTruncationDetector`)
+- `LayoutChecker.ApplyProfileConfig(registry, profile)` — public, shared by the `default` config
+  profile and the CLI `--profile` flag
+
+### Fixed
+- `layoutguard check --profile <name>` was accepted and silently ignored. It now applies built-in
+  profiles (`strict`, `relaxed`, `a11y`, `performance`, `layout-only`) and named profiles from
+  `.layoutguard.json` (`severityOverride` + `includeRules`/`excludeRules`); an unknown name fails
+  with exit 1 instead of doing nothing
+
+### Added
 - **Vision findings are now geometry-verified**: `VisionFindingVerifier` drops `overlap`/`clipping`
   claims that the measured control rectangles provably refute (all named controls resolved by
   name/text/AccessibleName, rects pairwise disjoint or fully inside parent). A vision finding can

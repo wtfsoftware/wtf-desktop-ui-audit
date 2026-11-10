@@ -237,27 +237,27 @@ public static class LayoutChecker
     /// Captures screenshot and runs heuristic + vision analysis.
     /// </summary>
     public static LayoutReport CheckWithVisual<T>(VisualAnalysisConfig? visualConfig = null,
-        int? startupDelayMs = null, int? timeoutSeconds = null) where T : Form, new()
+        int? startupDelayMs = null, int? timeoutSeconds = null, Action<RuleRegistry>? configureRules = null) where T : Form, new()
     {
-        return CheckWithVisualAsync<T>(visualConfig, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds).GetAwaiter().GetResult();
+        return CheckWithVisualAsync<T>(visualConfig, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds, configureRules).GetAwaiter().GetResult();
     }
 
     /// <summary>
     /// Check a form instance with visual analysis enabled.
     /// </summary>
     public static LayoutReport CheckWithVisual(Form form, VisualAnalysisConfig? visualConfig = null,
-        int? startupDelayMs = null, int? timeoutSeconds = null)
+        int? startupDelayMs = null, int? timeoutSeconds = null, Action<RuleRegistry>? configureRules = null)
     {
-        return CheckWithVisualAsync(form, visualConfig, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds).GetAwaiter().GetResult();
+        return CheckWithVisualAsync(form, visualConfig, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds, configureRules).GetAwaiter().GetResult();
     }
 
     /// <summary>
     /// Check a form instance using default settings.
     /// </summary>
     public static LayoutReport Check(Form form, int? startupDelayMs = null,
-        int? timeoutSeconds = null, RenderOptions? options = null)
+        int? timeoutSeconds = null, RenderOptions? options = null, Action<RuleRegistry>? configureRules = null)
     {
-        return CheckAsync(form, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds, options).GetAwaiter().GetResult();
+        return CheckAsync(form, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds, options, configureRules).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -266,7 +266,7 @@ public static class LayoutChecker
     /// a fresh instance is created on the STA thread to ensure correct layout.
     /// </summary>
     public static async Task<LayoutReport> CheckAsync(Form form, int startupDelayMs = DefaultStartupDelayMs,
-        int timeoutSeconds = DefaultTimeoutSeconds, RenderOptions? options = null)
+        int timeoutSeconds = DefaultTimeoutSeconds, RenderOptions? options = null, Action<RuleRegistry>? configureRules = null)
     {
         var resultTcs = new TaskCompletionSource<LayoutReport>();
         var exceptionTcs = new TaskCompletionSource<Exception>();
@@ -305,6 +305,7 @@ public static class LayoutChecker
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
+                configureRules?.Invoke(registry);
                 var context = new RuleContext(controls, activeForm.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
                 var issues = registry.Execute(context).ToList();
 
@@ -545,24 +546,7 @@ public static class LayoutChecker
 
         // Apply profile if specified
         if (config.Profiles?.ContainsKey("default") == true)
-        {
-            var profile = config.Profiles["default"];
-            if (!string.IsNullOrEmpty(profile.SeverityOverride))
-            {
-                var severity = ParseSeverity(profile.SeverityOverride);
-                foreach (var rule in registry.All)
-                {
-                    rule.OverrideSeverity = severity;
-                }
-            }
-
-            if (profile.IncludeRules?.Any() == true || profile.ExcludeRules?.Any() == true)
-            {
-                registry.ApplyFilter(
-                    includePattern: profile.IncludeRules?.Any() == true ? string.Join(",", profile.IncludeRules) : null,
-                    excludePattern: profile.ExcludeRules?.Any() == true ? string.Join(",", profile.ExcludeRules) : null);
-            }
-        }
+            ApplyProfileConfig(registry, config.Profiles["default"]);
 
         // Apply per-rule severity overrides
         if (config.RuleSeverities != null)
@@ -577,6 +561,30 @@ public static class LayoutChecker
         }
 
         return registry;
+    }
+
+    /// <summary>
+    /// Apply a named profile's settings (severity override + include/exclude filters)
+    /// from .layoutguard.json to an existing registry. Used for the "default" profile
+    /// by <see cref="CreateConfiguredRegistry"/> and for --profile by the CLI.
+    /// </summary>
+    public static void ApplyProfileConfig(RuleRegistry registry, ProfileConfig profile)
+    {
+        if (!string.IsNullOrEmpty(profile.SeverityOverride))
+        {
+            var severity = ParseSeverity(profile.SeverityOverride);
+            foreach (var rule in registry.All)
+            {
+                rule.OverrideSeverity = severity;
+            }
+        }
+
+        if (profile.IncludeRules?.Any() == true || profile.ExcludeRules?.Any() == true)
+        {
+            registry.ApplyFilter(
+                includePattern: profile.IncludeRules?.Any() == true ? string.Join(",", profile.IncludeRules) : null,
+                excludePattern: profile.ExcludeRules?.Any() == true ? string.Join(",", profile.ExcludeRules) : null);
+        }
     }
 
     private static Severity ParseSeverity(string s)
@@ -595,7 +603,7 @@ public static class LayoutChecker
     /// Captures screenshot and runs heuristic + vision visual analysis.
     /// </summary>
     public static async Task<LayoutReport> CheckWithVisualAsync<T>(VisualAnalysisConfig? visualConfig = null,
-        int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds) where T : Form, new()
+        int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds, Action<RuleRegistry>? configureRules = null) where T : Form, new()
     {
         timeoutSeconds = ScaleTimeoutForVisual(visualConfig, timeoutSeconds);
         var resultTcs = new TaskCompletionSource<LayoutReport>();
@@ -621,6 +629,7 @@ public static class LayoutChecker
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
+                configureRules?.Invoke(registry);
 
                 // Store screenshot in context extensions for IRule access
                 var ctxExtensions = new Dictionary<string, object?>
@@ -688,7 +697,7 @@ public static class LayoutChecker
     /// Check a form instance with visual analysis (async).
     /// </summary>
     public static async Task<LayoutReport> CheckWithVisualAsync(Form form, VisualAnalysisConfig? visualConfig = null,
-        int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+        int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds, Action<RuleRegistry>? configureRules = null)
     {
         timeoutSeconds = ScaleTimeoutForVisual(visualConfig, timeoutSeconds);
         var resultTcs = new TaskCompletionSource<LayoutReport>();
@@ -712,6 +721,7 @@ public static class LayoutChecker
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
+                configureRules?.Invoke(registry);
 
                 // Store screenshot in context extensions for IRule access
                 var ctxExtensions = new Dictionary<string, object?>
