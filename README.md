@@ -80,7 +80,10 @@ layoutguard check MyApp.dll --visual
 ```
 
 `--visual` is a final pass: it runs only for variants that passed the geometry rules and *adds*
-vision findings (tagged with the page, e.g. `[tab:Advanced]`). The visual layer is configured in
+vision findings (tagged with the page, e.g. `[tab:Advanced]`). Every `overlap`/`clipping` finding
+is then checked against the measured control rectangles — claims the geometry refutes are dropped
+(`[Vision] Dropped …`), so a vision model can never contradict the control tree. The visual layer
+is configured in
 `.layoutguard.json` under `visual` (see Configuration): `layer: "heuristic"` needs nothing else,
 `layer: "vision"` asks a local OpenAI-compatible VLM — the **full** chat-completions URL, e.g.
 llama.cpp `http://127.0.0.1:12345/v1/chat/completions` or Ollama `http://127.0.0.1:11434/v1/chat/completions`

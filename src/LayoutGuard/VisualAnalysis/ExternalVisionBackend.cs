@@ -195,7 +195,8 @@ public sealed class ExternalVisionBackend : IVisionBackend
             messages,
             max_tokens = _maxTokens,
             num_ctx = _numCtx,
-            temperature = 0.1f
+            // greedy decode: identical screenshot must yield an identical verdict run to run
+            temperature = 0.0f
         }, new JsonSerializerOptions { WriteIndented = false });
     }
 

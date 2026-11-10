@@ -138,7 +138,13 @@ public static class LayoutChecker
                                         "  [Vision] Request failed — endpoint must be the full chat-completions URL (…/v1/chat/completions).");
                                 }
                                 else if (!string.IsNullOrEmpty(result.Answer))
-                                    Accumulate(VisionAnswerParser.ParseAnswer(result.Answer!, question, vCtx));
+                                {
+                                    var parsed = VisionAnswerParser.ParseAnswer(result.Answer!, question, vCtx);
+                                    Accumulate(VisionFindingVerifier.Verify(parsed, vCtx, out var refutedFindings));
+                                    foreach (var dropped in refutedFindings)
+                                        Console.Error.WriteLine(
+                                            $"  [Vision] Dropped {dropped.RuleName} ({dropped.ControlName}) — measured geometry refutes it.");
+                                }
                             }
                             catch (Exception ex)
                             {

@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Vision findings are now geometry-verified**: `VisionFindingVerifier` drops `overlap`/`clipping`
+  claims that the measured control rectangles provably refute (all named controls resolved by
+  name/text/AccessibleName, rects pairwise disjoint or fully inside parent). A vision finding can
+  no longer contradict the walked control tree — every local VLM reports overlaps at 70 px gaps
+  (docs/PROOF-POINTS.md), and those FPs are now rejected deterministically. Types geometry cannot
+  judge (misalignment, contrast, accessibility, unresolvable names) pass through untouched;
+  dropped findings are reported on stderr as `[Vision] Dropped …`
+
+### Added
 - `scripts/vision-bench.ps1` — discovers models via `/v1/models`, probes vision capability with a
   colored-image quiz, benchmarks candidates against known-truth fixtures (overlap/clipping must be
   found; a clean form must return `issues:[]`) and recommends the fastest full-quality model for
