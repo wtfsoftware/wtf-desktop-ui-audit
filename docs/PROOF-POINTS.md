@@ -109,5 +109,8 @@ Conclusion after three full runs: overlap findings from any local VLM on clean f
 which is exactly why the vision layer is an additive final pass whose findings are quarantined,
 never a hard gate. Best speed+quality pick among the 12: `ui-tars-7b-sft` (2.4 s/request, found
 the planted issues in every run, lowest FP severity); `qwen2.5-vl-3b-ui-grounding@q4_k_s` is the
-fastest robust-JSON option (2.1 s) with more FPs. `qwen2-vl-7b-grounding` entries still fail to
-tokenize image prompts (broken mmproj on those server aliases).
+fastest robust-JSON option (2.1 s) with more FPs. `qwen2-vl-7b-grounding` aliases still fail to
+tokenize image prompts - server log pins it precisely: `mtmd_tokenize: media markers in text (0)
+does not match bitmaps (1)`, i.e. the image decodes fine but the GGUF's embedded chat template has
+no vision placeholders (typical of merged Qwen2-VL grounding finetunes); fix is
+`--chat-template qwen2-vl` on those server aliases.
