@@ -125,6 +125,25 @@ public class MyFormTests
 }
 ```
 
+## AI Agents (Agentic Coding)
+
+LayoutGuard plugs into coding agents (OpenCode, Hermes, Claude Code, Cursor):
+
+```bash
+layoutguard init --agents
+```
+
+- Writes a managed `<!-- layoutguard:start --> … <!-- layoutguard:end -->` instructions
+  block into `AGENTS.md` (everything outside the markers is never touched);
+- installs `.claude/skills/layoutguard/SKILL.md` — the workflow guide agents load
+  on demand (shipped with the CLI, source: `skill/SKILL.md`).
+
+The block teaches the loop: build → `check --format summary` (scope with `--form` /
+`--changed`) → `fix --dry-run` → `fix` → `diff` against the baseline report. Everything
+an agent consumes is machine-readable: exit codes gated by `--fail-on any|warning|error`,
+`--format json|sarif|summary`, `rules` for per-rule prescriptions, `--screenshot`
+PNGs for multimodal review.
+
 ## Configuration
 
 Create `.layoutguard.json` in your project root:

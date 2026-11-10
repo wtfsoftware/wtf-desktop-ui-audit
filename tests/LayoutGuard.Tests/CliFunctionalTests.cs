@@ -275,4 +275,52 @@ public class CliFunctionalTests
         Assert.AreEqual(1, doc.RootElement.GetProperty("removed").GetInt32());
         Assert.AreEqual("btn1", doc.RootElement.GetProperty("removedIssues")[0].GetProperty("control").GetString());
     }
+
+    // --- init --agents: managed AGENTS.md block + embedded skill file ---
+
+    [TestMethod]
+    public void InitAgents_CreatesBlockAndSkill()
+    {
+        Assert.AreEqual(0, MainSilenced("init", "--agents"));
+
+        var agents = File.ReadAllText(Path.Combine(_dir, "AGENTS.md"));
+        StringAssert.Contains(agents, AgentsBlock.Start);
+        StringAssert.Contains(agents, AgentsBlock.End);
+        StringAssert.Contains(agents, "layoutguard check");
+
+        var skill = File.ReadAllText(Path.Combine(_dir, ".claude", "skills", "layoutguard", "SKILL.md"));
+        StringAssert.Contains(skill, "name: layoutguard");
+
+        // --agents must not also create the config file
+        Assert.IsFalse(File.Exists(Path.Combine(_dir, ".layoutguard.json")));
+    }
+
+    [TestMethod]
+    public void InitAgents_ReplacesExistingBlock_PreservesUserText_IsIdempotent()
+    {
+        var agentsPath = Path.Combine(_dir, "AGENTS.md");
+        File.WriteAllText(agentsPath,
+            "# My repo\n\nhuman text\n\n<!-- layoutguard:start -->\nstale\n<!-- layoutguard:end -->\ntail\n");
+
+        Assert.AreEqual(0, MainSilenced("init", "--agents"));
+        var text = File.ReadAllText(agentsPath);
+        StringAssert.Contains(text, "# My repo");
+        StringAssert.Contains(text, "human text");
+        StringAssert.Contains(text, "tail");
+        Assert.IsFalse(text.Contains("stale"), "stale block content must be replaced");
+
+        Assert.AreEqual(0, MainSilenced("init", "--agents"));
+        text = File.ReadAllText(agentsPath);
+        Assert.AreEqual(1, text.Split(AgentsBlock.Start).Length - 1, "block must not duplicate");
+    }
+
+    [TestMethod]
+    public void AgentsBlock_StrayStartMarker_AppendsFreshPair()
+    {
+        // stray start stays in place (Install warns); a complete pair is appended after it
+        var result = AgentsBlock.ReplaceOrAppend("text\n" + AgentsBlock.Start + "\n", AgentsBlock.Block);
+        Assert.AreEqual(2, result.Split(AgentsBlock.Start).Length - 1);
+        Assert.AreEqual(1, result.Split(AgentsBlock.End).Length - 1);
+        StringAssert.Contains(result, "text");
+    }
 }

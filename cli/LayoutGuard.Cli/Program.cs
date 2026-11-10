@@ -71,6 +71,7 @@ class Program
         Console.WriteLine("  report   <json-file>        Generate HTML report from JSON");
         Console.WriteLine("  init                        Create .layoutguard.json config");
         Console.WriteLine("  init --tests <dll>        Generate an MSTest layout test scaffold");
+        Console.WriteLine("  init --agents             Write the AGENTS.md managed block + .claude/skills/layoutguard/SKILL.md");
         Console.WriteLine("  rules                       List all rules");
         Console.WriteLine("  profiles                    List all profiles");
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
@@ -476,6 +477,8 @@ class Program
     {
         var testsIdx = Array.IndexOf(args, "--tests");
         if (testsIdx >= 0) return CmdInitTests(args, testsIdx + 1);
+
+        if (args.Contains("--agents")) return AgentsBlock.Install(Directory.GetCurrentDirectory());
 
         var configFile = ".layoutguard.json";
         if (File.Exists(configFile))

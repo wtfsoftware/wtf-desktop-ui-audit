@@ -1,0 +1,82 @@
+using System.IO;
+using System.Reflection;
+
+namespace LayoutGuard.Cli;
+
+/// <summary>
+/// <c>init --agents</c>: writes the managed instructions block into AGENTS.md and the
+/// skill file into <c>.claude/skills/layoutguard/</c>. The block lives between two marker
+/// lines; anything outside them is never touched (same convention as the gitnexus block).
+/// </summary>
+internal static class AgentsBlock
+{
+    public const string Start = "<!-- layoutguard:start -->";
+    public const string End = "<!-- layoutguard:end -->";
+
+    /// <summary>Installs both files into <paramref name="root"/>; prints a line per file.</summary>
+    public static int Install(string root)
+    {
+        var agentsPath = Path.Combine(root, "AGENTS.md");
+        var existing = File.Exists(agentsPath) ? File.ReadAllText(agentsPath) : null;
+        if (existing is not null
+            && existing.Contains(Start, StringComparison.Ordinal)
+            && !existing.Contains(End, StringComparison.Ordinal))
+            Console.Error.WriteLine("Warning: AGENTS.md has a stray layoutguard start marker; appending a fresh block.");
+
+        File.WriteAllText(agentsPath, ReplaceOrAppend(existing ?? "", Block, existing));
+        Console.WriteLine(existing is null
+            ? $"Created {agentsPath}"
+            : $"Updated {agentsPath} (managed block between markers replaced)");
+
+        var skillPath = Path.Combine(root, ".claude", "skills", "layoutguard", "SKILL.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(skillPath)!);
+        File.WriteAllText(skillPath, ReadSkill());
+        Console.WriteLine($"Skill file written: {skillPath}");
+        return 0;
+    }
+
+    /// <summary>Replaces the marker-delimited block, or appends it when no pair exists.</summary>
+    public static string ReplaceOrAppend(string existing, string block, string? source = null)
+    {
+        var reference = source ?? existing;
+        var nl = reference.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        block = block.Replace("\r\n", "\n").Replace("\n", nl);
+
+        var si = existing.IndexOf(Start, StringComparison.Ordinal);
+        var ei = existing.IndexOf(End, StringComparison.Ordinal);
+        if (si >= 0 && ei > si)
+            return existing[..si] + block + existing[(ei + End.Length)..];
+        if (existing.Length == 0)
+            return block + nl;
+        return existing.TrimEnd('\r', '\n') + nl + nl + block + nl;
+    }
+
+    public static string Block =>
+        Start + "\n" +
+        "## LayoutGuard - layout verification loop\n" +
+        "\n" +
+        "After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:\n" +
+        "\n" +
+        "1. Rebuild the target app (`dotnet build`).\n" +
+        "2. `layoutguard check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.\n" +
+        "3. Mechanical fixes: `layoutguard fix <file-or-dir> --dry-run` first; show the human the diff before applying.\n" +
+        "4. Before committing, when a baseline report exists:\n" +
+        "   `layoutguard diff <baseline.json> <current.json>` (exit 1 = regressions).\n" +
+        "\n" +
+        "Notes: `--fail-on error` gates only on errors (default fails on any issue);\n" +
+        "`layoutguard rules` maps every rule ID to its prescription; `layoutguard doctor`\n" +
+        "diagnoses environment problems. If `.layoutguard.json` exists here, `layoutguard\n" +
+        "check` is this repository's check command (it overrides stack defaults).\n" +
+        End;
+
+    /// <summary>skill/SKILL.md shipped as an embedded resource (logical name below).</summary>
+    const string SkillResourceName = "LayoutGuard.Cli.skill.SKILL.md";
+
+    static string ReadSkill()
+    {
+        using var stream = typeof(AgentsBlock).Assembly.GetManifestResourceStream(SkillResourceName)
+            ?? throw new InvalidOperationException($"Embedded skill file missing: {SkillResourceName}");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}
