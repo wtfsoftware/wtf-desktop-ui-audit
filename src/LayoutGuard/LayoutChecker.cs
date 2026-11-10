@@ -132,7 +132,12 @@ public static class LayoutChecker
                             {
                                 var opt = new VisionAnalyzeOptions { Question = question };
                                 var result = backend.AnalyzeAsync(screenshotBytes, opt, CancellationToken.None).GetAwaiter().GetResult();
-                                if (!string.IsNullOrEmpty(result.Answer))
+                                if (result.Answer == ExternalVisionBackend.AnalysisFailedMarker)
+                                {
+                                    Console.Error.WriteLine(
+                                        "  [Vision] Request failed — endpoint must be the full chat-completions URL (…/v1/chat/completions).");
+                                }
+                                else if (!string.IsNullOrEmpty(result.Answer))
                                     Accumulate(VisionAnswerParser.ParseAnswer(result.Answer!, question, vCtx));
                             }
                             catch (Exception ex)

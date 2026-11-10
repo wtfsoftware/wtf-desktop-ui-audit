@@ -61,3 +61,29 @@ box — invisible while tab 1 is active. Heuristic vision run finds it as `VIS00
 `Visual pass skipped for LogViewerForm: fix 1 error(s) first.` /
 `...for SettingsForm: fix 86 error(s) first.` and runs screenshot analysis on the clean
 MainForm (which produced zero VIS findings — no phantoms from the fixed capture path).
+
+## 2026-11-10 — vision layer with a real local VLM (llama.cpp + Qwen2.5-VL)
+
+Endpoint: local llama.cpp server (`127.0.0.1:12345`), model `qwen2.5-vl-3b-ui-grounding@q4_k_s`.
+
+Raw API check with a real snapshot baseline (per-tab capture from the snapshot suite): the model
+returned *"The image shows the 'General' tab of an application … displays the title 'General
+settings.'"* — reads the actual pixels, not a placeholder.
+
+CLI end-to-end (`check --visual`, fixture form geometrically clean, layer=vision): the model's
+structured JSON parsed into real findings —
+
+```
+VIS007 [error] Save: The 'Save' button overlaps with the text 'Settings'.   → exit 1
+```
+
+(a judgement call on two controls 13px apart — exactly the polish-level noise the final-pass
+policy exists to quarantine). PERF render time jumped to ~3.4s = 5 question round-trips inside
+the check loop. Broken forms in the same assembly printed `Visual pass skipped for …: fix N
+error(s) first.` — final-pass semantics confirmed live.
+
+Found and fixed during the demo: a misconfigured endpoint (`…/v1` instead of the full
+`…/v1/chat/completions`) failed **silently** — `AnalyzeAsync` swallowed HTTP errors into a
+string the parser read as "no issues", and a 200-without-`choices` response was treated as an
+answer. Both now surface as `[Vision] Request failed — endpoint must be the full
+chat-completions URL`. README corrected to document the full URL.

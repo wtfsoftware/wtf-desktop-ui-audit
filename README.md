@@ -82,8 +82,9 @@ layoutguard check MyApp.dll --visual
 `--visual` is a final pass: it runs only for variants that passed the geometry rules and *adds*
 vision findings (tagged with the page, e.g. `[tab:Advanced]`). The visual layer is configured in
 `.layoutguard.json` under `visual` (see Configuration): `layer: "heuristic"` needs nothing else,
-`layer: "vision"` asks a local OpenAI-compatible VLM — e.g. llama.cpp `http://127.0.0.1:12345/v1`
-or Ollama `http://127.0.0.1:11434/v1` — one screenshot per tab page.
+`layer: "vision"` asks a local OpenAI-compatible VLM — the **full** chat-completions URL, e.g.
+llama.cpp `http://127.0.0.1:12345/v1/chat/completions` or Ollama `http://127.0.0.1:11434/v1/chat/completions`
+— one screenshot per tab page.
 
 ## Programmatic API
 
@@ -137,7 +138,7 @@ Create `.layoutguard.json` in your project root:
   "visual": {
     "layer": "vision",
     "vision": {
-      "endpoint": "http://127.0.0.1:12345/v1",
+      "endpoint": "http://127.0.0.1:12345/v1/chat/completions",
       "model": "qwen2.5vl:7b"
     }
   }

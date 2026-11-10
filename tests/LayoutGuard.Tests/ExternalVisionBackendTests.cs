@@ -203,7 +203,8 @@ public class ExternalVisionBackendTests
         var image = TestImageHelper.WhiteCanvas(500, 400);
         var result = await backend.QaAsync(image);
 
-        Assert.AreEqual("[Unexpected response format — no content found]", result);
+        // A response without choices is a failure (wrong endpoint shape), not an answer.
+        Assert.AreEqual(ExternalVisionBackend.AnalysisFailedMarker, result);
     }
 
     [TestMethod]

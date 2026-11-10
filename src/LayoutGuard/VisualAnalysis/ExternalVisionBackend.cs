@@ -23,6 +23,9 @@ public sealed class ExternalVisionBackend : IVisionBackend
 
     private const string Q = "\"";
 
+    /// <summary>Answer returned when the request itself failed — distinct from a real empty answer.</summary>
+    public const string AnalysisFailedMarker = "[Vision analysis failed]";
+
     public bool IsReady
     {
         get
@@ -104,7 +107,7 @@ public sealed class ExternalVisionBackend : IVisionBackend
         }
         catch
         {
-            result.Answer = "[Vision analysis failed]";
+            result.Answer = AnalysisFailedMarker;
         }
         return result;
     }
@@ -237,7 +240,9 @@ public sealed class ExternalVisionBackend : IVisionBackend
                 return content.GetString() ?? "[Empty response]";
             }
         }
-        return "[Unexpected response format — no content found]";
+        // No choices = a broken/foreign API response (e.g. the endpoint is not the full
+        // chat-completions URL) — a failure, not an answer, so callers can report it.
+        return AnalysisFailedMarker;
     }
 
     private bool CheckEndpointReachable()
