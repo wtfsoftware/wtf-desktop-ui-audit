@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Text` with what Tesseract actually reads inside its bounds; an Error fires only when the read
   text anchors on the expected first word (or a ≥3-char slice of it), stops short of the expected
   last word, and there is cut evidence — the last OCR line runs to within ~one line height of the
-  control's right edge, or clipped glyph ink touches the bottom edge (wrapped Labels cut
-  vertically). Tesseract recall on 9 pt UI text is partial (docs/PROOF-POINTS.md), so missing
+  control's right edge, or clipped glyph ink touches the bottom edge (only possible under
+  GDI+ compatible text rendering — production GDI skips a wrapped line that does not fit
+  entirely, so vertically clipped wrapped Labels stay silent). Tesseract recall on 9 pt
+  UI text is partial (docs/PROOF-POINTS.md), so missing
   words alone never report; measured 0 false positives on a real app. Rides the same OCR pass as
   VIS002 (`TextTruncationDetector`)
 - `LayoutChecker.ApplyProfileConfig(registry, profile)` — public, shared by the `default` config

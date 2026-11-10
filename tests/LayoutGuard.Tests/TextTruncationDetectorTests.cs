@@ -206,8 +206,9 @@ public class TextTruncationDetectorTests
     [TestMethod]
     public void Detect_VerticallyClippedLine_ReportsVis009()
     {
-        // Labels wrap: the cut shows up as glyph stems clipped at the bottom edge,
-        // not as ink right of the last word.
+        // Only reachable for GDI+ compatible rendering: production GDI skips a wrapped
+        // line that does not fit entirely (measured zero ink), but an externally supplied
+        // screenshot can show glyph stems clipped at the bottom edge.
         var ctrl = MakeControl("lblInfo", "Label", 10, 40, 120, 30, text: FullText);
         var ocr = new List<(string, Rectangle)> { Line("Very long") };
 

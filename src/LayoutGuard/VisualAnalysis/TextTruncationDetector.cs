@@ -16,10 +16,14 @@ namespace LayoutGuard.VisualAnalysis;
 /// >=3-char slice of it), it does not reach the expected last word, and cut evidence:
 /// the last OCR line runs to within ~one line height of the control's right edge (cut
 /// text fills the control; tail loss from mere OCR misread leaves the line at its
-/// natural width), or clipped glyph ink touches the control's bottom edge (a wrapped
-/// line cut vertically). GDI discards whole glyphs at a clip - no sliced pixels exist
-/// at the edge (measured) - so pixel-slicing is deliberately not required. Without
-/// evidence - or without a screenshot at all: silence.
+/// natural width), or clipped glyph ink touches the control's bottom edge. GDI discards
+/// whole glyphs at a clip - no sliced pixels exist at the edge (measured) - so pixel-
+/// slicing is deliberately not required. The bottom-edge evidence can only ever fire
+/// for GDI+ compatible text rendering: production GDI (SetCompatibleTextRenderingDefault
+/// false, which LayoutChecker's thread forces) skips a wrapped line that does not fit
+/// entirely instead of clipping it (measured: zero ink below line 1), so vertically
+/// clipped wrapped Labels stay silent. Without evidence - or without a screenshot at
+/// all: silence.
 /// </summary>
 public static class TextTruncationDetector
 {

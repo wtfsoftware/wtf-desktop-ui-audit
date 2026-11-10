@@ -138,3 +138,25 @@ ProxyBridgeApp (Release, 2 forms, 190 controls, 87 geometry errors already found
 Verdict: the reliable product is geometry + A11y rules; the heuristic layer adds polish warnings
 worth ~9 info items per app; the VLM layer added zero on real code and stays an opt-in experiment
 behind the geometry verifier.
+
+## VIS009 evidence model - what pixels can and cannot prove - 2026-11-10
+
+Implemented `TextTruncationDetector` (VIS009): expected `Text` vs Tesseract output inside the
+control bounds. Measured on hand-built STA forms (Segoe UI 12 pt), production render state
+(`SetCompatibleTextRenderingDefault(false)`, the same LayoutChecker's thread forces).
+
+1. Horizontal slice (one unbreakable word, 90 px label): GDI renders the word up to the clip and
+   drops the tail whole, leaving the last OCR box ending at x=84 with the control edge at 95 - an
+   11 px gap. "Last line ends within ~one line height of the right edge" is the reliable evidence.
+   Fires in the unit tests and end-to-end via `CheckWithVisual`.
+2. Vertical clip (wrapped label, 120x30 px, 7-word text): row map y=58..75 shows ink only for line 1
+   (ends ~y=60); the second wrapped line is emitted nowhere - GDI discards a wrapped line that does
+   not fit entirely rather than drawing it cut at the bottom edge. So `HasInkAtBottomEdge` never
+   fires under production GDI, and the blank band below line 1 is indistinguishable from OCR recall
+   loss. VIS009 stays silent on pure vertical clipping. This is a boundary of the pixel-evidence
+   method, not a bug: proving it would require reporting on missing words alone, which the poor-recall
+   policy forbids (item 3 above). The bottom-edge path is retained for GDI+ compatible rendering and
+   externally supplied screenshots, both covered by unit tests.
+3. `--dpi 96,120 --pseudo-locale` (inflates text ~40 %) and `--rtl` on the truncated form: VIS009
+   fires normally (once per form), no crash - the OCR pass is variant-independent, so a cut that
+   shows at 96 px also shows inflated. No false positives reintroduced on ProxyBridgeApp (0).
