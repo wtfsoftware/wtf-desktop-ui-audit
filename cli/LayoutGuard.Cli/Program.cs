@@ -202,6 +202,13 @@ class Program
         var allReports = new List<LayoutReport>();
         foreach (var formType in forms)
         {
+            // Forms with DI/config constructors cannot be instantiated headlessly —
+            // report a one-line skip instead of a stack-trace wall per variant.
+            if (formType.GetConstructor(Type.EmptyTypes) == null)
+            {
+                Console.Error.WriteLine($"Skipped {formType.Name}: no parameterless constructor.");
+                continue;
+            }
             foreach (var variant in variants)
             {
                 try
