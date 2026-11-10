@@ -101,6 +101,10 @@ class Program
             Console.WriteLine("  --output <path>    Output file path");
             Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
             Console.WriteLine("  --visual           Enable visual screenshot analysis");
+            Console.WriteLine("  --dpi 96,120,144        Render each DPI variant (font-scale emulation, dpi/96)");
+            Console.WriteLine("  --font-scale 1.0,1.5    Render each font-size variant");
+            Console.WriteLine("  --pseudo-locale    Inflate control texts ~40% to catch localization overflow");
+            Console.WriteLine("  --rtl              Render right-to-left");
             return 0;
         }
 
@@ -116,6 +120,10 @@ class Program
         var output = default(string);
         var baselineDir = default(string);
         var visual = false;
+        var dpis = new List<int> { 96 };
+        var fontScales = new List<float> { 1f };
+        var pseudoLocale = false;
+        var rtl = false;
 
         for (int i = 1; i < args.Length; i++)
         {
@@ -124,7 +132,47 @@ class Program
             else if (args[i] == "--output" && i + 1 < args.Length) output = args[++i];
             else if (args[i] == "--baseline-dir" && i + 1 < args.Length) baselineDir = args[++i];
             else if (args[i] is "--visual" or "--visual-analysis") visual = true;
+            else if (args[i] == "--dpi" && i + 1 < args.Length)
+            {
+                if (!TryParseList(args[++i], s => int.TryParse(s, out var v) ? v : -1, out dpis) || dpis.Any(d => d < 96))
+                {
+                    Console.Error.WriteLine("Error: --dpi expects comma-separated DPIs >= 96, e.g. 96,120,144");
+                    return 1;
+                }
+            }
+            else if (args[i] == "--font-scale" && i + 1 < args.Length)
+            {
+                if (!TryParseList(args[++i], s => float.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : -1f, out fontScales))
+                {
+                    Console.Error.WriteLine("Error: --font-scale expects comma-separated factors > 0, e.g. 1.0,1.5");
+                    return 1;
+                }
+            }
+            else if (args[i] == "--pseudo-locale") pseudoLocale = true;
+            else if (args[i] == "--rtl") rtl = true;
         }
+
+        // DPI×font-scale matrix; DPI is emulated as a font multiplier (per-process DPI is
+        // not controllable in headless CI). shortcut: font emulation only; revisit if a
+        // DPI-accurate simulation lands (SetThreadDpiHostingBehavior on scaling systems).
+        var matrixOn = dpis.Count > 1 || fontScales.Count > 1;
+        var variants = new List<RenderOptions?>();
+        foreach (var dpi in dpis.Distinct())
+            foreach (var fs in fontScales.Distinct())
+                variants.Add(matrixOn
+                    ? new RenderOptions
+                    {
+                        FontScale = dpi / 96f * fs,
+                        PseudoLocale = pseudoLocale,
+                        RightToLeft = rtl,
+                        ContextLabel = $"dpi={dpi};fs={fs}"
+                    }
+                    : pseudoLocale || rtl
+                        ? new RenderOptions { PseudoLocale = pseudoLocale, RightToLeft = rtl }
+                        : null);
+
+        if (visual && variants.Any(v => v is not null))
+            Console.Error.WriteLine("Warning: render matrix is ignored for --visual (single render path)");
 
         // shortcut: no explicit Unload; the context is collectible and the process is short-lived
         var targetPath = Path.GetFullPath(dllPath);
@@ -152,31 +200,38 @@ class Program
         var allReports = new List<LayoutReport>();
         foreach (var formType in forms)
         {
-            try
+            foreach (var variant in variants)
             {
-                var form = (Form)Activator.CreateInstance(formType)!;
-                // Visual check runs the form on its own STA thread; creating the handle
-                // here (main thread) makes GDI rendering cross-thread and crash randomly.
-                if (!visual)
+                try
                 {
-                    form.CreateControl();
-                    Thread.Sleep(200);
-                    Application.DoEvents();
+                    var form = (Form)Activator.CreateInstance(formType)!;
+                    // Visual check runs the form on its own STA thread; creating the handle
+                    // here (main thread) makes GDI rendering cross-thread and crash randomly.
+                    // For render variants we keep the handle un-created so Check runs on THIS
+                    // instance and ApplyTo mutations are not lost to re-creation.
+                    if (!visual && variant is null)
+                    {
+                        form.CreateControl();
+                        Thread.Sleep(200);
+                        Application.DoEvents();
+                    }
+
+                    var swCheck = System.Diagnostics.Stopwatch.StartNew();
+                    var report = visual
+                        ? LayoutChecker.CheckWithVisual(form, visualConfig)
+                        : variant is null
+                            ? LayoutChecker.Check(form)
+                            : LayoutChecker.Check(form, options: variant);
+
+                    allReports.Add(report);
+                    form.Dispose();
+                    try { TrendReporter.RecordRun(report, formType.Name, (int)swCheck.ElapsedMilliseconds); }
+                    catch { /* trend recording must never fail a check */ }
                 }
-
-                var swCheck = System.Diagnostics.Stopwatch.StartNew();
-                var report = visual
-                    ? LayoutChecker.CheckWithVisual(form, visualConfig)
-                    : LayoutChecker.Check(form);
-
-                allReports.Add(report);
-                form.Dispose();
-                try { TrendReporter.RecordRun(report, formType.Name, (int)swCheck.ElapsedMilliseconds); }
-                catch { /* trend recording must never fail a check */ }
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"Error checking {formType.Name}: {ex}");
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"Error checking {formType.Name}: {ex}");
+                }
             }
         }
 
@@ -637,8 +692,22 @@ class Program
         return added.Count > 0 ? 1 : 0;
     }
 
+    /// <summary>Parses a comma-separated list with element validation; false if any element is invalid.</summary>
+    private static bool TryParseList<T>(string spec, Func<string, T> parse, out List<T> values)
+    {
+        values = new List<T>();
+        foreach (var part in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var v = parse(part);
+            if (v == null || v.Equals(-1) || v.Equals(-1f)) return false;
+            values.Add(v);
+        }
+        return values.Count > 0;
+    }
+
     // A JSON object with a top-level "runs" array is SARIF; anything else is our own report format.
     private static LayoutReport LoadReport(string path)
+
     {
         var text = File.ReadAllText(path);
         using var probe = System.Text.Json.JsonDocument.Parse(text);

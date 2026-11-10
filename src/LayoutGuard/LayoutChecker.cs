@@ -61,9 +61,9 @@ public static class LayoutChecker
     /// Check a form instance using default settings.
     /// </summary>
     public static LayoutReport Check(Form form, int? startupDelayMs = null,
-        int? timeoutSeconds = null)
+        int? timeoutSeconds = null, RenderOptions? options = null)
     {
-        return CheckAsync(form, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds).GetAwaiter().GetResult();
+        return CheckAsync(form, startupDelayMs ?? DefaultStartupDelayMs, timeoutSeconds ?? DefaultTimeoutSeconds, options).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -72,7 +72,7 @@ public static class LayoutChecker
     /// a fresh instance is created on the STA thread to ensure correct layout.
     /// </summary>
     public static async Task<LayoutReport> CheckAsync(Form form, int startupDelayMs = DefaultStartupDelayMs,
-        int timeoutSeconds = DefaultTimeoutSeconds)
+        int timeoutSeconds = DefaultTimeoutSeconds, RenderOptions? options = null)
     {
         var resultTcs = new TaskCompletionSource<LayoutReport>();
         var exceptionTcs = new TaskCompletionSource<Exception>();
@@ -96,6 +96,10 @@ public static class LayoutChecker
                     activeForm.Visible = true;
                 }
 
+                // Mutations must hit the instance that actually lays out — including
+                // the one re-created above — before CreateControl settles the layout.
+                options?.ApplyTo(activeForm);
+
                 activeForm.CreateControl();
                 activeForm.PerformLayout();
 
@@ -109,6 +113,10 @@ public static class LayoutChecker
                 var registry = CreateDefaultRegistry();
                 var context = new RuleContext(controls, activeForm.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
                 var issues = registry.Execute(context);
+
+                if (options?.ContextLabel is { } label)
+                    foreach (var issue in issues)
+                        issue.RuleId = $"{issue.RuleId}@{label}";
 
                 // Dispose on this thread BEFORE completing the await (see CheckWithVisualAsync).
                 try { if (!activeForm.IsDisposed) activeForm.Dispose(); } catch { }
