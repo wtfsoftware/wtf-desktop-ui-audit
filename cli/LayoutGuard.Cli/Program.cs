@@ -570,8 +570,18 @@ class Program
         var testsIdx = Array.IndexOf(args, "--tests");
         if (testsIdx >= 0) return CmdInitTests(args, testsIdx + 1);
 
-        if (args.Contains("--agents")) return AgentsBlock.Install(Directory.GetCurrentDirectory());
-        if (args.Contains("--mcp")) return McpConfig.Install(Directory.GetCurrentDirectory());
+        // --agents and --mcp are independent installs and may be combined.
+        var hasAgents = args.Contains("--agents");
+        var hasMcp = args.Contains("--mcp");
+        if (hasAgents || hasMcp)
+        {
+            var exit = 0;
+            if (hasAgents)
+                exit |= AgentsBlock.Install(Directory.GetCurrentDirectory());
+            if (hasMcp)
+                exit |= McpConfig.Install(Directory.GetCurrentDirectory());
+            return exit;
+        }
 
         var configFile = ".layoutguard.json";
         if (File.Exists(configFile))

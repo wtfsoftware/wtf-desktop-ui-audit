@@ -298,6 +298,15 @@ public class CliFunctionalTests
     }
 
     [TestMethod]
+    public void InitAgentsAndMcp_CombinedFlags_DoBoth()
+    {
+        Assert.AreEqual(0, MainSilenced("init", "--agents", "--mcp"));
+
+        StringAssert.Contains(File.ReadAllText(Path.Combine(_dir, "AGENTS.md")), AgentsBlock.Start);
+        StringAssert.Contains(File.ReadAllText(Path.Combine(_dir, ".mcp.json")), "\"layoutguard\"");
+    }
+
+    [TestMethod]
     public void InitAgents_ReplacesExistingBlock_PreservesUserText_IsIdempotent()
     {
         var agentsPath = Path.Combine(_dir, "AGENTS.md");

@@ -87,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile and the CLI `--profile` flag
 
 ### Fixed
+- `init --agents --mcp` ran only the first flag (each branch returned early); both installs
+  now run when combined
 - WPF `check-wpf`/`WpfInspector.Check*` now run WPF001–WPF005 in the default rule set — they
   were implemented but never registered, so plain runs silently skipped them
 - WPF walker: controls without `x:Name` are reported by type name instead of an empty string;
