@@ -154,7 +154,8 @@ public static class SnapshotTester
 
     private static string SanitizeName(string name)
     {
-        return new string(name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray()).Replace(" ", "_");
+        // dots are kept: tab-suffixed baselines are "<Form>.<page>"
+        return new string(name.Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '.').ToArray()).Replace(" ", "_");
     }
 }
 

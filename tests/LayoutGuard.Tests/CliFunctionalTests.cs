@@ -180,6 +180,30 @@ public class CliFunctionalTests
         Assert.AreEqual(0, MainSilenced("snapshot", "compare", "GoodForm", SelfDll, "--baseline-dir", baselineDir));
     }
 
+    [TestMethod]
+    public void Snapshot_TabbedForm_CapturesEveryTabPage()
+    {
+        var baselineDir = Path.Combine(_dir, "tabbaselines");
+        Assert.AreEqual(0, MainSilenced("snapshot", "capture", "TabbedFormForTests", SelfDll, "--baseline-dir", baselineDir));
+
+        var dir = Path.Combine(baselineDir, ".layoutguard", "baselines");
+        Assert.IsTrue(File.Exists(Path.Combine(dir, "TabbedFormForTests.png")), "initial baseline expected");
+        Assert.IsTrue(File.Exists(Path.Combine(dir, "TabbedFormForTests.tabGeneral.png")), "tabGeneral baseline expected");
+        Assert.IsTrue(File.Exists(Path.Combine(dir, "TabbedFormForTests.tabOverflow.png")), "tabOverflow baseline expected");
+
+        Assert.AreEqual(0, MainSilenced("snapshot", "compare", "TabbedFormForTests", SelfDll, "--baseline-dir", baselineDir));
+    }
+
+    [TestMethod]
+    public void Snapshot_CompareMissingTabBaseline_FailsWithHint()
+    {
+        // Capture under a fresh dir, delete one tab baseline -> compare must fail (exit 1).
+        var baselineDir = Path.Combine(_dir, "tabmissing");
+        Assert.AreEqual(0, MainSilenced("snapshot", "capture", "TabbedFormForTests", SelfDll, "--baseline-dir", baselineDir));
+        File.Delete(Path.Combine(baselineDir, ".layoutguard", "baselines", "TabbedFormForTests.tabOverflow.png"));
+        Assert.AreEqual(1, MainSilenced("snapshot", "compare", "TabbedFormForTests", SelfDll, "--baseline-dir", baselineDir));
+    }
+
     // --- init --tests ---
 
     [TestMethod]

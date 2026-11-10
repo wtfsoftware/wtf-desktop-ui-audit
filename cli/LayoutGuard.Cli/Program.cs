@@ -565,6 +565,8 @@ class Program
             Console.WriteLine("  compare  — Compare current UI against baseline");
             Console.WriteLine("  update   — Replace existing baseline with current UI");
             Console.WriteLine();
+            Console.WriteLine("Every tab page is captured too: <Name>.png plus <Name>.<page>.png per TabPage.");
+            Console.WriteLine();
             Console.WriteLine("Options:");
             Console.WriteLine("  --baseline-dir <dir>   Project root; baselines saved to <dir>/.layoutguard/baselines");
             Console.WriteLine("  --tolerance <ratio>    Acceptable diff ratio (default: 0.01)");
@@ -635,59 +637,105 @@ class Program
         Console.WriteLine($"Snapshot: {action} for {formName} from {dllPath}");
 
         try
-        {
-            var form = (Form)Activator.CreateInstance(formType)!;
-            form.CreateControl();
-            Thread.Sleep(200);
-            Application.DoEvents();
-            // CaptureForm shows the form briefly — DrawToBitmap on an un-shown form
-            // renders blank, which made old snapshot baselines useless.
-            var screenshot = ScreenshotCapture.CaptureForm(form);
-
-            // effectiveDir is the project root (cwd); SnapshotTester nests ".layoutguard/baselines" itself
-            var effectiveDir = baselineDir ?? Directory.GetCurrentDirectory();
-            var baselinePath = SnapshotTester.GetBaselinePath(formName, effectiveDir);
-
-            if (action == "capture")
             {
-                SnapshotTester.CaptureBaseline(screenshot, formName, effectiveDir);
-                Console.WriteLine($"Baseline captured: {baselinePath}");
-            }
-            else if (action == "compare")
-            {
-                if (!File.Exists(baselinePath))
+                var form = (Form)Activator.CreateInstance(formType)!;
+                form.CreateControl();
+                Thread.Sleep(200);
+                Application.DoEvents();
+
+                // effectiveDir is the project root (cwd); SnapshotTester nests ".layoutguard/baselines" itself
+                var effectiveDir = baselineDir ?? Directory.GetCurrentDirectory();
+
+                // Every state the checker sees: initial view plus each tab page (the same
+                // sweep as LayoutChecker.SweepTabUnits). Baselines: <Form>.png + <Form>.<page>.png.
+                var shots = new List<(string Name, Action Before)>
                 {
-                    Console.WriteLine($"No baseline found: {baselinePath}");
-                    form.Dispose();
-                    return 1;
+                    (formName, () => { }),
+                };
+                foreach (var (suffix, page) in CollectTabPages(form))
+                {
+                    var tabControl = (TabControl)page.Parent!;
+                    shots.Add(($"{formName}.{suffix}", () =>
+                    {
+                        tabControl.SelectedTab = page;
+                        Thread.Sleep(30);
+                        Application.DoEvents();
+                    }));
                 }
 
-                var baselineBytes = File.ReadAllBytes(baselinePath);
-                var report = SnapshotTester.Compare(formName, baselineBytes, screenshot, tolerance);
-                Console.WriteLine($"Snapshot: {(report.Passed ? "PASS" : "FAIL")}");
-                if (!report.Passed)
+                int exit = 0;
+                foreach (var (name, before) in shots)
                 {
-                    Console.WriteLine($"  {report.MismatchReason}");
-                    if (report.DiffPath != null && File.Exists(report.DiffPath))
-                        Console.WriteLine($"  Diff saved: {report.DiffPath}");
-                    form.Dispose();
-                    return 1;
+                    before();
+                    // CaptureForm shows the form briefly — DrawToBitmap on an un-shown form
+                    // renders blank, which made old snapshot baselines useless.
+                    var screenshot = ScreenshotCapture.CaptureForm(form);
+                    var baselinePath = SnapshotTester.GetBaselinePath(name, effectiveDir);
+
+                    if (action == "capture")
+                    {
+                        SnapshotTester.CaptureBaseline(screenshot, name, effectiveDir);
+                        Console.WriteLine($"Baseline captured: {baselinePath}");
+                    }
+                    else if (action == "compare")
+                    {
+                        if (!File.Exists(baselinePath))
+                        {
+                            Console.WriteLine($"No baseline found: {baselinePath} (run 'snapshot capture {formName}' first)");
+                            exit = 1;
+                            continue;
+                        }
+
+                        var baselineBytes = File.ReadAllBytes(baselinePath);
+                        var report = SnapshotTester.Compare(name, baselineBytes, screenshot, tolerance);
+                        Console.WriteLine($"Snapshot {name}: {(report.Passed ? "PASS" : "FAIL")}");
+                        if (!report.Passed)
+                        {
+                            Console.WriteLine($"  {report.MismatchReason}");
+                            if (report.DiffPath != null && File.Exists(report.DiffPath))
+                                Console.WriteLine($"  Diff saved: {report.DiffPath}");
+                            exit = 1;
+                        }
+                    }
+                    else // update
+                    {
+                        SnapshotTester.CaptureBaseline(screenshot, name, effectiveDir);
+                        Console.WriteLine($"Baseline updated: {baselinePath}");
+                    }
+                }
+
+                form.Dispose();
+                return exit;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Error: {ex.Message}");
+                return 1;
+            }
+        }
+
+    /// <summary>All TabPages under a control (any nesting): (name suffix, page). Suffix is the
+    /// page's Name, or "tabN" by index when unnamed — matching the per-unit tags of the checker.</summary>
+    static List<(string Suffix, TabPage Page)> CollectTabPages(Control parent)
+    {
+        var pages = new List<(string, TabPage)>();
+        foreach (Control c in parent.Controls)
+        {
+            if (c is TabControl tc)
+            {
+                for (int i = 0; i < tc.TabPages.Count; i++)
+                {
+                    var page = tc.TabPages[i];
+                    pages.Add((string.IsNullOrWhiteSpace(page.Name) ? $"tab{i}" : page.Name, page));
+                    pages.AddRange(CollectTabPages(page));
                 }
             }
-            else if (action == "update")
+            else
             {
-                SnapshotTester.CaptureBaseline(screenshot, formName, effectiveDir);
-                Console.WriteLine($"Baseline updated: {baselinePath}");
+                pages.AddRange(CollectTabPages(c));
             }
-
-            form.Dispose();
-            return 0;
         }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
-        }
+        return pages;
     }
 
     /// <summary>
