@@ -610,7 +610,9 @@ class Program
             return 1;
         }
 
-        var formType = forms.FirstOrDefault(f => f.Name == name || f.Name.Contains(name))
+        // exact name first; a plain Contains scan let "A11yGoodForm" win over "GoodForm"
+        var formType = forms.FirstOrDefault(f => f.Name == name)
+            ?? forms.FirstOrDefault(f => f.Name.Contains(name))
             ?? forms.First();
 
         return RunSnapshotAction(action, formType, baselineDir, tolerance, dllPath);
@@ -638,18 +640,12 @@ class Program
             form.CreateControl();
             Thread.Sleep(200);
             Application.DoEvents();
-            byte[] screenshot;
-            using (var bmp = new Bitmap(form.Width, form.Height))
-            {
-                form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.Size));
-                using var ms = new MemoryStream();
-                bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-                screenshot = ms.ToArray();
-            }
+            // CaptureForm shows the form briefly — DrawToBitmap on an un-shown form
+            // renders blank, which made old snapshot baselines useless.
+            var screenshot = ScreenshotCapture.CaptureForm(form);
 
             var effectiveDir = baselineDir ?? Path.Combine(AppContext.BaseDirectory ?? Directory.GetCurrentDirectory(), ".layoutguard/baselines");
-            var sanitize = new string(formName.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray()).Replace(" ", "_");
-            var baselinePath = Path.Combine(effectiveDir, $"{sanitize}.png");
+            var baselinePath = SnapshotTester.GetBaselinePath(formName, effectiveDir);
 
             if (action == "capture")
             {

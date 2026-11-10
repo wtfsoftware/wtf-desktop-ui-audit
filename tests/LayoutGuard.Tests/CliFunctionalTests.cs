@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using LayoutGuard.Cli;
@@ -151,6 +152,32 @@ public class CliFunctionalTests
 
         Assert.IsFalse(stderr.Contains("Visual pass skipped for GoodForm"),
             "the clean fixture must get its visual final pass");
+    }
+
+    // --- snapshot ---
+
+    [TestMethod]
+    public void Snapshot_CaptureThenCompare_PassesWithRenderedPixels()
+    {
+        // Regression: raw DrawToBitmap on an un-shown form rendered blank baselines.
+        var baselineDir = Path.Combine(_dir, "baselines");
+        Assert.AreEqual(0, MainSilenced("snapshot", "capture", "GoodForm", SelfDll, "--baseline-dir", baselineDir));
+
+        // SnapshotTester nests ".layoutguard/baselines" under the given dir.
+        var png = Path.Combine(baselineDir, ".layoutguard", "baselines", "GoodForm.png");
+        Assert.IsTrue(File.Exists(png), "baseline file expected");
+
+        using (var bmp = new Bitmap(png))
+        {
+            var distinct = new HashSet<int>();
+            for (int y = 0; y < bmp.Height && distinct.Count < 2; y += 4)
+                for (int x = 0; x < bmp.Width && distinct.Count < 2; x += 4)
+                    distinct.Add(bmp.GetPixel(x, y).ToArgb());
+            Assert.IsTrue(distinct.Count >= 2,
+                "baseline must contain rendered control pixels, not a blank fill");
+        }
+
+        Assert.AreEqual(0, MainSilenced("snapshot", "compare", "GoodForm", SelfDll, "--baseline-dir", baselineDir));
     }
 
     // --- init --tests ---

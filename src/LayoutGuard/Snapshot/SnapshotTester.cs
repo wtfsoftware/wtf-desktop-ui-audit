@@ -13,12 +13,14 @@ public static class SnapshotTester
     private const string BaselinesDirName = ".layoutguard/baselines";
     private const string DiffsDirName = ".layoutguard/diffs";
 
+    /// <summary>Where <see cref="CaptureBaseline"/> stores (and callers read) the baseline PNG.</summary>
+    public static string GetBaselinePath(string formName, string baselineDir) =>
+        Path.Combine(baselineDir, BaselinesDirName, $"{SanitizeName(formName)}.png");
+
     public static (string baselinePath, byte[] imageBytes) CaptureBaseline(byte[] imageBytes, string formName, string baselineDir)
     {
-        var dir = Path.Combine(baselineDir, BaselinesDirName);
-        Directory.CreateDirectory(dir);
-        var fileName = $"{SanitizeName(formName)}.png";
-        var filePath = Path.Combine(dir, fileName);
+        var filePath = GetBaselinePath(formName, baselineDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         File.WriteAllBytes(filePath, imageBytes);
         return (filePath, imageBytes);
     }
