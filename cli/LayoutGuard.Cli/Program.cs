@@ -566,7 +566,7 @@ class Program
             Console.WriteLine("  update   — Replace existing baseline with current UI");
             Console.WriteLine();
             Console.WriteLine("Options:");
-            Console.WriteLine("  --baseline-dir <dir>   Baseline directory (default: .layoutguard/baselines)");
+            Console.WriteLine("  --baseline-dir <dir>   Project root; baselines saved to <dir>/.layoutguard/baselines");
             Console.WriteLine("  --tolerance <ratio>    Acceptable diff ratio (default: 0.01)");
             return 0;
         }
@@ -644,7 +644,8 @@ class Program
             // renders blank, which made old snapshot baselines useless.
             var screenshot = ScreenshotCapture.CaptureForm(form);
 
-            var effectiveDir = baselineDir ?? Path.Combine(AppContext.BaseDirectory ?? Directory.GetCurrentDirectory(), ".layoutguard/baselines");
+            // effectiveDir is the project root (cwd); SnapshotTester nests ".layoutguard/baselines" itself
+            var effectiveDir = baselineDir ?? Directory.GetCurrentDirectory();
             var baselinePath = SnapshotTester.GetBaselinePath(formName, effectiveDir);
 
             if (action == "capture")
