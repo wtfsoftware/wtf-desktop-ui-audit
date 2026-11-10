@@ -1314,6 +1314,8 @@ TESTS: 1187 all passing
 | 2026-11-06 | Text-based autofix deprecated in favor of Roslyn | Text replacement is fragile; AST manipulation is safe |
 | 2026-11-06 | Keep STA-threaded approach over FlaUI | FlaUI requires interactive desktop; STA works in CI |
 | 2026-11-06 | Control snapshot extends to `ControlRect` | Backward compatible — current `ControlRect` stays, adds abstract base |
+| 2026-11-10 | MAUI — нет (с тригером), Uno — spike 1 день, не обязательство | MAUI/WinUI3 без headless в CI = дорого/хрупко; у Uno есть официальный Skia headless host, но ноль сигнала спроса — решение зафиксировано, чтобы не переспоривать каждые полгода |
+| 2026-11-10 | Продуктовый приоритет: F3 Action → F1 DPI-матрица → F2 RTL → F4 init --tests → F5 структурный baseline | UVP = headless-проверка layout в CI; сначала упаковка в минимальную внешнюю ценность, потом расширение матриц |
 
 ---
 
@@ -1674,3 +1676,70 @@ public void Program_CheckCommand_OutputsReport()
 ### Порядок выполнения
 
 ① P1 ✅ → ② P3 + T3 (CI) → ③ P2 (ImageSharp) → ④ Q1–Q3 → ⑤ T1 (Avalonia/Wpf тесты) → ⑥ P4 (версии + publish) → ⑦ Q4–Q5, T2 по остатку.
+
+---
+
+## Продуктовый roadmap v3 (2026-11-10)
+
+Позиционирование (гипотеза, без интервью): **CI lint/регрессия для desktop .NET UI**. UVP: единственные, кто проверяет реально отрендеренный layout headless на каждом PR. Приоритет фич — по усилению UVP; всё ниже — candidate для следующей реализации.
+
+### F1: DPI/font-матрица `check --dpi 96,120,144 --font-scale 1.0,1.5,2.0` 🔴 приоритет ①
+
+Самая частая боль WinForms в проде (клиенты на 125%/150% масштабе), и то, что невозможно поймать глазами на dev-машине.
+
+- Проход по матрице (DPI × font-scale): рендер формы с `DeviceDpi`/`CurrentFont` variation, прогон L00x/L00x-правил на каждом снапшоте.
+- Issue-ы annotate контекстом: `L001 @ dpi=120 fontScale=1.5`.
+- SARIF/diff поддерживают контекст как часть rule identity (иначе регрессия не отличит «сломалось на 120» от нового overlap на 96).
+- MVP: DPI через `SetThreadDpiAwarenessContext` + пересчёт bounds; font-scale через `Font` scale на форме (WinForms не даёт нативной scale-симуляции — documented shortcut).
+
+**Оценка:** 3-4 дня. **Риск:** DPI-вектор в headless CI (`windows-latest` позволяет per-process awareness).
+
+### F2: Локализация / RTL — pseudo-locale overflow 🔴 приоритет ②
+
+«Работает на русском, ломается на немецком/арабском» — второй класс layout-багов, продолжение F1.
+
+- Pseudo-locale: раздувание строк +30-40% (`button1` → `[Btttn1xxxx]`), флаг `--pseudo-locale` + флаг `--rtl` (`RightToLeft.Yes`).
+- Правила: overflow/ clipping после раздувания; RTL-специфичный overlap (Floating-point mirroring, Anchor Left/Right инверсия).
+- Опирается на тот же механизм повторного рендера, что F1 — делать после/вместе с ним.
+
+**Оценка:** 2-3 дня (поверх F1-инфраструктуры).
+
+### F3: GitHub Action + PR-комментарий о регрессии 🟡 приоритет ③
+
+Превращает инструмент в «встроенного ревьюера»: диф уже есть (`diff --against`), не хватает упаковки.
+
+- `action.yml` (composite, runs-on windows): checkout → build → `winformslint check` → upload baseline артефактом → `diff` против baseline из последней merge-коммиты → комментарий к PR в стиле «+2 errors, -1 warning».
+- Baseline-кэш: GitHub cache по ключу `main`-коммита артефакта SARIF.
+- Дистрибутив внутри action: zip из GitHub Releases (T7 уже готов).
+
+**Оценка:** 2-3 дня. **Это главный кандидат на «первую внешнюю ценность»** — минимальный порог входа для пользователя.
+
+### F4: `init --tests` — генератор тестов 🟡 приоритет ④
+
+- `winformslint init --tests` скаффолдит `LayoutTests.cs` (по тесту на форму, `form.PassLayout()`), подхваченные из уже найденных форм + CI-workflow сниппет.
+- Чистый скаффолд кода поверх существующего LayoutExtensions — дёшево, резко снижает time-to-first-check.
+
+**Оценка:** 1 день.
+
+### F5: Структурный layout baseline 🟢 приоритет ⑤
+
+- Пиксельный снапшот хрупок (шрифты, GPU, темы). Структурный baseline: снапшот дерева (типы, имена, bounds, Dock/Anchor) → JSON, диф «структура сдвинулась» вместо «пикселы изменились».
+- Частично перекрывается SARIF-diff (F3) — делать только если появится боль от ложных пиксельных различий.
+
+**Оценка:** 3-4 дня. **Может быть отменено** как дублирование diff.
+
+### Перспектива: Uno Platform (spike, не обязательство)
+
+У Uno есть официальный **headless Skia host** (полный lifecycle окна без дисплея) — единственный из «новых» фреймворков, где headless-чекер технично реалистичен по образцу Avalonia-модуля.
+
+- [ ] **Spike на 1 день:** Uno-приложение на Skia-headless → walk visual tree → реальные bounds элементов → прогнать overlaps-правило.
+- Работает за день → experimental-модуль/ветка, ждёт спроса. Не работает → вопрос закрыт.
+- Продуктивного решения не требуется до появления запроса от пользователей (аудитория Uno мала, сигнал спроса = 0).
+
+### MAUI: отложено с явным тригером
+
+MAUI на Windows = WinUI 3, официального headless-раннера в CI нет (тесты требуют реальное активированное окно) — цена входа высокая, хрупкость большая. **Пересмотреть, когда:** у MAUI/WinUI3 появится официальный headless host или зрелый layout/screenshot API без активации окна.
+
+### Порядок
+
+F3 (min. ценность для внешних) → F1 → F2 → F4 → F5 по ситуации; Uno-spike — в любой момент, 1 день. Параллельно, вне кода: proof-point — прогнать инструмент по открытым WinForms-репозиториям и опубликовать «N реальных багов найдено» (главная слабость продукта — отсутствие доказательств ценности, а не покрытие фреймворков).
