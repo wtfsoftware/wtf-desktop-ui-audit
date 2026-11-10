@@ -135,4 +135,104 @@ public class WpfRulesTests
 
         Assert.AreEqual(0, issues.Count, "Normal margins should not trigger issues");
     }
+
+    // --- WPF004: ControlOverlap ---
+
+    [TestMethod]
+    public void ControlOverlapRule_Check_OverlappingButtons_ReturnsError()
+    {
+        var controls = new List<ControlRect>
+        {
+            CreateControl("SaveBtn", "Button", new Rectangle(10, 10, 100, 30),
+                new Point(10, 10), new Size(100, 30), "MainGrid", "Grid"),
+            CreateControl("CloseBtn", "Button", new Rectangle(90, 15, 40, 20),
+                new Point(90, 15), new Size(40, 20), "MainGrid", "Grid")
+        };
+
+        var issues = ControlOverlapRule.Check(controls);
+
+        Assert.AreEqual(1, issues.Count);
+        Assert.AreEqual("WPF004", issues[0].RuleId);
+        Assert.AreEqual(Severity.Error, issues[0].Severity);
+    }
+
+    [TestMethod]
+    public void ControlOverlapRule_Check_AdjacentOrNonInteractive_ReturnsNoIssue()
+    {
+        var controls = new List<ControlRect>
+        {
+            // edge-to-edge: no intersection
+            CreateControl("Btn1", "Button", new Rectangle(0, 0, 100, 30),
+                new Point(0, 0), new Size(100, 30), "MainGrid", "Grid"),
+            CreateControl("Btn2", "Button", new Rectangle(100, 0, 100, 30),
+                new Point(100, 0), new Size(100, 30), "MainGrid", "Grid"),
+            // text over a button is a legal WPF overlay (watermark/badge)
+            CreateControl("Badge", "TextBlock", new Rectangle(80, 5, 40, 20),
+                new Point(80, 5), new Size(40, 20), "MainGrid", "Grid")
+        };
+
+        Assert.AreEqual(0, ControlOverlapRule.Check(controls).Count);
+    }
+
+    [TestMethod]
+    public void ControlOverlapRule_Check_DifferentParents_ReturnsNoIssue()
+    {
+        var controls = new List<ControlRect>
+        {
+            CreateControl("Btn1", "Button", new Rectangle(10, 10, 100, 30),
+                new Point(10, 10), new Size(100, 30), "PanelA", "StackPanel"),
+            CreateControl("Btn2", "Button", new Rectangle(20, 10, 100, 30),
+                new Point(20, 10), new Size(100, 30), "PanelB", "StackPanel")
+        };
+
+        Assert.AreEqual(0, ControlOverlapRule.Check(controls).Count);
+    }
+
+    // --- WPF005: MissingAutomationName ---
+
+    private static ControlRect Named(string name, string type,
+        string? accessibleName = null, string? toolTip = null)
+    {
+        return new ControlRect(name, type, new Rectangle(0, 0, 80, 30), new Point(0, 0), new Size(80, 30),
+            DockStyle.None, AnchorStyles.None, false,
+            new Padding(0), 0, 0, 0, 0,
+            true, true, "Root", "Grid", 0,
+            accessibleName: accessibleName, accessibleDescription: toolTip);
+    }
+
+    [TestMethod]
+    public void MissingAutomationNameRule_Check_IconOnlyButton_ReturnsWarning()
+    {
+        var controls = new List<ControlRect> { Named("deleteButton", "Button") };
+
+        var issues = MissingAutomationNameRule.Check(controls);
+
+        Assert.AreEqual(1, issues.Count);
+        Assert.AreEqual("WPF005", issues[0].RuleId);
+        Assert.AreEqual(Severity.Warning, issues[0].Severity);
+    }
+
+    [TestMethod]
+    public void MissingAutomationNameRule_Check_NameOrToolTip_ReturnsNoIssue()
+    {
+        var controls = new List<ControlRect>
+        {
+            Named("okBtn", "Button", accessibleName: "OK"),
+            Named("hintBtn", "Button", toolTip: "Saves the document"),
+        };
+
+        Assert.AreEqual(0, MissingAutomationNameRule.Check(controls).Count);
+    }
+
+    [TestMethod]
+    public void MissingAutomationNameRule_Check_NonInteractive_ReturnsNoIssue()
+    {
+        var controls = new List<ControlRect>
+        {
+            Named("decorBorder", "Border"),
+            Named("titleText", "TextBlock"),
+        };
+
+        Assert.AreEqual(0, MissingAutomationNameRule.Check(controls).Count);
+    }
 }

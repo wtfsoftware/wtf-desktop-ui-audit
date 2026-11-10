@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- WPF rules WPF004 `ControlOverlap` (two interactive controls from one parent intersect —
+  the later one steals clicks; text/image overlays stay legal) and WPF005
+  `MissingAutomationName` (interactive control with no AutomationProperties.Name, no text
+  content and no ToolTip; narrower than A11y002, which ignores the WPF tooltip fallback)
 - `fix` engine: two more mechanical fixers — UX001 TabIndex renumbering among siblings
   (first occurrence keeps its value, duplicates get max+1…; only controls with an explicit
   `Controls.Add` in the same file) and A11y009 disabled-control `TabStop` flip (unconditional

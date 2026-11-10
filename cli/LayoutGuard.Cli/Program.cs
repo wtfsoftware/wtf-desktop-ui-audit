@@ -707,6 +707,8 @@ class Program
         Console.WriteLine("  WPF001  AlignmentConflict     Warning  Conflicting alignment in Grid/StackPanel");
         Console.WriteLine("  WPF002  MarginOverflow        Warning  Excessive margins (>50px)");
         Console.WriteLine("  WPF003  CanvasDetachment      Error    Controls at Canvas origin without position");
+        Console.WriteLine("  WPF004  ControlOverlap        Error    Interactive controls overlap (clicks stolen)");
+        Console.WriteLine("  WPF005  MissingAutomationName Warning  Interactive control with no UIA name or ToolTip");
         Console.WriteLine();
         Console.WriteLine("  Avalonia Rules:");
         Console.WriteLine("  AVAL001 AlignmentConflict     Warning  Conflicting alignment in Grid/StackPanel");

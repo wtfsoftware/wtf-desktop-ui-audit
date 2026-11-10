@@ -262,6 +262,41 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void CheckWithRules_OverlappingAndUnnamedButtons_TriggersWpf004AndWpf005()
+    {
+        RunSta(() =>
+        {
+            // Canvas: children can overlap freely — the classic unclickable-button bug.
+            var canvas = new Canvas { Width = 300, Height = 100 };
+            var covered = new Button { Name = "covered", Width = 100, Height = 30 };
+            Canvas.SetLeft(covered, 10); Canvas.SetTop(covered, 10);
+            var onTop = new Button { Name = "onTop", Width = 100, Height = 30 };
+            Canvas.SetLeft(onTop, 50); Canvas.SetTop(onTop, 15);
+            var named = new Button { Name = "named", Width = 60, Height = 24 };
+            System.Windows.Automation.AutomationProperties.SetName(named, "Delete");
+            Canvas.SetLeft(named, 200); Canvas.SetTop(named, 60);
+            canvas.Children.Add(covered);
+            canvas.Children.Add(onTop);
+            canvas.Children.Add(named);
+            var control = new UserControl { Content = canvas, Width = 300, Height = 100 };
+
+            var report = WpfInspector.CheckWithRules(
+                control,
+                rules => rules
+                    .Register<Headless.WpfRules.ControlOverlapRule>()
+                    .Register<Headless.WpfRules.MissingAutomationNameRule>(),
+                startupDelayMs: 10);
+
+            Assert.AreEqual(1, report.Issues.Count(i => i.RuleId == "WPF004"),
+                "the two overlapping buttons are one WPF004 issue");
+            var wpf005 = report.Issues.Where(i => i.RuleId == "WPF005").Select(i => i.ControlName).ToList();
+            CollectionAssert.Contains(wpf005, "covered");
+            CollectionAssert.Contains(wpf005, "onTop");
+            CollectionAssert.DoesNotContain(wpf005, "named", "AutomationProperties.Name satisfies WPF005");
+        });
+    }
+
+    [TestMethod]
     [Timeout(15000)]
     public void CheckWindow_BlockedDispatcher_ThrowsTimeout()
     {
