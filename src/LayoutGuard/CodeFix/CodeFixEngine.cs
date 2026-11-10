@@ -19,6 +19,8 @@ public static class CodeFixEngine
         Register<DockConflictCodeFix>();
         Register<FixedSizeInFlowCodeFix>();
         Register<ManualLocationInFlowCodeFix>();
+        Register<TabIndexRenumberCodeFix>();
+        Register<DisabledTabStopCodeFix>();
     }
 
     private static readonly List<ICodeFixProvider> _providers = new();

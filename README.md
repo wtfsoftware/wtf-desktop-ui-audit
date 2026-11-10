@@ -57,6 +57,11 @@ layoutguard fix ./src --dry-run
 layoutguard fix Form1.cs
 ```
 
+Fixable mechanically: WFL001–WFL005, UX001 (TabIndex renumber among siblings),
+A11y009 (disabled control `TabStop` flip). Deliberately not auto-fixable: rules whose fix
+needs runtime context — e.g. A11y002 (the WinForms label↔control association exists only
+as runtime z-order/tab order, not in source).
+
 ### Snapshot & Compare
 
 ```bash

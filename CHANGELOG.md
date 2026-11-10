@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `fix` engine: two more mechanical fixers — UX001 TabIndex renumbering among siblings
+  (first occurrence keeps its value, duplicates get max+1…; only controls with an explicit
+  `Controls.Add` in the same file) and A11y009 disabled-control `TabStop` flip (unconditional
+  designer assignments only). A11y002 is deliberately NOT auto-fixable: the WinForms
+  label↔control association exists only at runtime (z-order/tab order), not in source
 - `.layoutguard.json` `"suppress"` section — persistent per-rule triage
   (`[{ "rule": "A11y002", "form": "...", "control": "...", "why": "..." }]`, globs allowed):
   filtered before reporters, diff and exit-code, so baselines never see suppressed issues;

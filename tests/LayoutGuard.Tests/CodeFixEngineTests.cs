@@ -354,4 +354,80 @@ public class Form1 { void Method() {
         var result = CodeFixEngine.FixAll(source);
         Assert.IsFalse(result.Applied);
     }
+
+    // --- UX001: TabIndex renumbering among siblings ---
+
+    private const string DupTabIndexSource = @"
+public class Form1 {
+    void InitializeComponent() {
+        this.button1.TabIndex = 0;
+        this.button1.Text = ""One"";
+        this.button2.TabIndex = 0;
+        this.button2.Text = ""Two"";
+        this.panelBtn.TabIndex = 0;
+        this.panelBtn.Text = ""Panel"";
+        this.groupBox1.Controls.Add(this.panelBtn);
+        this.Controls.Add(this.button1);
+        this.Controls.Add(this.button2);
+    }
+}
+";
+
+    [TestMethod]
+    public void FixAll_DuplicateTabIndex_RenumbersWithinParent_KeepsOtherParent()
+    {
+        var result = CodeFixEngine.FixAll(DupTabIndexSource);
+        Assert.IsTrue(result.Applied);
+        StringAssert.Contains(result.NewSource!, "button1.TabIndex = 0");
+        StringAssert.Contains(result.NewSource!, "button2.TabIndex = 1");
+        StringAssert.Contains(result.NewSource!, "panelBtn.TabIndex = 0", "different parent keeps its value");
+    }
+
+    [TestMethod]
+    public void FixAll_DuplicateTabIndex_Idempotent()
+    {
+        var first = CodeFixEngine.FixAll(DupTabIndexSource);
+        Assert.IsTrue(first.Applied);
+        Assert.IsFalse(CodeFixEngine.FixAll(first.NewSource!).Applied, "second run must be a no-op");
+    }
+
+    [TestMethod]
+    public void FixAll_DuplicateTabIndex_UnknownParent_Skipped()
+    {
+        // no Controls.Add anywhere: parentage unknown, nothing is renumbered
+        const string source = @"
+public class Form1 {
+    void Init() {
+        this.button1.TabIndex = 0;
+        this.button2.TabIndex = 0;
+    }
+}
+";
+        Assert.IsFalse(CodeFixEngine.FixAll(source).Applied);
+    }
+
+    // --- A11y009: disabled control must not keep a tab stop ---
+
+    [TestMethod]
+    public void FixAll_DisabledTabStop_FlipsUnconditional_KeepsConditional()
+    {
+        const string source = @"
+public class Form1 {
+    void InitializeComponent() {
+        this.exportButton.Enabled = false;
+        this.exportButton.TabStop = true;
+        this.okButton.TabStop = true;
+        if (ready) {
+            this.conditional.Enabled = false;
+            this.conditional.TabStop = true;
+        }
+    }
+}
+";
+        var result = CodeFixEngine.FixAll(source);
+        Assert.IsTrue(result.Applied);
+        StringAssert.Contains(result.NewSource!, "exportButton.TabStop = false");
+        StringAssert.Contains(result.NewSource!, "okButton.TabStop = true", "enabled control untouched");
+        StringAssert.Contains(result.NewSource!, "conditional.TabStop = true", "conditional assignment untouched");
+    }
 }

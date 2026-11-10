@@ -491,7 +491,7 @@ class Program
     }
 
     /// <summary>
-    /// Applies pattern-based code fixes (WFL001-WFL005) directly to .cs source files.
+    /// Applies pattern-based code fixes (WFL001-WFL005, UX001, A11y009) directly to .cs source files.
     /// Writes are atomic (temp file + move); use --dry-run to preview without touching files.
     /// </summary>
     internal static int CmdFix(string[] args)
