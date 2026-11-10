@@ -84,7 +84,7 @@ vision findings (tagged with the page, e.g. `[tab:Advanced]`). The visual layer 
 `.layoutguard.json` under `visual` (see Configuration): `layer: "heuristic"` needs nothing else,
 `layer: "vision"` asks a local OpenAI-compatible VLM — the **full** chat-completions URL, e.g.
 llama.cpp `http://127.0.0.1:12345/v1/chat/completions` or Ollama `http://127.0.0.1:11434/v1/chat/completions`
-— one screenshot per tab page.
+— one screenshot per tab page. What the model must satisfy: [docs/VISION-REQUIREMENTS.md](docs/VISION-REQUIREMENTS.md).
 
 ## Programmatic API
 
