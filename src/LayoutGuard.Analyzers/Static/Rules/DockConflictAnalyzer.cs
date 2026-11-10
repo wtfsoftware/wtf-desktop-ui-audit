@@ -49,22 +49,23 @@ public class DockConflictAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // variable-based form: parent.Controls.Add(child) with a Dock=Fill parent
-        var childVar = SyntaxHelpers.LocalVariableName(creation);
-        if (childVar == null)
-            return;
-        var scope = SyntaxHelpers.ContainingScope(creation);
-        foreach (var receiver in SyntaxHelpers.FindControlsAddReceivers(scope, childVar))
+        // variable-based or inline form: parent.Controls.Add(child) with a Dock=Fill parent —
+        // receiver resolved by symbol (local in any method, field, property)
+        var childSymbol = creation.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax decl }
+            ? ctx.SemanticModel.GetDeclaredSymbol(decl, ctx.CancellationToken)
+            : null;
+        foreach (var receiver in SyntaxHelpers.FindControlsAddReceiversFor(ctx, childSymbol, creation))
         {
-            var parentCreation = SyntaxHelpers.FindLocalCreation(scope, receiver);
-            if (parentCreation == null)
-                continue;
-            var parentType = SyntaxHelpers.GetTypeName(parentCreation);
-            if ((parentType == "Panel" || parentType == "TabControl" || parentType == "GroupBox") &&
-                HasMember(parentCreation, "Dock", "Fill"))
+            var receiverSymbol = ctx.SemanticModel.GetSymbolInfo(receiver, ctx.CancellationToken).Symbol;
+            foreach (var parentCreation in SyntaxHelpers.CreationsAssigningTo(ctx, receiverSymbol))
             {
-                ctx.ReportDiagnostic(Diagnostic.Create(Rule, creation.GetLocation()));
-                return;
+                var parentType = SyntaxHelpers.GetTypeName(parentCreation);
+                if ((parentType == "Panel" || parentType == "TabControl" || parentType == "GroupBox") &&
+                    HasMember(parentCreation, "Dock", "Fill"))
+                {
+                    ctx.ReportDiagnostic(Diagnostic.Create(Rule, creation.GetLocation()));
+                    return;
+                }
             }
         }
     }

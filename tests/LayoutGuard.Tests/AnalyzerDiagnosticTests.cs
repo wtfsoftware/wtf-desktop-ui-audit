@@ -287,4 +287,84 @@ public class AnalyzerDiagnosticTests
             """;
         Assert.IsTrue(await DiagnosticFiresAsync(new ManualLocationInFlowAnalyzer(), code, "WFL005").ConfigureAwait(false));
     }
+
+    // WFL003/004/005 — semantic resolution: field parents and cross-method Add calls
+
+    [TestMethod]
+    public async Task WFL004_Fires_OnFieldFlowParent_AddedFromAnotherMethod()
+    {
+        var code = """
+            class C
+            {
+                private System.Windows.Forms.FlowLayoutPanel _flow = new System.Windows.Forms.FlowLayoutPanel
+                {
+                    FlowDirection = System.Windows.Forms.FlowDirection.TopDown
+                };
+
+                void M()
+                {
+                    var btn = new System.Windows.Forms.Button { Width = 100 };
+                    _flow.Controls.Add(btn);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new FixedSizeInFlowAnalyzer(), code, "WFL004").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL004_Fires_OnFieldChild_AddedFromMethod()
+    {
+        var code = """
+            class C
+            {
+                private readonly System.Windows.Forms.Button _btn = new System.Windows.Forms.Button { Width = 100 };
+
+                void M()
+                {
+                    var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.TopDown };
+                    flow.Controls.Add(_btn);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new FixedSizeInFlowAnalyzer(), code, "WFL004").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL005_Fires_OnFieldFlowParent_AddedFromAnotherMethod()
+    {
+        var code = """
+            class C
+            {
+                private System.Windows.Forms.FlowLayoutPanel _flow = new System.Windows.Forms.FlowLayoutPanel
+                {
+                    FlowDirection = System.Windows.Forms.FlowDirection.TopDown
+                };
+
+                void M()
+                {
+                    var btn = new System.Windows.Forms.Button { Location = new System.Drawing.Point(5, 5) };
+                    _flow.Controls.Add(btn);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new ManualLocationInFlowAnalyzer(), code, "WFL005").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL003_Fires_OnFieldParent_AddedFromAnotherMethod()
+    {
+        var code = """
+            class C
+            {
+                private System.Windows.Forms.Panel _outer = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
+
+                void M()
+                {
+                    var inner = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
+                    _outer.Controls.Add(inner);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new DockConflictAnalyzer(), code, "WFL003").ConfigureAwait(false));
+    }
 }

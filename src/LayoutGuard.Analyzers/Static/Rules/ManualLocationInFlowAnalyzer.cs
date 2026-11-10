@@ -39,29 +39,27 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
         var creation = (ObjectCreationExpressionSyntax)ctx.Node;
         if (SyntaxHelpers.GetTypeName(creation) == "FlowLayoutPanel")
         {
-            if (!HasMember(creation, "FlowDirection", "TopDown"))
+            if (!SyntaxHelpers.HasInitializerMember(creation, "FlowDirection", "TopDown"))
                 return;
             foreach (var child in FindChildControls(creation))
                 CheckForManualLocation(ctx, child);
             return;
         }
 
-        // variable-based child: flow.Controls.Add(child) where flow is a FlowLayoutPanel
+        // variable-based or inline child: X.Controls.Add(child) where X is a TopDown
+        // FlowLayoutPanel — receiver resolved by symbol (local in any method, field, property).
         if (creation.Initializer == null)
             return;
-        var childVar = SyntaxHelpers.LocalVariableName(creation);
-        if (childVar == null)
-            return;
-        var scope = SyntaxHelpers.ContainingScope(creation);
-        foreach (var receiver in SyntaxHelpers.FindControlsAddReceivers(scope, childVar))
+        var childSymbol = creation.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax decl }
+            ? ctx.SemanticModel.GetDeclaredSymbol(decl, ctx.CancellationToken)
+            : null;
+        foreach (var receiver in SyntaxHelpers.FindControlsAddReceiversFor(ctx, childSymbol, creation))
         {
-            var flow = SyntaxHelpers.FindLocalCreation(scope, receiver);
-            if (flow == null ||
-                SyntaxHelpers.GetTypeName(flow) != "FlowLayoutPanel" ||
-                !HasMember(flow, "FlowDirection", "TopDown"))
-                continue;
-            CheckForManualLocation(ctx, creation);
-            return;
+            if (SyntaxHelpers.IsTopDownFlowReceiver(ctx, receiver))
+            {
+                CheckForManualLocation(ctx, creation);
+                return;
+            }
         }
     }
 
@@ -83,23 +81,8 @@ public class ManualLocationInFlowAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool HasMember(ObjectCreationExpressionSyntax creation, string memberName, string value)
-    {
-        if (creation.Initializer == null)
-            return false;
-        foreach (var expr in creation.Initializer.Expressions)
-        {
-            if (expr is not AssignmentExpressionSyntax assign)
-                continue;
-            if (SyntaxHelpers.TargetName(assign.Left) == memberName &&
-                assign.Right.ToString().Contains(value))
-                return true;
-        }
-        return false;
-    }
-
-    // shortcut: tracks inline `Controls = { child }` nesting and name-resolved
-    // `flow.Controls.Add(child)` locals; fields/cross-method need semantic analysis.
+    // shortcut: inline `Controls = { child }` nesting is found syntactically; nested initializers
+    // beyond this shape are not tracked — upgrade when such real-world code reports false negatives.
     private static List<ObjectCreationExpressionSyntax> FindChildControls(ObjectCreationExpressionSyntax parent)
     {
         var children = new List<ObjectCreationExpressionSyntax>();
