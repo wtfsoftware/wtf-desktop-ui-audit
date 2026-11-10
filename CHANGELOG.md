@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `layoutguard mcp` — minimal MCP (Model Context Protocol) stdio server: JSON-RPC 2.0 subset
+  (`initialize`/`ping`/`tools`) exposing `check`/`fix`/`diff`/`rules`/`doctor` as tools with the
+  existing in-proc handlers behind captured stdout; `fix` defaults to `dryRun: true` (the agent
+  must show the diff before applying). `init --mcp` registers the server in `.mcp.json`
+  (Claude Code standard, merge-preserving) and prints the command for other harnesses
 - `check --screenshot <dir>` — writes a PNG per form (rendered right after the check, in the
   same session; with a render matrix named `<Form>@dpi=<d>;fs=<s>.png`) so multimodal agents
   can actually look at the form; a failed screenshot never fails the check

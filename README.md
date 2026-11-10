@@ -146,6 +146,16 @@ an agent consumes is machine-readable: exit codes gated by `--fail-on any|warnin
 `--format json|sarif|summary`, `rules` for per-rule prescriptions, `--screenshot`
 PNGs for multimodal review.
 
+### MCP server
+
+```bash
+layoutguard mcp        # stdio JSON-RPC server: check / fix / diff / rules / doctor tools
+layoutguard init --mcp # register it in .mcp.json (Claude Code standard; prints the
+                       # command for OpenCode/Hermes configs)
+```
+
+The `fix` tool defaults to `dryRun: true` — an agent previews the diff before applying.
+
 ## Configuration
 
 Create `.layoutguard.json` in your project root:

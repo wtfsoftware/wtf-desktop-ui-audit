@@ -443,4 +443,83 @@ public class CliFunctionalTests
         var names = Directory.GetFiles(shots, "*.png").Select(Path.GetFileName).OrderBy(n => n).ToArray();
         CollectionAssert.AreEqual(new[] { "GoodForm@dpi=120;fs=1.png", "GoodForm@dpi=96;fs=1.png" }, names);
     }
+
+    // --- mcp: JSON-RPC subset over HandleLine (no pipes needed) ---
+
+    [TestMethod]
+    public void Mcp_Initialize_EchoesIdAndServerInfo()
+    {
+        var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(
+            """{"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}""")!);
+        Assert.AreEqual(7, resp.RootElement.GetProperty("id").GetInt32());
+        var result = resp.RootElement.GetProperty("result");
+        Assert.AreEqual("2025-03-26", result.GetProperty("protocolVersion").GetString());
+        Assert.AreEqual("layoutguard", result.GetProperty("serverInfo").GetProperty("name").GetString());
+        Assert.IsTrue(result.GetProperty("capabilities").TryGetProperty("tools", out _));
+    }
+
+    [TestMethod]
+    public void Mcp_ToolsList_ExposesFiveTools_CheckRequiresDll()
+    {
+        var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine("""{"jsonrpc":"2.0","id":"x","method":"tools/list"}""")!);
+        var tools = resp.RootElement.GetProperty("result").GetProperty("tools");
+        Assert.AreEqual(5, tools.GetArrayLength());
+        var check = tools.EnumerateArray().First(t => t.GetProperty("name").GetString() == "check");
+        Assert.IsTrue(check.GetProperty("inputSchema").GetProperty("properties").TryGetProperty("dll", out _));
+        Assert.AreEqual("dll", check.GetProperty("inputSchema").GetProperty("required")[0].GetString());
+    }
+
+    [TestMethod]
+    public void Mcp_ToolsCall_Rules_ReturnsRuleTableText()
+    {
+        var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(
+            """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rules"}}""")!);
+        var result = resp.RootElement.GetProperty("result");
+        StringAssert.Contains(result.GetProperty("content")[0].GetProperty("text").GetString()!, "L001");
+        Assert.IsFalse(result.GetProperty("isError").GetBoolean());
+    }
+
+    [TestMethod]
+    public void Mcp_ToolsCall_Check_ReturnsReportAndExitCode()
+    {
+        var line = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 2,
+            method = "tools/call",
+            @params = new { name = "check", arguments = new { dll = SelfDll, forms = "A11yBrokenForm" } },
+        });
+        var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(line)!);
+        var text = resp.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+        StringAssert.Contains(text, "Status: FAIL");
+        StringAssert.Contains(text, "exit code: 1");
+    }
+
+    [TestMethod]
+    public void Mcp_NotificationsAndErrors()
+    {
+        Assert.IsNull(McpServer.HandleLine("""{"jsonrpc":"2.0","method":"notifications/initialized"}"""));
+        StringAssert.Contains(McpServer.HandleLine("""{"jsonrpc":"2.0","id":3,"method":"bogus"}""")!, "-32601");
+        StringAssert.Contains(McpServer.HandleLine("not json")!, "-32700");
+    }
+
+    [TestMethod]
+    public void Mcp_UnknownTool_IsErrorContent()
+    {
+        var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(
+            """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nope"}}""")!);
+        Assert.IsTrue(resp.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+    }
+
+    [TestMethod]
+    public void InitMcp_WritesMcpJson_MergingUnrelatedKeys()
+    {
+        var mcpPath = Path.Combine(_dir, ".mcp.json");
+        File.WriteAllText(mcpPath, """{"other": {"keep": 1}}""");
+
+        Assert.AreEqual(0, MainSilenced("init", "--mcp"));
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(mcpPath));
+        Assert.AreEqual(1, doc.RootElement.GetProperty("other").GetProperty("keep").GetInt32());
+        Assert.AreEqual("mcp", doc.RootElement.GetProperty("mcpServers").GetProperty("layoutguard").GetProperty("args")[0].GetString());
+    }
 }

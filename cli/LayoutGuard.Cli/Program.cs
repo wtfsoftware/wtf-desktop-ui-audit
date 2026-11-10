@@ -56,6 +56,7 @@ class Program
             "diff" or "df" => CmdDiff(args.Skip(1).ToArray()),
             "trend" or "tr" => CmdTrend(args.Skip(1).ToArray()),
             "check-wpf" or "wpf" => CmdCheckWpf(args.Skip(1).ToArray()),
+            "mcp" => RunMcp(),
             _ => HelpWithUnknown(cmd)
         };
     }
@@ -72,6 +73,7 @@ class Program
         Console.WriteLine("  init                        Create .layoutguard.json config");
         Console.WriteLine("  init --tests <dll>        Generate an MSTest layout test scaffold");
         Console.WriteLine("  init --agents             Write the AGENTS.md managed block + SKILL.md into .claude/.opencode/.hermes skills dirs");
+        Console.WriteLine("  init --mcp                Register 'layoutguard mcp' in .mcp.json (Claude standard; prints hints for other harnesses)");
         Console.WriteLine("  rules                       List all rules");
         Console.WriteLine("  profiles                    List all profiles");
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
@@ -80,6 +82,18 @@ class Program
         Console.WriteLine("  diff     <before> <after>   Compare JSON/SARIF reports (exit 1 if issues added)");
         Console.WriteLine("  trend    [--runs N]         Show check-run history (.layoutguard/metrics.json)");
         Console.WriteLine("  check-wpf <xaml>            Check a WPF XAML file");
+        Console.WriteLine("  mcp                         Run an MCP stdio server (JSON-RPC over stdin/stdout)");
+    }
+
+    /// <summary>
+    /// The <c>mcp</c> command: MCP servers must not print anything else to stdout
+    /// (every line is a protocol frame), so the banner goes to stderr.
+    /// </summary>
+    static int RunMcp()
+    {
+        Console.Error.WriteLine("layoutguard MCP server on stdio (Ctrl+C to stop)");
+        McpServer.RunStdio();
+        return 0;
     }
 
     static int HelpWithUnknown(string cmd)
@@ -93,7 +107,7 @@ class Program
     /// Loads all public Form types, instantiates them headlessly, and runs
     /// the 10 headless layout rules against each.
     /// </summary>
-    static int CmdCheck(string[] args)
+    internal static int CmdCheck(string[] args)
     {
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
@@ -441,7 +455,7 @@ class Program
     /// Applies pattern-based code fixes (WFL001-WFL005) directly to .cs source files.
     /// Writes are atomic (temp file + move); use --dry-run to preview without touching files.
     /// </summary>
-    static int CmdFix(string[] args)
+    internal static int CmdFix(string[] args)
     {
         Console.WriteLine("Usage: layoutguard fix <file.cs|directory> [--dry-run]");
         if (args.Length == 0 || args[0] is "--help" or "-h") return 0;
@@ -518,6 +532,7 @@ class Program
         if (testsIdx >= 0) return CmdInitTests(args, testsIdx + 1);
 
         if (args.Contains("--agents")) return AgentsBlock.Install(Directory.GetCurrentDirectory());
+        if (args.Contains("--mcp")) return McpConfig.Install(Directory.GetCurrentDirectory());
 
         var configFile = ".layoutguard.json";
         if (File.Exists(configFile))
@@ -616,7 +631,7 @@ class Program
     /// WPF, Avalonia, and visual-analysis rules with their diagnostic IDs,
     /// severity levels, and one-line descriptions.
     /// </summary>
-    static int CmdRules()
+    internal static int CmdRules()
     {
         Console.WriteLine("LayoutGuard Rules");
         Console.WriteLine("==============================\n");
@@ -883,7 +898,7 @@ class Program
     /// DPI settings, config-file status, and baseline-directory status.
     /// Used for debugging and support tickets.
     /// </summary>
-    static int CmdDoctor()
+    internal static int CmdDoctor()
     {
         Console.WriteLine("LayoutGuard — Doctor");
         Console.WriteLine("===================================\n");
@@ -918,7 +933,7 @@ class Program
     /// Compares two JSON check reports (produced with <c>check --format json --output</c>)
     /// and prints added/removed issues. Exit code 1 when issues were added.
     /// </summary>
-    static int CmdDiff(string[] args)
+    internal static int CmdDiff(string[] args)
     {
         if (args.Length > 0 && args[0] is "--help" or "-h")
         {
