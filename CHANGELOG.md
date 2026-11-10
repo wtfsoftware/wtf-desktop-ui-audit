@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `check --screenshot <dir>` — writes a PNG per form (rendered right after the check, in the
+  same session; with a render matrix named `<Form>@dpi=<d>;fs=<s>.png`) so multimodal agents
+  can actually look at the form; a failed screenshot never fails the check
 - `check`/`check-wpf --format summary` — compact per-rule output (`RULE Name [Severity] xN`
   + up to 3 sample locations, details collapsed to one line): an agent re-running the check
   after every edit pays a dozen lines instead of hundreds (`SummaryReporter`)

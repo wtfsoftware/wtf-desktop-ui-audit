@@ -414,4 +414,33 @@ public class CliFunctionalTests
             .Sum();
         Assert.AreEqual(total, sum, "per-rule counts must add up to the json total");
     }
+
+    // --- --screenshot: PNGs for multimodal review ---
+
+    [TestMethod]
+    public void Check_Screenshot_WritesPngsPerForm()
+    {
+        var shots = Path.Combine(_dir, "shots");
+        MainSilenced("check", SelfDll, "--form", "GoodForm,A11yGoodForm",
+            "--screenshot", shots, "--format", "summary", "--output", Path.Combine(_dir, "x.txt"));
+
+        var files = Directory.GetFiles(shots, "*.png");
+        Assert.AreEqual(2, files.Length);
+        foreach (var f in files)
+        {
+            var bytes = File.ReadAllBytes(f);
+            Assert.IsTrue(bytes.Length > 100 && bytes[0] == 0x89 && bytes[1] == (byte)'P', $"not a PNG: {f}");
+        }
+    }
+
+    [TestMethod]
+    public void Check_Screenshot_MatrixTagsVariantNames()
+    {
+        var shots = Path.Combine(_dir, "shots2");
+        MainSilenced("check", SelfDll, "--form", "GoodForm", "--dpi", "96,120",
+            "--screenshot", shots, "--format", "summary", "--output", Path.Combine(_dir, "y.txt"));
+
+        var names = Directory.GetFiles(shots, "*.png").Select(Path.GetFileName).OrderBy(n => n).ToArray();
+        CollectionAssert.AreEqual(new[] { "GoodForm@dpi=120;fs=1.png", "GoodForm@dpi=96;fs=1.png" }, names);
+    }
 }

@@ -112,6 +112,7 @@ class Program
             Console.WriteLine("  --rtl              Render right-to-left");
             Console.WriteLine("  --form <A,B>       Only check these Form type names");
             Console.WriteLine("  --changed          Only check forms from .cs files changed in git diff (tracked files)");
+            Console.WriteLine("  --screenshot <dir> Write a PNG per form (named <Form>@dpi=<d>;fs=<s>.png with a matrix) for visual review");
             return 0;
         }
 
@@ -133,6 +134,7 @@ class Program
         var rtl = false;
         var failOn = default(string);
         var changed = false;
+        var screenshotDir = default(string);
         var formFilter = new List<string>();
 
         for (int i = 1; i < args.Length; i++)
@@ -163,6 +165,7 @@ class Program
             else if (args[i] == "--form" && i + 1 < args.Length)
                 formFilter.AddRange(args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             else if (args[i] == "--changed") changed = true;
+            else if (args[i] == "--screenshot" && i + 1 < args.Length) screenshotDir = args[++i];
             else if (args[i] == "--fail-on" && i + 1 < args.Length)
             {
                 failOn = args[++i].ToLowerInvariant();
@@ -372,6 +375,9 @@ class Program
                 try { TrendReporter.RecordRun(formReports[r], formType.Name, formElapsedMs[r]); }
                 catch { /* trend recording must never fail a check */ }
             }
+
+            if (screenshotDir != null)
+                TryCaptureFormScreenshots(formType, hasParameterlessCtor, factory, variants, matrixOn, screenshotDir);
         }
 
         if (!allReports.Any())
@@ -1002,6 +1008,54 @@ class Program
             values.Add(v);
         }
         return values.Count > 0;
+    }
+
+    /// <summary>
+    /// Writes one PNG per render variant of a form into the <c>--screenshot</c> dir.
+    /// Runs on a dedicated STA thread with fresh instances: <c>LayoutChecker.Check</c>
+    /// disposes the form it checks, and <see cref="RenderOptions"/> must be applied before
+    /// the capture. Multimodal agents read these PNGs directly — geometry rules being
+    /// silent does not mean the form looks right. A failed screenshot never fails the check.
+    /// </summary>
+    static void TryCaptureFormScreenshots(Type formType, bool hasParameterlessCtor, MethodInfo? factory,
+        List<RenderOptions?> variants, bool matrixOn, string dir)
+    {
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                foreach (var variant in variants)
+                {
+                    var form = hasParameterlessCtor
+                        ? (Form)Activator.CreateInstance(formType)!
+                        : (Form)factory!.Invoke(null, null)!;
+                    try
+                    {
+                        variant?.ApplyTo(form);
+                        form.Show();
+                        Application.DoEvents();
+                        var tag = matrixOn ? "@" + variant!.ContextLabel : "";
+                        File.WriteAllBytes(Path.Combine(dir, formType.Name + tag + ".png"),
+                            ScreenshotCapture.CaptureForm(form));
+                    }
+                    finally
+                    {
+                        form.Dispose();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error != null)
+            Console.Error.WriteLine($"Screenshot failed for {formType.Name}: {error.Message}");
     }
 
     /// <summary>
