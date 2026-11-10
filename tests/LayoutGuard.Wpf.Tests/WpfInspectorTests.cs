@@ -150,6 +150,59 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void Walk_UnnamedControl_NameFallsBackToType()
+    {
+        RunSta(() =>
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(new Button { Content = "x", Width = 40, Height = 20 });
+
+            var button = WpfWalker.Walk(panel).Single(r => r.Type == "Button");
+
+            Assert.AreEqual("Button", button.Name, "x:Name-less controls must be identifiable in reports");
+        });
+    }
+
+    [TestMethod]
+    public void Walk_UnselectedTabContent_IsIncluded_AndSelectionRestored()
+    {
+        RunSta(() =>
+        {
+            var tabs = new TabControl { Width = 300, Height = 150 };
+            tabs.Items.Add(new TabItem { Header = "One", Content = new Button { Name = "inTab1", Content = "1", Width = 60, Height = 24 } });
+            tabs.Items.Add(new TabItem { Header = "Two", Content = new Button { Name = "inTab2", Content = "2", Width = 60, Height = 24 } });
+            var control = new UserControl { Content = tabs, Width = 300, Height = 150 };
+
+            var rects = WpfWalker.Walk(control);
+
+            Assert.IsTrue(rects.Any(r => r.Name == "inTab1"), "active tab content walked by the main pass");
+            Assert.IsTrue(rects.Any(r => r.Name == "inTab2"), "inactive tab content must be materialized and walked");
+            Assert.AreEqual(0, tabs.SelectedIndex, "selection must be restored after the walk");
+        });
+    }
+
+    [TestMethod]
+    public void CheckWithRules_SamePlaceInDifferentTabs_NoOverlapIssue()
+    {
+        RunSta(() =>
+        {
+            // Two tabs with a same-sized unnamed button each: they occupy the same host
+            // rectangle but are never visible together, so WPF004 must stay silent.
+            var tabs = new TabControl { Width = 300, Height = 150 };
+            tabs.Items.Add(new TabItem { Header = "One", Content = new Button { Content = "1", Width = 100, Height = 30 } });
+            tabs.Items.Add(new TabItem { Header = "Two", Content = new Button { Content = "2", Width = 100, Height = 30 } });
+            var control = new UserControl { Content = tabs, Width = 300, Height = 150 };
+
+            var report = WpfInspector.CheckWithRules(
+                control,
+                rules => rules.Register<Headless.WpfRules.ControlOverlapRule>(),
+                startupDelayMs: 10);
+
+            Assert.AreEqual(0, report.Issues.Count, "tabs are not visible together — no cross-tab overlap");
+        });
+    }
+
+    [TestMethod]
     public void CheckWindow_Null_ThrowsArgumentNullException()
     {
         Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckWindow(null!));

@@ -30,7 +30,73 @@ public static class WpfWalker
 
         SWRect rootRect = GetBounds(root, root);
         WalkRecursive(root, results, 0, rootRect, root);
+        ExpandUnselectedTabs(root, results);
         return results;
+    }
+
+    // Unselected TabItem content never materializes in the visual tree, so a plain walk
+    // only ever checks the active tab. Temporarily select each other tab (its content is
+    // laid out under the control's PART_SelectedContentHost), walk that subtree, then
+    // restore the selection. Side effect: SelectionChanged handlers run during the check.
+    private static void ExpandUnselectedTabs(UIElement root, List<WpfControlRect> results)
+    {
+        var processed = new HashSet<TabControl>();
+        var pending = new List<TabControl>();
+        CollectTabControllers(root, pending);
+        for (int p = 0; p < pending.Count; p++)
+        {
+            var tc = pending[p];
+            if (!processed.Add(tc))
+                continue;
+            tc.ApplyTemplate();
+            if (tc.Template?.FindName("PART_SelectedContentHost", tc) is not ContentPresenter host)
+                continue;
+
+            var original = tc.SelectedItem;
+            int depth = DepthOf(tc, root) + 1;
+            for (int i = 0; i < tc.Items.Count; i++)
+            {
+                var item = tc.Items[i];
+                if (ReferenceEquals(item, original))
+                    continue;
+                tc.SelectedItem = item;
+                tc.UpdateLayout();
+                // Content of every tab hangs under the same host, so tag the recorded
+                // parent with the tab index — otherwise sibling overlap rules would
+                // compare controls from different tabs that share the host's rectangle.
+                WalkRecursive(host, results, depth, GetBounds(host, root), root,
+                    parentNameOverride: host.Name + "[" + i + "]");
+                CollectTabControllers(host, pending);
+            }
+            tc.SelectedItem = original;
+            tc.UpdateLayout();
+        }
+    }
+
+    private static void CollectTabControllers(DependencyObject node, List<TabControl> into)
+    {
+        if (node is TabControl self)
+            into.Add(self);
+        int count = VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(node, i);
+            if (child is TabControl tc)
+                into.Add(tc);
+            CollectTabControllers(child, into);
+        }
+    }
+
+    private static int DepthOf(DependencyObject node, UIElement root)
+    {
+        int depth = 0;
+        var current = VisualTreeHelper.GetParent(node);
+        while (current != null && !ReferenceEquals(current, root))
+        {
+            depth++;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return depth;
     }
 
     public static List<WpfControlRect> Walk(FrameworkElement root)
@@ -38,7 +104,8 @@ public static class WpfWalker
         return Walk(root as UIElement);
     }
 
-    private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds, UIElement root)
+    private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds, UIElement root,
+        string? parentNameOverride = null)
     {
         int childCount = VisualTreeHelper.GetChildrenCount(parent);
         for (int i = 0; i < childCount; i++)
@@ -66,9 +133,10 @@ public static class WpfWalker
             }
 
             FrameworkElement? fe = child as FrameworkElement;
-            FrameworkContentElement? fce = child as FrameworkContentElement;
-            string name = fe?.Name ?? fce?.Name ?? child.GetType().Name;
-            string parentName = GetElementName(parent);
+            // GetElementName falls back to the type name when x:Name is unset, so unnamed
+            // controls are still identifiable in reports instead of showing an empty name.
+            string name = GetElementName(child);
+            string parentName = parentNameOverride ?? GetElementName(parent);
             string parentType = parent.GetType().Name;
             string type = child.GetType().Name;
 

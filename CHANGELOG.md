@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile and the CLI `--profile` flag
 
 ### Fixed
+- WPF walker: controls without `x:Name` are reported by type name instead of an empty string;
+  content of unselected `TabItem`s is now walked (each tab is temporarily selected, laid out
+  and restored; `SelectionChanged` handlers run during the check); tab contents get per-tab
+  parent tags so sibling-overlap rules never compare controls from different tabs
 - **A11y001 TabOrderAlignment checked the wrong signal**: it compared control array order
   (Z-order/creation order) against visual order, so it reported tab-order problems that do not
   exist and missed real ones. It now sorts by the real `TabIndex`; snapshots without `TabIndex`
