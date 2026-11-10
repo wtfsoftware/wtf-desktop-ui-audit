@@ -148,6 +148,15 @@ Create `.layoutguard.json` in your project root:
 `visual.layer` selects `heuristic` (pixel heuristics, no model) or `vision` (asks the configured
 OpenAI-compatible VLM the questions in `visual.vision.questions`, one screenshot per tab page).
 
+Unsure which model to point `visual.vision.model` at? `scripts/vision-bench.ps1` lists the server's
+models via `/v1/models`, probes which ones take images, benchmarks them against known screenshots
+(one with overlaps/clipping that must be found, a clean one that must return `"issues":[]`) and
+recommends the fastest full-quality pick:
+
+```powershell
+powershell -File scripts/vision-bench.ps1 -BaseUrl http://127.0.0.1:12345
+```
+
 ## Projects
 
 | Project | Target | Package | Description |

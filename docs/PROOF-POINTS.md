@@ -87,3 +87,20 @@ Found and fixed during the demo: a misconfigured endpoint (`…/v1` instead of t
 string the parser read as "no issues", and a 200-without-`choices` response was treated as an
 answer. Both now surface as `[Vision] Request failed — endpoint must be the full
 chat-completions URL`. README corrected to document the full URL.
+
+
+## Vision model benchmark (scripts/vision-bench.ps1) - 2026-11-10
+
+Live run against the llama.cpp server at :12345 (39 models): 9 vision-capable found by red-image
+probe (all Qwen2.5-VL / UI-Tars builds; qwen2-vl-7b-grounding fails its chat template with image
+input, ui-tars 2b/7b-sft ignore the image entirely - their server entries lack a working mmproj).
+Every model answers the structured-JSON QA format and finds the planted overlap+clipping on
+BrokenFormForTests.png. Speed leader: qwen2.5-vl-3b-ui-grounding@q4_k_s at 1.7 s/request average.
+
+False positives are systematic, not per-model: even qwen2.5-vl-3b @f16 (zero quantization loss)
+and 7b @q8_0 claim "Save overlaps Cancel" on a fixture where the buttons are 70 px apart, while
+reading every button label correctly - legible text + smeared geometry is the signature of the
+vision encoder receiving a downscaled image. The server is running below the 1024 image-token
+budget Qwen-VL needs (llama-server --image-min-tokens 1024); this is also the root cause of the
+measured "13 px apart = overlap" FP above. Re-run the benchmark after raising the budget:
+no model reaches the 3/3 gate (structured + detected + clean empty) until then.

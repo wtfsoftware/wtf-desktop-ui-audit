@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `scripts/vision-bench.ps1` — discovers models via `/v1/models`, probes vision capability with a
+  colored-image quiz, benchmarks candidates against known-truth fixtures (overlap/clipping must be
+  found; a clean form must return `issues:[]`) and recommends the fastest full-quality model for
+  `visual.layer: "vision"`; skill at `.claude/skills/vision-model-benchmark/`
+
 ## [1.2.0] — 2026-11-10
 
 ### Fixed
