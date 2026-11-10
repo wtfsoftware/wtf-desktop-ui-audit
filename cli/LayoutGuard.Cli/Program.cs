@@ -102,7 +102,7 @@ class Program
             Console.WriteLine("Options:");
             Console.WriteLine("  --profile <name>   Use a rule profile (strict, relaxed, a11y, ux, ...)");
             Console.WriteLine("  --fail-on <level>  Exit 1 on issues at or above this level: any, warning, error (default: any)");
-            Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit, github-actions, gitlab");
+            Console.WriteLine("  --format <fmt>     Output format: console, summary, json, html, sarif, junit, github-actions, gitlab");
             Console.WriteLine("  --output <path>    Output file path");
             Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
             Console.WriteLine("  --visual           Final pass: screenshot analysis when all variants are error-free");
@@ -384,6 +384,13 @@ class Program
 
         switch (format)
         {
+            case "summary":
+            {
+                var summary = SummaryReporter.Serialize(merged);
+                if (output != null) File.WriteAllText(output, summary);
+                else Console.Write(summary);
+                break;
+            }
             case "json":
                 if (output != null)
                     JsonReporter.Save(merged, output);
@@ -1084,7 +1091,7 @@ class Program
     {
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
-            Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|json|sarif>] [--output <path>]");
+            Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|summary|json|sarif>] [--output <path>]");
             return 0;
         }
 
@@ -1139,6 +1146,13 @@ class Program
 
         switch (format)
         {
+            case "summary":
+            {
+                var summary = SummaryReporter.Serialize(report!);
+                if (output != null) File.WriteAllText(output, summary);
+                else Console.Write(summary);
+                break;
+            }
             case "json":
                 if (output != null) JsonReporter.Save(report!, output);
                 else Console.WriteLine(JsonReporter.Serialize(report!));

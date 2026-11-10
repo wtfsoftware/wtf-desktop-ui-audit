@@ -361,4 +361,57 @@ public class CliFunctionalTests
         }).ToList();
         CollectionAssert.AreEquivalent(new[] { "Foo", "Foo", "IBarForm", "Bar", "Deep" }, names);
     }
+
+    // --- --format summary: compact per-rule lines, counts match json ---
+
+    [TestMethod]
+    public void SummaryReporter_GroupsByRule_WithCappedSamples()
+    {
+        var issues = new[]
+        {
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, "btn1", "Button", "d1"),
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, "btn2", "Button", "d2"),
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, "btn3", "Button", "d3"),
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, "btn4", "Button", "d4"),
+            LayoutIssue.Create("L003", "NoGaps", Severity.Warning, "panel1", "Panel", "line1\nline2"),
+        };
+        var text = LayoutGuard.Reporters.SummaryReporter.Serialize(
+            new LayoutReport(issues, Array.Empty<ControlRect>()));
+
+        StringAssert.Contains(text, "5 issue(s)");
+        StringAssert.Contains(text, "L001 NoOverlaps [Error] x4");
+        StringAssert.Contains(text, "btn1: d1");
+        StringAssert.Contains(text, "panel1: line1 line2", "detail must collapse to one line");
+        Assert.IsFalse(text.Contains("btn4"), "samples are capped at 3 per rule");
+        // header + (rule + 3 capped samples) + (rule + 1 sample) = 7 lines
+        Assert.AreEqual(7, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    [TestMethod]
+    public void SummaryReporter_Empty_PrintsPassLine()
+    {
+        var text = LayoutGuard.Reporters.SummaryReporter.Serialize(
+            new LayoutReport(Array.Empty<LayoutIssue>(), Array.Empty<ControlRect>()));
+        StringAssert.Contains(text, "PASS");
+        StringAssert.Contains(text, "0 issue(s)");
+    }
+
+    [TestMethod]
+    public void Check_SummaryFormat_CountsMatchJson()
+    {
+        var jsonPath = Path.Combine(_dir, "counts.json");
+        var summaryPath = Path.Combine(_dir, "counts.txt");
+        MainSilenced("check", SelfDll, "--format", "json", "--output", jsonPath);
+        Assert.AreEqual(1, MainSilenced("check", SelfDll, "--format", "summary", "--output", summaryPath));
+
+        var text = File.ReadAllText(summaryPath);
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(jsonPath));
+        var total = doc.RootElement.GetProperty("issues").GetArrayLength();
+        StringAssert.Contains(text, $"{total} issue(s)");
+        var sum = text.Split('\n')
+            .Where(l => l.Contains(" x", StringComparison.Ordinal))
+            .Select(l => int.Parse(l[(l.LastIndexOf(" x", StringComparison.Ordinal) + 2)..].Trim()))
+            .Sum();
+        Assert.AreEqual(total, sum, "per-rule counts must add up to the json total");
+    }
 }

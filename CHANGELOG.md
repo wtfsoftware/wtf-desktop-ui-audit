@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `check`/`check-wpf --format summary` — compact per-rule output (`RULE Name [Severity] xN`
+  + up to 3 sample locations, details collapsed to one line): an agent re-running the check
+  after every edit pays a dozen lines instead of hundreds (`SummaryReporter`)
 - `layoutguard check --form A,B` / `--changed` — scope the check to named Form types or the
   forms whose `.cs`/`.Designer.cs` files changed in `git diff` (tracked files), so agents and
   CI loops re-check only what was touched instead of the whole assembly
