@@ -27,6 +27,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   appends to after every form check (per-form error/warning/total counts)
 - `layoutguard check-wpf <xaml>`: parses XAML on an STA thread and runs WpfInspector
   (`--format console|json|sarif`, exit 1 on errors); `--version` prints the tool version
+- **Render matrix (roadmap v3 F1/F2)**: `check --dpi 96,120,144 --font-scale 1.0,1.5` renders each
+  DPI×font variant per form (DPI emulated as font multiplier dpi/96 — per-process DPI is not
+  controllable headless); `--pseudo-locale` inflates control texts ~40% to surface localization
+  overflow; `--rtl` renders right-to-left. `LayoutChecker.Check(form, options)` applies
+  `RenderOptions` on the STA thread before layout settles; `ContextLabel` tags RuleIds
+  (`L001@dpi=120;fs=1.5`) so report diffs keep per-variant identity
+- **GitHub Action (roadmap v3 F3)**: composite `action.yml` at repo root — installs the CLI from
+  GitHub Releases, builds, checks, diffs against a baseline via new `diff --json`
+  (machine-readable `{added,removed,unchanged,addedIssues}`), posts/updates a marker PR comment,
+  uploads reports as artifacts, and fails only on NEW issues
+- **Test scaffold (roadmap v3 F4)**: `init --tests <dll> [--namespace ns] [--output file]` generates
+  an MSTest class with one `PassLayout().AssertPass()` test per public parameterless Form
 
 ### Changed
 - **Renamed the product**: `WinFormsLayoutInspector` → **LayoutGuard** (projects, namespaces, packages,
