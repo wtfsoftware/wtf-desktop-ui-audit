@@ -173,6 +173,41 @@ public class VisionFindingVerifierTests
     }
 
     [TestMethod]
+    public void Overlap_AllNamesUnresolvable_IsRefuted()
+    {
+        // strict policy: every name invented (the live-demo case: "Button1, TextBox1"
+        // on a form whose controls are Label + Button) — the claim has no referent at all
+        var ctx = MakeContext(
+            MakeControl("lblTitle", "Label", 30, 100, 120, 30, text: "Save"),
+            MakeControl("btnOk", "Button", 30, 200, 120, 30));
+        var issues = new List<VisualIssue> { MakeIssue("overlap", "Button1, TextBox1") };
+
+        var kept = VisionFindingVerifier.Verify(issues, ctx, out var refuted);
+
+        Assert.AreEqual(0, kept.Count);
+        Assert.AreEqual(1, refuted.Count);
+    }
+
+    [TestMethod]
+    public void Clipping_AllNamesUnresolvable_IsRefuted()
+    {
+        var ctx = MakeContext(MakeControl("button1", "Button", 30, 200, 120, 30));
+        var issues = new List<VisualIssue> { MakeIssue("clipping", "GhostBox") };
+
+        Assert.AreEqual(0, VisionFindingVerifier.Verify(issues, ctx).Count);
+    }
+
+    [TestMethod]
+    public void Overlap_NoNamedControls_IsKept()
+    {
+        // nothing named at all (prose/general claim) — unjudgable, keep
+        var ctx = MakeContext(MakeControl("a", "Panel", 10, 10, 50, 50));
+        var issues = new List<VisualIssue> { MakeIssue("overlap", null) };
+
+        Assert.AreEqual(1, VisionFindingVerifier.Verify(issues, ctx).Count);
+    }
+
+    [TestMethod]
     public void HiddenControls_AreNotResolvable()
     {
         var hidden = new ControlRect("a", "Panel",

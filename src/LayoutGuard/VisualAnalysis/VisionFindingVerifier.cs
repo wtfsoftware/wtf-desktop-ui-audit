@@ -10,9 +10,10 @@ namespace LayoutGuard.VisualAnalysis;
 /// Local VLMs hallucinate spatial relations — every model tested reported buttons
 /// 70 px apart as an "overlap", independent of quantization or image-token budget
 /// (docs/PROOF-POINTS.md) — so a claim that contradicts the walked control tree is
-/// noise, not a lead. Only disprovable claims (overlap/clipping with all named
-/// controls resolved) are dropped; everything geometry cannot judge (misalignment,
-/// contrast, accessibility, unresolvable names) is kept.
+/// noise, not a lead. Dropped: disprovable claims (overlap/clipping with all named
+/// controls resolved) and claims naming only controls that do not exist in the tree
+/// (pure hallucination). Partially resolvable names and everything geometry cannot
+/// judge (misalignment, contrast, accessibility) are kept.
 /// </summary>
 public static class VisionFindingVerifier
 {
@@ -57,10 +58,10 @@ public static class VisionFindingVerifier
 
     /// <summary>
     /// Model control names may be control names ("btnSave"), visible text ("Save") or
-    /// accessible names. Any single unresolved name makes the claim unjudgable — return
-    /// empty so callers keep the finding.
+    /// accessible names. Returns the resolved controls plus how many names were given:
+    /// all resolved = judgable; none resolved = hallucination; partial = unjudgable.
     /// </summary>
-    private static List<ControlRect> ResolveControls(VisualIssue issue, VisualContext context)
+    private static (List<ControlRect> Controls, int Named) ResolveControls(VisualIssue issue, VisualContext context)
     {
         var names = new List<string>();
         if (issue.Metadata.TryGetValue("controls", out var c) && c is string[] arr)
@@ -76,18 +77,19 @@ public static class VisionFindingVerifier
                 (string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)
                  || string.Equals(c.Text, name, StringComparison.OrdinalIgnoreCase)
                  || string.Equals(c.AccessibleName, name, StringComparison.OrdinalIgnoreCase)));
-            if (ctrl == null)
-                return new List<ControlRect>();
-            resolved.Add(ctrl);
+            if (ctrl != null)
+                resolved.Add(ctrl);
         }
-        return resolved;
+        return (resolved, names.Count);
     }
 
     private static bool OverlapRefuted(VisualIssue issue, VisualContext context)
     {
-        var controls = ResolveControls(issue, context);
-        if (controls.Count < 2)
-            return false;
+        var (controls, named) = ResolveControls(issue, context);
+        if (named > 0 && controls.Count == 0)
+            return true; // every named control is invented — nothing on the form can back this claim
+        if (controls.Count < named || controls.Count < 2)
+            return false; // partially resolvable, or no pair to measure
         foreach (var a in controls)
             foreach (var b in controls)
             {
@@ -102,9 +104,11 @@ public static class VisionFindingVerifier
 
     private static bool ClippingRefuted(VisualIssue issue, VisualContext context)
     {
-        var controls = ResolveControls(issue, context);
-        if (controls.Count == 0)
-            return false;
+        var (controls, named) = ResolveControls(issue, context);
+        if (named > 0 && controls.Count == 0)
+            return true; // every named control is invented — nothing on the form can back this claim
+        if (controls.Count < named)
+            return false; // partially resolvable
         foreach (var ctrl in controls)
         {
             if (string.IsNullOrEmpty(ctrl.ParentName))

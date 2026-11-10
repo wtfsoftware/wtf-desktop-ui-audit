@@ -46,7 +46,8 @@ llama.cpp + `qwen2.5-vl-3b-ui-grounding@q4_k_s`, see PROOF-POINTS.md).
   two controls 13 px apart reported as an "overlap"; later measured on 12 models, even 70 px gaps
   are called overlaps and prompt calibration ("only report clearly visible…") does not fix it.
   The pipeline now compensates deterministically: `VisionFindingVerifier` drops `overlap`/
-  `clipping` findings that the measured control rectangles refute, so model FPs of this class
+  `clipping` findings that the measured control rectangles refute, and findings whose every
+  named control is absent from the tree (pure hallucination), so model FPs of these classes
   never reach the report.
 - **Latency** — the pass costs `questions (5 default) × tab states × clean render variants`
   requests, each bounded by `timeout_seconds` (default 30, max 300). Example: a 3-tab form
