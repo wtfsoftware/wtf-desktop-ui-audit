@@ -68,6 +68,8 @@ public static class JsonReporter
                 AccessibleName = c.AccessibleName,
                 AccessibleDescription = c.AccessibleDescription,
                 TabStop = c.TabStop,
+                TabIndex = c.TabIndex,
+                FontFamily = c.FontFamily,
                 Enabled = c.Enabled,
                 MarginLeft = c.MarginLeft,
                 MarginTop = c.MarginTop,
@@ -232,6 +234,10 @@ public static class JsonReporter
         public string? AccessibleDescription { get; set; }
         [JsonPropertyName("tabStop")]
         public bool TabStop { get; set; }
+        [JsonPropertyName("tabIndex")]
+        public int TabIndex { get; set; }
+        [JsonPropertyName("fontFamily")]
+        public string? FontFamily { get; set; }
         [JsonPropertyName("enabled")]
         public bool Enabled { get; set; }
         [JsonPropertyName("marginLeft")]

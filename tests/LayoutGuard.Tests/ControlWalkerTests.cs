@@ -56,6 +56,24 @@ public class ControlWalkerTests
     }
 
     [TestMethod]
+    public void Walk_ReadsTabIndexAndFontFamily()
+    {
+        var rects = RunInStaThread(() =>
+        {
+            using var form = new Form();
+            using var btn = new Button { Name = "btnX", TabIndex = 7, Text = "Go", Font = new Font("Arial", 10f) };
+            form.Controls.Add(btn);
+            form.Show();
+            form.CreateControl();
+            return ControlWalker.Walk(form);
+        });
+
+        var b = rects.Single(r => r.Name == "btnX");
+        Assert.AreEqual(7, b.TabIndex);
+        Assert.AreEqual("Arial", b.FontFamily);
+    }
+
+    [TestMethod]
     public void Walk_EmptyForm_ReturnsEmptyList()
     {
         var rects = RunInStaThread(() =>

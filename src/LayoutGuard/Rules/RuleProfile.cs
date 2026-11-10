@@ -35,4 +35,10 @@ public enum RuleProfile
     /// Default profile — suitable for general-purpose use.
     /// </summary>
     LayoutOnly,
+
+    /// <summary>
+    /// Layout + accessibility + UX convention rules (tab order, mnemonics,
+    /// dialog buttons, fonts). Best for usability audits of dialogs and forms.
+    /// </summary>
+    Ux,
 }

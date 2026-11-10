@@ -307,6 +307,7 @@ public static class LayoutChecker
                 var registry = CreateDefaultRegistry();
                 configureRules?.Invoke(registry);
                 var context = new RuleContext(controls, activeForm.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                context.SetExtension("formInfo", BuildFormInfo(activeForm));
                 var issues = registry.Execute(context).ToList();
 
                 if (options?.ContextLabel is { } label)
@@ -361,6 +362,7 @@ public static class LayoutChecker
 
                 var registry = CreateDefaultRegistry();
                 var context = new RuleContext(controls, form.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                context.SetExtension("formInfo", BuildFormInfo(form));
                 var issues = registry.Execute(context);
 
                 // Dispose on this thread BEFORE completing the await, or the awaiting
@@ -428,6 +430,7 @@ public static class LayoutChecker
                 var registry = new RuleRegistry();
                 configureRules(registry);
                 var context = new RuleContext(controls, form.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                context.SetExtension("formInfo", BuildFormInfo(form));
                 var issues = registry.Execute(context);
 
                 // Dispose on this thread BEFORE completing the await, or the awaiting
@@ -480,6 +483,7 @@ public static class LayoutChecker
                 var registry = new RuleRegistry();
                 configureRules(registry);
                 var context = new RuleContext(controls, form.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                context.SetExtension("formInfo", BuildFormInfo(form));
                 var issues = registry.Execute(context);
 
                 // Dispose on this thread BEFORE completing the await, or the awaiting
@@ -500,6 +504,15 @@ public static class LayoutChecker
         if (completed == exceptionTcs.Task) throw await exceptionTcs.Task.ConfigureAwait(false);
         return resultTcs.Task.Result!;
     }
+
+    /// <summary>Form-level metadata shared with rules via the "formInfo" context extension.</summary>
+    private static FormInfo BuildFormInfo(Form form) => new(
+        form.FormBorderStyle,
+        (form.AcceptButton as Control)?.Name,
+        (form.CancelButton as Control)?.Name,
+        form.MaximizeBox,
+        form.MinimizeBox,
+        form.ClientSize);
 
     /// <summary>
     /// Create the default rule registry with all built-in rules registered.
@@ -528,6 +541,16 @@ public static class LayoutChecker
             .Register<MissingFormLabelRule>()
             .Register<TabStopOnDisabledRule>()
             .Register<ZoomDistortionRule>()
+            // UX convention rules
+            .Register<TabIndexDuplicatesRule>()
+            .Register<MnemonicDuplicatesRule>()
+            .Register<InteractiveTabStopOffRule>()
+            .Register<DialogDefaultButtonsRule>()
+            .Register<DialogButtonPlacementRule>()
+            .Register<FontFamilyMixingRule>()
+            .Register<FontSizeOutlierRule>()
+            .Register<EmptyGroupBoxRule>()
+            .Register<LabelFarFromInputRule>()
             // Performance rules
             .Register<ControlCountLimitRule>()
             .Register<RenderTimeLimitRule>()
@@ -636,7 +659,8 @@ public static class LayoutChecker
                 {
                     { "screenshot", screenshotBytes },
                     { "visualResult", visualResult },
-                    { "visualConfig", visualConfig }
+                    { "visualConfig", visualConfig },
+                    { "formInfo", BuildFormInfo(form) }
                 };
 
                 var context = new RuleContext(controls, form.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
@@ -728,7 +752,8 @@ public static class LayoutChecker
                 {
                     { "screenshot", screenshotBytes },
                     { "visualResult", visualResult },
-                    { "visualConfig", visualConfig }
+                    { "visualConfig", visualConfig },
+                    { "formInfo", BuildFormInfo(form) }
                 };
 
                 var context = new RuleContext(controls, form.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);

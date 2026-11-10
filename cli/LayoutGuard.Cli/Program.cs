@@ -99,7 +99,8 @@ class Program
             Console.WriteLine("Usage: layoutguard check <dll> [options]");
             Console.WriteLine();
             Console.WriteLine("Options:");
-            Console.WriteLine("  --profile <name>   Use a rule profile (strict, relaxed, a11y)");
+            Console.WriteLine("  --profile <name>   Use a rule profile (strict, relaxed, a11y, ux, ...)");
+            Console.WriteLine("  --fail-on <level>  Exit 1 on issues at or above this level: any, warning, error (default: any)");
             Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit, github-actions, gitlab");
             Console.WriteLine("  --output <path>    Output file path");
             Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
@@ -127,6 +128,7 @@ class Program
         var fontScales = new List<float> { 1f };
         var pseudoLocale = false;
         var rtl = false;
+        var failOn = default(string);
 
         for (int i = 1; i < args.Length; i++)
         {
@@ -153,6 +155,15 @@ class Program
             }
             else if (args[i] == "--pseudo-locale") pseudoLocale = true;
             else if (args[i] == "--rtl") rtl = true;
+            else if (args[i] == "--fail-on" && i + 1 < args.Length)
+            {
+                failOn = args[++i].ToLowerInvariant();
+                if (failOn is not ("any" or "warning" or "error"))
+                {
+                    Console.Error.WriteLine("Error: --fail-on expects any, warning or error");
+                    return 1;
+                }
+            }
         }
 
         // Resolve --profile once: built-in names map to RuleProfile, anything else is a
@@ -168,6 +179,7 @@ class Program
                 "a11y" or "accessibility" => RuleProfile.Accessibility,
                 "performance" => RuleProfile.Performance,
                 "layout-only" or "layoutonly" => RuleProfile.LayoutOnly,
+                "ux" => RuleProfile.Ux,
                 _ => null,
             };
             if (builtin is { } bp)
@@ -183,7 +195,7 @@ class Program
                 if (named is null)
                 {
                     Console.Error.WriteLine(
-                        $"Error: unknown profile '{profile}'. Built-in: strict, relaxed, a11y, performance, layout-only; " +
+                        $"Error: unknown profile '{profile}'. Built-in: strict, relaxed, a11y, performance, layout-only, ux; " +
                         "or define it under \"profiles\" in .layoutguard.json");
                     return 1;
                 }
@@ -377,7 +389,12 @@ class Program
                 break;
         }
 
-        return merged.Issues.Count > 0 ? 1 : 0;
+        return failOn switch
+        {
+            "error" => merged.Issues.Any(i => i.Severity == Severity.Error) ? 1 : 0,
+            "warning" => merged.Issues.Any(i => i.Severity is Severity.Error or Severity.Warning) ? 1 : 0,
+            _ => merged.Issues.Count > 0 ? 1 : 0,
+        };
     }
 
     /// <summary>
@@ -577,6 +594,15 @@ class Program
         Console.WriteLine("  A11y004 SmallInteractiveTarget Warning   Touch target < 24x24px");
         Console.WriteLine("  A11y005 MissingLabel          Error    Input without associated Label");
         Console.WriteLine("  A11y006 FontTooSmall          Warning  Font < 9pt");
+        Console.WriteLine("  UX001 TabIndexDuplicates      Warning  Tabbable siblings share TabIndex");
+        Console.WriteLine("  UX002 MnemonicDuplicates      Warning  Same Alt+key in one container");
+        Console.WriteLine("  UX003 InteractiveTabStopOff   Warning  Visible input excluded from tab chain");
+        Console.WriteLine("  UX004 DialogDefaultButtons    Warning  OK/Cancel without AcceptButton/CancelButton");
+        Console.WriteLine("  UX005 DialogButtonPlacement   Warning  Dialog buttons off the Win convention");
+        Console.WriteLine("  UX006 FontFamilyMixing        Warning  Siblings of one type mix font families");
+        Console.WriteLine("  UX007 FontSizeOutlier         Info       Font size deviates from siblings");
+        Console.WriteLine("  UX008 EmptyGroupBox           Info       GroupBox without visible children");
+        Console.WriteLine("  UX009 LabelFarFromInput       Info       Nearest label > 60 px from input");
         Console.WriteLine("  PERF001 ControlCountLimit     Warning  > 100 controls on form");
         Console.WriteLine("  PERF002 RenderTimeLimit       Warning  > 500ms render time");
         Console.WriteLine("  PERF003 DeepNesting           Warning  > 8 levels deep");
@@ -616,6 +642,7 @@ class Program
         Console.WriteLine("  strict    — All layout issues are errors");
         Console.WriteLine("  relaxed   — Non-critical issues demoted to warnings");
         Console.WriteLine("  a11y      — Focus on accessibility rules only");
+        Console.WriteLine("  ux        — Layout + accessibility + UX conventions (tab order, mnemonics, dialogs, fonts)");
         Console.WriteLine();
         return 0;
     }

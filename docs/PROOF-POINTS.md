@@ -116,6 +116,26 @@ no vision placeholders (typical of merged Qwen2-VL grounding finetunes); fix is
 `--chat-template qwen2-vl` on those server aliases.
 
 
+## UX00x calibration on a real app - 2026-11-10
+
+Method (same as VIS009): thresholds are chosen so the rule stays quiet on production code, then the
+findings on ProxyBridgeApp (2 forms, 190 controls, 87 pre-existing geometry errors) are hand-checked.
+
+| Rule | Findings on ProxyBridgeApp | Verdict |
+|------|---------------------------|---------|
+| UX001-UX003, UX005-UX008 | 0 | quiet by design or app complies; direction of error = silence, not noise |
+| UX004 DialogDefaultButtons | 2 | TRUE: SettingsForm has Apply/Cancel with `AcceptButton`/`CancelButton` never assigned - Enter/Esc dead |
+| UX009 LabelFarFromInput | 1 | TRUE: a NumericUpDown's nearest Label is ~223 px away |
+
+Total issue delta: 347 -> 350 (errors unchanged at 87: every UX rule is Warning/Info, so adding the
+family cannot flip an existing clean CI that gates with `--fail-on error`). Exit-code semantics were
+measured on a warning-only app: default -> 1, `--fail-on warning` -> 1, `--fail-on error` -> 0.
+
+A11y001 was also fixed here: it had compared array (Z-)order, not `TabIndex` - a false signal. With
+the real property wired through the snapshot it goes silent on old snapshots (`TabIndex` unknown)
+and fires only on genuine focus-order/visual-order mismatch.
+
+
 ## Marginal value of the visual layers on a real app - 2026-11-10
 
 Question: after geometry rules, what does `--visual` actually add on production code? Measured on

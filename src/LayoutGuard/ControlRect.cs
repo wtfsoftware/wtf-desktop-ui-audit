@@ -34,6 +34,12 @@ public sealed class ControlRect
     public Color? ForeColor { get; }
     public Color? BackColor { get; }
 
+    /// <summary>Keyboard tab position (Control.TabIndex); -1 when unknown (older snapshots).</summary>
+    public int TabIndex { get; }
+
+    /// <summary>Font family name (Control.Font.Name); null when unknown.</summary>
+    public string? FontFamily { get; }
+
     /// <summary>Bounds in form client-area coordinates — the coordinate space of
     /// CaptureForm screenshots and OCR regions. Equals Bounds for direct form children.</summary>
     public Rectangle AbsoluteBounds { get; }
@@ -45,7 +51,7 @@ public sealed class ControlRect
         string? text = null, float fontSize = 0f, string? accessibleName = null,
         string? accessibleDescription = null, bool tabStop = true,
         Color? foreColor = null, Color? backColor = null,
-        Rectangle? absoluteBounds = null)
+        Rectangle? absoluteBounds = null, int tabIndex = -1, string? fontFamily = null)
     {
         Name = name;
         Type = type;
@@ -73,5 +79,7 @@ public sealed class ControlRect
         ForeColor = foreColor;
         BackColor = backColor;
         AbsoluteBounds = absoluteBounds ?? bounds;
+        TabIndex = tabIndex;
+        FontFamily = fontFamily;
     }
 }

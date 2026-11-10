@@ -153,6 +153,19 @@ public class RuleRegistry
                     rule.OverrideSeverity = null;
                 }
                 break;
+
+            case RuleProfile.Ux:
+                foreach (var rule in _rules)
+                {
+                    var inScope = rule.RuleId.StartsWith("UX", StringComparison.OrdinalIgnoreCase)
+                        || rule.RuleId.StartsWith("A11y", StringComparison.OrdinalIgnoreCase)
+                        || rule.RuleId.StartsWith("L", StringComparison.OrdinalIgnoreCase);
+                    rule.IsEnabled = inScope;
+                    if (inScope && !rule.RuleId.StartsWith("UX", StringComparison.OrdinalIgnoreCase)
+                        && rule.DefaultSeverity != Severity.Error)
+                        rule.OverrideSeverity = Severity.Warning;
+                }
+                break;
         }
 
         return this;
@@ -245,6 +258,9 @@ public class RuleRegistry
     {
         var ruleIdsSet = new HashSet<string>(ruleIds, StringComparer.OrdinalIgnoreCase);
         var contextCopy = new RuleContext(context.Controls, context.FormSize, context.DpiX, context.DpiY, context.RenderTimeMs, this);
+        // Copy extensions (screenshot, formInfo, ...) or extension-backed rules silently degrade here.
+        foreach (var (key, value) in context.Extensions)
+            contextCopy.SetExtension(key, value);
 
         var issues = new List<LayoutIssue>();
 

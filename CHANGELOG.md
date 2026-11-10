@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **UX convention rules UX001–UX009** (headless, deterministic, no vision): TabIndexDuplicates,
+  MnemonicDuplicates (per container, `&&`-escaped skipped), InteractiveTabStopOff (PictureBox and
+  ProgressBar exempt — their `TabStop=false` default is correct), DialogDefaultButtons (OK/Apply/
+  Save/Yes without `AcceptButton`, Cancel/Close/No without `CancelButton`), DialogButtonPlacement
+  (accept left of cancel, bottom band, right-aligned — fixed-border dialogs, ≤6 buttons),
+  FontFamilyMixing, FontSizeOutlier (>1 pt from the sibling modal, Info), EmptyGroupBox (Info),
+  LabelFarFromInput (>60 px to the nearest Label, Info). Measured +3 true findings on a real app,
+  0 false positives (docs/PROOF-POINTS.md); fixture `samples/DemoApp/UxBrokenForm.cs`
+- Snapshot fields `TabIndex` and `FontFamily` on `ControlRect` (optional trailing ctor params;
+  `-1`/`null` = unknown in older serialized snapshots) and on the JSON `controls` output
+- `FormInfo` record shared with rules via the `"formInfo"` context extension (border style,
+  Accept/CancelButton names, box flags, client size); `RuleRegistry.Execute(context, ruleIds)`
+  now copies context extensions (it previously dropped them)
+- `RuleProfile.Ux` (`layoutguard check --profile ux`): layout + accessibility + UX rules; UX rules
+  stay out of the `a11y` and `layout-only` profiles
+- `layoutguard check --fail-on any|warning|error` — selects which severities fail the run; the
+  default (`any`) keeps the old "exit 1 on any issue" behavior
 - **VIS009 TextTruncated** (`--visual`): OCR compares each fixed-size text control's expected
   `Text` with what Tesseract actually reads inside its bounds; an Error fires only when the read
   text anchors on the expected first word (or a ≥3-char slice of it), stops short of the expected
@@ -22,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile and the CLI `--profile` flag
 
 ### Fixed
+- **A11y001 TabOrderAlignment checked the wrong signal**: it compared control array order
+  (Z-order/creation order) against visual order, so it reported tab-order problems that do not
+  exist and missed real ones. It now sorts by the real `TabIndex`; snapshots without `TabIndex`
+  data (-1) stay silent
 - CLI `--visual` with the render matrix (`--dpi`/`--font-scale`/`--pseudo-locale`): the visual pass
   re-ran once per zero-error variant (duplicating every VIS finding, N× the slow OCR pass) and
   **replaced** that variant's geometry report with the base-rendering report, so variant findings

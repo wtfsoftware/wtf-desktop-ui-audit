@@ -109,7 +109,9 @@ public static class ControlWalker
                 backColor: child.BackColor,
                 accessibleDescription: child.AccessibleDescription,
                 tabStop: child.TabStop,
-                absoluteBounds: absolute));
+                absoluteBounds: absolute,
+                tabIndex: child.TabIndex,
+                fontFamily: child.Font.Name));
 
             WalkRecursive(child, results, depth + 1, scope, absolute.Location);
         }

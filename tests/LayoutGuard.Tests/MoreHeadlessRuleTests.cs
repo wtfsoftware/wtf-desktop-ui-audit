@@ -46,13 +46,13 @@ public class MoreHeadlessRuleTests
         var controls = new System.Collections.Generic.List<ControlRect>
         {
             new("button1", "Button", new Rectangle(100, 10, 50, 20), Point.Empty, new Size(50, 20),
-                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 0),
             new("button2", "Button", new Rectangle(10, 10, 50, 20), Point.Empty, new Size(50, 20),
-                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0)
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 1)
         };
 
         var issues = TabOrderAlignmentRule.Check(controls);
-        Assert.IsTrue(issues.Count > 0, "Button1 at X=100 should be before button2 at X=10 in visual order");
+        Assert.IsTrue(issues.Count > 0, "button1 (TabIndex 0) at X=100 is visually after button2 (TabIndex 1) at X=10");
     }
 
     [TestMethod]
@@ -61,9 +61,9 @@ public class MoreHeadlessRuleTests
         var controls = new System.Collections.Generic.List<ControlRect>
         {
             new("button1", "Button", new Rectangle(10, 10, 50, 20), Point.Empty, new Size(50, 20),
-                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 0),
             new("button2", "Button", new Rectangle(70, 10, 50, 20), Point.Empty, new Size(50, 20),
-                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0)
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 1)
         };
 
         var issues = TabOrderAlignmentRule.Check(controls);
@@ -76,9 +76,9 @@ public class MoreHeadlessRuleTests
         var controls = new System.Collections.Generic.List<ControlRect>
         {
             new("button1", "Button", new Rectangle(10, 10, 50, 20), Point.Empty, new Size(50, 20),
-                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 0),
             new("button2", "Button", new Rectangle(10, 40, 50, 20), Point.Empty, new Size(50, 20),
-                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0)
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 1)
         };
 
         var issues = TabOrderAlignmentRule.Check(controls);
@@ -91,13 +91,47 @@ public class MoreHeadlessRuleTests
         var controls = new System.Collections.Generic.List<ControlRect>
         {
             new("button1", "Button", new Rectangle(10, 50, 50, 20), Point.Empty, new Size(50, 20),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 0),
+            new("button2", "Button", new Rectangle(10, 10, 50, 20), Point.Empty, new Size(50, 20),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 1)
+        };
+
+        var issues = TabOrderAlignmentRule.Check(controls);
+        Assert.IsTrue(issues.Count > 0);
+    }
+
+    [TestMethod]
+    public void TabOrderAlignment_Check_UnknownTabIndex_Silent()
+    {
+        // Array order would look out of order; without real TabIndex data the rule must not guess.
+        var controls = new System.Collections.Generic.List<ControlRect>
+        {
+            new("button1", "Button", new Rectangle(100, 10, 50, 20), Point.Empty, new Size(50, 20),
                 DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0),
             new("button2", "Button", new Rectangle(10, 10, 50, 20), Point.Empty, new Size(50, 20),
                 DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0)
         };
 
         var issues = TabOrderAlignmentRule.Check(controls);
-        Assert.IsTrue(issues.Count > 0);
+        Assert.AreEqual(0, issues.Count);
+    }
+
+    [TestMethod]
+    public void TabOrderAlignment_Check_NonTabStopSkipped()
+    {
+        // button1 (TabStop=false) is skipped by the runtime tab walk: remaining order matches visual.
+        var controls = new System.Collections.Generic.List<ControlRect>
+        {
+            new("button1", "Button", new Rectangle(100, 10, 50, 20), Point.Empty, new Size(50, 20),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabStop: false, tabIndex: 0),
+            new("button2", "Button", new Rectangle(10, 10, 50, 20), Point.Empty, new Size(50, 20),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 1),
+            new("button3", "Button", new Rectangle(70, 10, 50, 20), Point.Empty, new Size(50, 20),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0, tabIndex: 2)
+        };
+
+        var issues = TabOrderAlignmentRule.Check(controls);
+        Assert.AreEqual(0, issues.Count);
     }
 
     [TestMethod]

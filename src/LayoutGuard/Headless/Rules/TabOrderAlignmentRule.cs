@@ -3,7 +3,10 @@ using LayoutGuard.Rules;
 namespace LayoutGuard.Rules;
 
 /// <summary>
-/// A11y001: TabOrderAlignment — Tab order should match visual left-to-right / top-to-bottom order.
+/// A11y001: TabOrderAlignment — real TabIndex order should match visual
+/// left-to-right / top-to-bottom order. Silent when TabIndex is unknown (-1,
+/// older snapshots): array order is Z-order and proves nothing about tab order.
+/// Duplicate TabIndex values are reported by UX001, not here.
 /// </summary>
 public class TabOrderAlignmentRule : IRule
 {
@@ -34,30 +37,31 @@ public class TabOrderAlignmentRule : IRule
 
         foreach (var group in byParent.Values)
         {
-            // Only check controls that could have TabIndex (interactive)
-            var interactive = group.Where(c => IsInteractiveType(c.Type)).ToList();
+            // Only tabbable interactive controls: TabStop=false and disabled controls
+            // are skipped by the runtime tab walk (TabStop=false is UX003's finding).
+            var interactive = group
+                .Where(c => UxTypes.IsInteractive(c.Type) && c.TabStop && c.Enabled && c.Visible)
+                .ToList();
             if (interactive.Count < 2) continue;
 
-            // Check if tab order (by position in array) matches visual order (left-to-right, then top-to-bottom)
-            for (int i = 0; i < interactive.Count - 1; i++)
+            // Unknown TabIndex anywhere in the group: order is unknowable, stay silent.
+            if (interactive.Any(c => c.TabIndex < 0)) continue;
+
+            // Actual focus order: ascending TabIndex (stable, matching the runtime's
+            // tie-break by child position).
+            var tabOrder = interactive.OrderBy(c => c.TabIndex).ToList();
+
+            for (int i = 0; i < tabOrder.Count - 1; i++)
             {
-                var current = interactive[i];
-                var next = interactive[i + 1];
+                var current = tabOrder[i];
+                var next = tabOrder[i + 1];
+                if (current.TabIndex == next.TabIndex) continue; // tie: UX001 reports it
 
-                // In WinForms, TabIndex determines tab order. We simulate this by checking if controls are in visual order.
-                // A control at a lower Y should come first (top to bottom), or if same Y, lower X first.
-                bool isOutOfOrder = false;
-
-                // If current is below next, it's out of order
-                if (current.Bounds.Y > next.Bounds.Y + 10)
-                {
-                    isOutOfOrder = true;
-                }
-                // If same row but current is to the right of next
-                else if (Math.Abs(current.Bounds.Y - next.Bounds.Y) <= 10 && current.Bounds.X > next.Bounds.X + 10)
-                {
-                    isOutOfOrder = true;
-                }
+                // current gets focus before next but sits visually after it:
+                // clearly below (row tolerance 10 px), or same row clearly to the right.
+                bool isOutOfOrder = current.Bounds.Y > next.Bounds.Y + 10
+                    || (Math.Abs(current.Bounds.Y - next.Bounds.Y) <= 10
+                        && current.Bounds.X > next.Bounds.X + 10);
 
                 if (isOutOfOrder)
                 {
@@ -67,23 +71,12 @@ public class TabOrderAlignmentRule : IRule
                         severity: Severity.Warning,
                         controlName: current.Name,
                         controlType: current.Type,
-                        detail: $"{current.Name} is visually after {next.Name} but may have lower TabIndex. Tab order should follow visual reading order."));
+                        detail: $"{current.Name} (TabIndex {current.TabIndex}) receives focus before {next.Name} (TabIndex {next.TabIndex}) but is visually after it. Tab order should follow visual reading order."));
                     break; // Report only once per container
                 }
             }
         }
 
         return issues;
-    }
-
-    private static bool IsInteractiveType(string type)
-    {
-        return type switch
-        {
-            "Button" or "TextBox" or "ComboBox" or "CheckBox" or "RadioButton" or "LinkLabel"
-            or "ListBox" or "DataGridView" or "TreeView" or "TabControl" or "PictureBox"
-            or "ProgressBar" or "DomainUpDown" or "CheckedListBox" => true,
-            _ => false
-        };
     }
 }

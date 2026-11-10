@@ -77,7 +77,12 @@ same-named controls on different tabs don't collide. Add a render matrix and opt
 layoutguard check MyApp.dll --dpi 96,120,144 --font-scale 1.0,1.5
 layoutguard check MyApp.dll --pseudo-locale --rtl
 layoutguard check MyApp.dll --visual
+layoutguard check MyApp.dll --profile ux            # UX conventions + a11y + layout
+layoutguard check MyApp.dll --fail-on error         # exit 1 only on errors (CI gate)
 ```
+
+`--fail-on any|warning|error` chooses which severities fail the run; the default (`any`) exits
+1 when there is at least one issue, matching earlier versions.
 
 `--visual` is a final pass: it runs only for variants that passed the geometry rules and *adds*
 vision findings (tagged with the page, e.g. `[tab:Advanced]`). Every `overlap`/`clipping` finding
@@ -189,6 +194,22 @@ powershell -File scripts/vision-bench.ps1 -BaseUrl http://127.0.0.1:12345
 ### Accessibility Rules (A11y001–A11y010)
 
 Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, and keyboard navigation.
+
+### UX Convention Rules (UX001–UX009)
+
+Objectively checkable desktop conventions — no vision, no scoring:
+
+| ID | Name | Severity | Description |
+|----|------|----------|-------------|
+| UX001 | TabIndexDuplicates | Warning | Tabbable siblings share a TabIndex |
+| UX002 | MnemonicDuplicates | Warning | Same Alt+key twice in one container |
+| UX003 | InteractiveTabStopOff | Warning | Visible input excluded from the tab chain |
+| UX004 | DialogDefaultButtons | Warning | OK/Cancel buttons without AcceptButton/CancelButton |
+| UX005 | DialogButtonPlacement | Warning | Dialog buttons off the Windows convention |
+| UX006 | FontFamilyMixing | Warning | Siblings of one type mix font families |
+| UX007 | FontSizeOutlier | Info | Font size deviates > 1 pt from siblings |
+| UX008 | EmptyGroupBox | Info | GroupBox without visible children |
+| UX009 | LabelFarFromInput | Info | Nearest Label > 60 px from the input |
 
 ### Visual Heuristic Rules (VIS001–VIS006, VIS009)
 
