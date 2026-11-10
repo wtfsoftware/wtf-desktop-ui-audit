@@ -12,7 +12,7 @@ Roslyn analyzers (build-time WFL001–WFL005), and the `layoutguard` CLI.
 ## When to use
 
 - After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in a WinForms/WPF app.
-- Before committing layout work: diff against a baseline report.
+- Before committing layout work: gate with `check --baseline` (only ADDED issues fail).
 - When a human asks to "check the layout", "find overlapping controls", "why is text clipped".
 
 When NOT to use: non-layout code changes; apps without compiled output (build first —
@@ -34,7 +34,9 @@ layoutguard check <app.dll> --changed                     # forms touched in git
 layoutguard check <app.dll> --profile layout --fail-on error   # geometry only, error gate
 layoutguard check <app.dll> --format json --output report.json # machine-readable
 layoutguard check-wpf <window.xaml> --format summary      # WPF XAML (x:Class/handlers stripped automatically)
-layoutguard diff <baseline.json> <report.json>            # exit 1 on regressions
+layoutguard check <app.dll> --baseline .layoutguard/baseline.json  # gate: exit 1 only on ADDED issues (first run captures)
+layoutguard check <app.dll> --baseline .layoutguard/baseline.json --update-baseline # re-take after fixes; show the diff first
+layoutguard diff <baseline.json> <report.json>            # standalone two-file diff (exit 1 on regressions)
 layoutguard fix <file.cs|dir> --dry-run                   # preview mechanical fixes
 layoutguard fix <file.cs|dir>                             # apply (show the human the diff first)
 ```

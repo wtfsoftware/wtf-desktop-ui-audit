@@ -42,3 +42,22 @@ This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+<!-- layoutguard:start -->
+## LayoutGuard - layout verification loop
+
+After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:
+
+1. Rebuild the target app (`dotnet build`).
+2. `layoutguard check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
+3. Mechanical fixes: `layoutguard fix <file-or-dir> --dry-run` first; show the human the diff before applying.
+4. Before committing: `layoutguard check <app.dll> --baseline .layoutguard/baseline.json`
+   - exit 1 only on issues ADDED vs the baseline (first run captures it). With the
+   `"baseline"` key in `.layoutguard.json`, a plain `check` gates automatically.
+   After fixing errors, show the human the printed diff, then re-take with `--update-baseline`.
+
+Notes: `--fail-on error` gates only on errors (default fails on any issue);
+`layoutguard rules` maps every rule ID to its prescription; `layoutguard doctor`
+diagnoses environment problems. If `.layoutguard.json` exists here, `layoutguard
+check` is this repository's check command (it overrides stack defaults).
+<!-- layoutguard:end -->

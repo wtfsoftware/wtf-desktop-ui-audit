@@ -26,30 +26,30 @@ dotnet cli/LayoutGuard.Cli/bin/Debug/net8.0-windows/LayoutGuard.Cli.dll check My
 | Command | 0 | 1 |
 |---|---|---|
 | `check` | no issues at all | **any issue found** (even warnings) |
+| `check --baseline <p>` | no issues ADDED vs baseline (first run captures it) | issues were added |
 | `check-wpf` | no errors | any **Error**-severity issue |
 | `diff <before> <after>` | no issues added | issues were added |
 
-Because `check` exits 1 on pre-existing issues, a baseline-gated pipeline must let
-`check` pass and gate on `diff`:
+Baseline-gated pipelines gate directly on `check --baseline` — no `continue-on-error`
+juggling needed; the baseline tolerates pre-existing issues and only regressions fail:
 
 ```yaml
-- name: Layout check
-  run: layoutguard check bin/Release/net8.0-windows/MyApp.dll --format sarif --output layout-results.sarif
-  continue-on-error: true          # existing issues must not fail here
-- uses: github/codeql-action/upload-sarif@v3
-  with: { sarif_file: layout-results.sarif }
-- name: Fail on regressions
-  run: layoutguard diff --against .layoutguard/baseline.sarif layout-results.sarif
+- name: Layout gate
+  run: layoutguard check bin/Release/net8.0-windows/MyApp.dll --baseline .layoutguard/baseline.json
 ```
 
-Requires a `windows-latest` runner (real controls, WPF/WinForms). Commit the baseline
-before enabling the diff step — a missing baseline file is an error, not an empty diff.
+A `"baseline"` key in `.layoutguard.json` makes a plain `check` gate the same way.
+After fixing errors, review the printed diff, then re-take with `--update-baseline`
+(full-assembly runs only). `check` exits 1 with 1 instead of gating when you want a
+raw run; use `diff <before> <after>` for standalone two-file comparisons (SARIF
+uploads still work: `--format sarif --output x.sarif` + codeql action).
+Requires a `windows-latest` runner (real controls, WPF/WinForms).
 
 ## Commands (all verified; there is NO `scan`, NO `--report-file` — it's `--output`)
 
 | Command | What it does |
 |---|---|
-| `check <dll> [--format console\|json\|html\|sarif\|junit\|github-actions\|gitlab] [--output p] [--visual]` | check every public Form in the assembly |
+| `check <dll> [--format console\|json\|html\|sarif\|junit\|github-actions\|gitlab] [--output p] [--visual] [--baseline p] [--update-baseline]` | check every public Form in the assembly; `--baseline` gates on ADDED issues |
 | `check-wpf <xaml> [--format console\|summary\|json\|sarif] [--exclude-rules <ids>] [--no-tab-expansion]` | parse XAML (STA; `x:Class`/event handlers stripped automatically) and run WPF rules |
 | `diff <before> <after>` \| `diff --against <baseline> <current>` | issue-level diff, input JSON or SARIF (auto-detected by content), keyed by RuleId+ControlName (multiset) |
 | `trend [--runs N]` | history table from `.layoutguard/metrics.json` |
@@ -89,8 +89,8 @@ Discovered upward from cwd. Analyzers ship as a NuGet package
 
 - Suggesting `dotnet tool install` or `scan` — neither exists.
 - Using `--report-file` — the flag is `--output`.
-- Letting `check` fail the job when a baseline gate is used — add `continue-on-error`
-  on check, gate on `diff`.
+- Hand-rolling check + `continue-on-error` + `diff` for a baseline gate — `check --baseline`
+  is the gate; `--update-baseline` re-takes it after fixes.
 - Diffing SARIF produced by another tool — `SarifReporter.Parse` round-trips *this*
   tool's SARIF; other producers may not map annotations back to control names.
 - Reading WPF control state from a foreign thread — thread affinity; the inspectors

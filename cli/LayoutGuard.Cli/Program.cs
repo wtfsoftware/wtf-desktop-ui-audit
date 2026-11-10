@@ -133,6 +133,9 @@ class Program
             Console.WriteLine("  --changed          Only check forms from .cs files changed in git diff (tracked files)");
             Console.WriteLine("  --exclude-rules    Disable rule ids for this run (comma-separated, globs ok): A11y002,L00*");
             Console.WriteLine("  --screenshot <dir> Write a PNG per form (named <Form>@dpi=<d>;fs=<s>.png with a matrix) for visual review");
+            Console.WriteLine("  --baseline <path>  Gate on issues ADDED vs a stored baseline report (first run captures it).");
+            Console.WriteLine("                     Default: \"baseline\" key in .layoutguard.json. Exit 1 only on regressions.");
+            Console.WriteLine("  --update-baseline  Accept current results as the new baseline (full-assembly runs only)");
             return 0;
         }
 
@@ -156,6 +159,8 @@ class Program
         var changed = false;
         var screenshotDir = default(string);
         var excludeRules = default(string);
+        var baselineOpt = default(string);
+        var updateBaseline = false;
         var formFilter = new List<string>();
 
         for (int i = 1; i < args.Length; i++)
@@ -188,6 +193,8 @@ class Program
             else if (args[i] == "--changed") changed = true;
             else if (args[i] == "--exclude-rules" && i + 1 < args.Length) excludeRules = args[++i];
             else if (args[i] == "--screenshot" && i + 1 < args.Length) screenshotDir = args[++i];
+            else if (args[i] == "--baseline" && i + 1 < args.Length) baselineOpt = args[++i];
+            else if (args[i] == "--update-baseline") updateBaseline = true;
             else if (args[i] == "--fail-on" && i + 1 < args.Length)
             {
                 failOn = args[++i].ToLowerInvariant();
@@ -197,6 +204,20 @@ class Program
                     return 1;
                 }
             }
+        }
+
+        // Baseline gating (jest pattern): --baseline path, else "baseline" key in .layoutguard.json.
+        var baselinePath = baselineOpt;
+        if (baselinePath is null)
+        {
+            var blCfgPath = LintConfig.Discover(Directory.GetCurrentDirectory());
+            baselinePath = blCfgPath != null ? LintConfig.Load(blCfgPath).Baseline : null;
+        }
+        // A scoped retake would silently drop unchecked forms' issues from the baseline.
+        if (updateBaseline && (changed || formFilter.Count > 0))
+        {
+            Console.Error.WriteLine("Error: --update-baseline must run the full assembly (no --form/--changed).");
+            return 1;
         }
 
         // Resolve --profile once: built-in names map to RuleProfile, anything else is a
@@ -466,6 +487,38 @@ class Program
         if (suppressedCount > 0 && format is not ("json" or "sarif" or "junit" or "gitlab"))
             Console.WriteLine($"suppressed: {suppressedCount} issue(s) by \"suppress\" in .layoutguard.json");
 
+        // Baseline is the verdict: pre-existing issues are tolerated, added ones are not.
+        if (baselinePath is not null)
+        {
+            if (!File.Exists(baselinePath))
+            {
+                var blDir = Path.GetDirectoryName(Path.GetFullPath(baselinePath));
+                if (blDir.Length > 0) Directory.CreateDirectory(blDir);
+                JsonReporter.Save(merged, baselinePath);
+                Console.WriteLine($"Baseline created: {baselinePath}");
+                return 0;
+            }
+            LayoutReport baselineReport;
+            try { baselineReport = LoadReport(baselinePath); }
+            catch (Exception ex) { Console.Error.WriteLine($"Error parsing baseline: {ex.Message}"); return 1; }
+            var (added, removed, unchangedCount) = ReportDiff.Compare(baselineReport, merged);
+            Console.WriteLine($"Baseline {baselinePath}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
+            foreach (var issue in added)
+                Console.WriteLine($"  + [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
+            if (updateBaseline)
+            {
+                JsonReporter.Save(merged, baselinePath);
+                Console.WriteLine($"Baseline updated: {baselinePath}");
+                return 0;
+            }
+            if (added.Count > 0)
+            {
+                Console.WriteLine($"Regressions vs baseline. Fix them, or re-take: layoutguard check <dll> --baseline {baselinePath} --update-baseline");
+                return 1;
+            }
+            return 0;
+        }
+
         return failOn switch
         {
             "error" => merged.Issues.Any(i => i.Severity == Severity.Error) ? 1 : 0,
@@ -593,6 +646,7 @@ class Program
         var config = new Dictionary<string, object>
         {
             { "version", "2.0" },
+            { "baseline", ".layoutguard/baseline.json" },
             { "profiles", new Dictionary<string, object>
                 {
                     { "strict", new Dictionary<string, object> { { "severityOverride", "error" } } },

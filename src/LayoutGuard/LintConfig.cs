@@ -37,6 +37,13 @@ public sealed class LintConfig
     public List<SuppressionEntry>? Suppressions { get; set; }
 
     /// <summary>
+    /// Path to the issues baseline JSON. When set, <c>layoutguard check</c> gates on issues
+    /// ADDED versus this report (jest pattern) instead of the absolute issue count.
+    /// </summary>
+    [JsonPropertyName("baseline")]
+    public string? Baseline { get; set; }
+
+    /// <summary>
     /// Load configuration from a JSON file.
     /// </summary>
     public static LintConfig Load(string filePath)

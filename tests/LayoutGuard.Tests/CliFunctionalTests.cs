@@ -276,6 +276,47 @@ public class CliFunctionalTests
         Assert.AreEqual("btn1", doc.RootElement.GetProperty("removedIssues")[0].GetProperty("control").GetString());
     }
 
+    // --- check --baseline: jest-pattern gating (capture → gate added → re-take) ---
+
+    [TestMethod]
+    public void CheckBaseline_GatesAddedAndUpdates()
+    {
+        var cur = Path.Combine(_dir, "cur.json");
+        MainSilenced("check", SelfDll, "--form", "A11yBrokenForm", "--format", "json", "--output", cur);
+        var full = LayoutGuard.Reporters.JsonReporter.Parse(File.ReadAllText(cur));
+        Assert.IsTrue(full.Issues.Count > 0, "fixture must produce issues");
+
+        // Baseline missing one issue -> the next run must read it as ADDED.
+        var bl = Path.Combine(_dir, "baseline.json");
+        LayoutGuard.Reporters.JsonReporter.Save(
+            new LayoutReport(full.Issues.Skip(1).ToList(), full.Controls), bl);
+
+        Assert.AreEqual(1, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm", "--baseline", bl),
+            "added issues must gate the check");
+        // retake must be a full-assembly run (guard below rejects scoped retakes)
+        Assert.AreEqual(0, MainSilenced("check", SelfDll, "--baseline", bl, "--update-baseline"),
+            "--update-baseline must accept and re-take");
+        Assert.AreEqual(0, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm", "--baseline", bl),
+            "re-taken baseline must be green again");
+    }
+
+    [TestMethod]
+    public void CheckBaseline_ConfigKey_AutoGates()
+    {
+        File.WriteAllText(Path.Combine(_dir, ".layoutguard.json"),
+            "{ \"version\": \"2.0\", \"baseline\": \".layoutguard/baseline.json\" }");
+        Assert.AreEqual(0, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm"));
+        Assert.IsTrue(File.Exists(Path.Combine(_dir, ".layoutguard", "baseline.json")),
+            "baseline from config must be captured on first run");
+        Assert.AreEqual(0, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm"));
+    }
+
+    [TestMethod]
+    public void CheckUpdateBaseline_ScopedRun_Exit1()
+        => Assert.AreEqual(1, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm",
+            "--baseline", Path.Combine(_dir, "bl.json"), "--update-baseline"),
+            "a scoped retake would silently shrink the baseline");
+
     // --- init --agents: managed AGENTS.md block + embedded skill file ---
 
     [TestMethod]
@@ -295,6 +336,20 @@ public class CliFunctionalTests
 
         // --agents must not also create the config file
         Assert.IsFalse(File.Exists(Path.Combine(_dir, ".layoutguard.json")));
+        // CLAUDE.md is mirrored only when the project already has one - never created
+        Assert.IsFalse(File.Exists(Path.Combine(_dir, "CLAUDE.md")));
+    }
+
+    [TestMethod]
+    public void InitAgents_ExistingClaudeMd_MirrorsBlock()
+    {
+        File.WriteAllText(Path.Combine(_dir, "CLAUDE.md"), "# Project rules\nkeep me\n");
+        Assert.AreEqual(0, MainSilenced("init", "--agents"));
+
+        var claude = File.ReadAllText(Path.Combine(_dir, "CLAUDE.md"));
+        StringAssert.Contains(claude, "keep me");
+        StringAssert.Contains(claude, AgentsBlock.Start);
+        StringAssert.Contains(claude, "--update-baseline");
     }
 
     [TestMethod]

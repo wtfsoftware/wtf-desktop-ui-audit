@@ -4,7 +4,8 @@ using System.Reflection;
 namespace LayoutGuard.Cli;
 
 /// <summary>
-/// <c>init --agents</c>: writes the managed instructions block into AGENTS.md and the
+/// <c>init --agents</c>: writes the managed instructions block into AGENTS.md (and into
+/// CLAUDE.md when the project has one) and the
 /// skill file into every known project-level skills directory (.claude, .opencode, .hermes —
 /// all use the same SKILL.md convention). Harnesses without skills (Cursor, Codex) still
 /// read the AGENTS.md block, which is the universal layer. The block lives between two
@@ -37,6 +38,16 @@ internal static class AgentsBlock
         Console.WriteLine(existing is null
             ? $"Created {agentsPath}"
             : $"Updated {agentsPath} (managed block between markers replaced)");
+
+        // CLAUDE.md (Claude Code's native file, read instead of AGENTS.md by older builds)
+        // gets the same managed block - but only when the project already uses it.
+        var claudePath = Path.Combine(root, "CLAUDE.md");
+        if (File.Exists(claudePath))
+        {
+            var claude = File.ReadAllText(claudePath);
+            File.WriteAllText(claudePath, ReplaceOrAppend(claude, Block, claude));
+            Console.WriteLine($"Updated {claudePath} (managed block between markers replaced)");
+        }
 
         var skill = ReadSkill();
         foreach (var dir in SkillDirs)
@@ -74,8 +85,10 @@ internal static class AgentsBlock
         "1. Rebuild the target app (`dotnet build`).\n" +
         "2. `layoutguard check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.\n" +
         "3. Mechanical fixes: `layoutguard fix <file-or-dir> --dry-run` first; show the human the diff before applying.\n" +
-        "4. Before committing, when a baseline report exists:\n" +
-        "   `layoutguard diff <baseline.json> <current.json>` (exit 1 = regressions).\n" +
+        "4. Before committing: `layoutguard check <app.dll> --baseline .layoutguard/baseline.json`\n" +
+        "   - exit 1 only on issues ADDED vs the baseline (first run captures it). With the\n" +
+        "   `\"baseline\"` key in `.layoutguard.json`, a plain `check` gates automatically.\n" +
+        "   After fixing errors, show the human the printed diff, then re-take with `--update-baseline`.\n" +
         "\n" +
         "Notes: `--fail-on error` gates only on errors (default fails on any issue);\n" +
         "`layoutguard rules` maps every rule ID to its prescription; `layoutguard doctor`\n" +
