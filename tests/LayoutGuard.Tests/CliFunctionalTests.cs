@@ -87,6 +87,50 @@ public class CliFunctionalTests
         Assert.IsTrue(ruleIds.Any(r => r.EndsWith("@dpi=120;fs=1")));
     }
 
+    // --- check: constructor convention (factory / skip hint) ---
+
+    private static (int Exit, string Stderr) MainCaptureErr(params string[] args)
+    {
+        var origOut = Console.Out;
+        var origErr = Console.Error;
+        var err = new StringWriter();
+        try
+        {
+            Console.SetOut(new StringWriter());
+            Console.SetError(err);
+            return (Program.Main(args), err.ToString());
+        }
+        finally
+        {
+            Console.SetOut(origOut);
+            Console.SetError(origErr);
+        }
+    }
+
+    [TestMethod]
+    public void Check_FactoryForm_IsBuiltViaCreateForLayoutCheck()
+    {
+        var outPath = Path.Combine(_dir, "factory.json");
+        var (exit, _) = MainCaptureErr("check", SelfDll, "--format", "json", "--output", outPath);
+
+        Assert.AreEqual(1, exit);
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(outPath));
+        var names = doc.RootElement.GetProperty("issues")
+            .EnumerateArray().Select(i => i.GetProperty("controlName").GetString()).ToList();
+        Assert.IsTrue(names.Any(n => n is "fbtnA" or "fbtnB"),
+            "factory-built form must be checked: " + string.Join(",", names.Take(5)));
+    }
+
+    [TestMethod]
+    public void Check_NoCtorNoFactory_SkippedWithOneLineHint()
+    {
+        var outPath = Path.Combine(_dir, "skip.json");
+        var (_, stderr) = MainCaptureErr("check", SelfDll, "--format", "json", "--output", outPath);
+
+        StringAssert.Contains(stderr, "Skipped UncustomableFormForTests");
+        Assert.AreEqual(-1, stderr.IndexOf("MissingMethodException"), "must not dump stack traces");
+    }
+
     // --- init --tests ---
 
     [TestMethod]

@@ -203,17 +203,23 @@ class Program
         foreach (var formType in forms)
         {
             // Forms with DI/config constructors cannot be instantiated headlessly —
-            // report a one-line skip instead of a stack-trace wall per variant.
-            if (formType.GetConstructor(Type.EmptyTypes) == null)
+            // give the user a convention hook, and report a one-line skip otherwise.
+            var hasParameterlessCtor = formType.GetConstructor(Type.EmptyTypes) != null;
+            var factory = formType.GetMethod("CreateForLayoutCheck",
+                BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+            if (!hasParameterlessCtor && factory == null)
             {
-                Console.Error.WriteLine($"Skipped {formType.Name}: no parameterless constructor.");
+                Console.Error.WriteLine(
+                    $"Skipped {formType.Name}: no parameterless constructor and no public static Form CreateForLayoutCheck().");
                 continue;
             }
             foreach (var variant in variants)
             {
                 try
                 {
-                    var form = (Form)Activator.CreateInstance(formType)!;
+                    var form = hasParameterlessCtor
+                        ? (Form)Activator.CreateInstance(formType)!
+                        : (Form)factory!.Invoke(null, null)!;
                     // Visual check runs the form on its own STA thread; creating the handle
                     // here (main thread) makes GDI rendering cross-thread and crash randomly.
                     // For render variants we keep the handle un-created so Check runs on THIS

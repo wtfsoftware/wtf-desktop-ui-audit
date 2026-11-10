@@ -26,3 +26,20 @@ Notes:
 - All findings are actionable in a real shipping app; none were fixture-style fabrications.
 - `SettingsForm` needs constructor args (DI) → skipped with a one-line message (added as a result of this run).
 - Roslyn analyzers (WFL001–WFL005) wired into the app's build via ProjectReference — 0 build-time violations.
+
+## 2026-11-10 — same app, full coverage: every tab + DI-built form
+
+Added: checker now realizes every TabControl page (recursively) during the walk — no flags;
+`public static Form CreateForLayoutCheck()` convention lets the CLI instantiate DI-constructed
+forms (`SettingsForm` added one with an inert config store).
+
+The run also exposed a real false-positive source: unnamed sibling containers merge under one
+name key, so rules saw ~1000 phantom cross-container overlaps. Fixed with per-instance unique
+name keys (`ControlWalker.NameScope`).
+
+```
+layoutguard check ProxyBridgeApp.dll
+Total: 347 | Errors: 87 | Warnings: 255 | Info: 5 | Controls: 190   → exit 1
+real examples: Label#14 clipped bottom (115>100) in fixed TLP row; Button overlaps Label;
+8pt fonts; 23px-tall TextBoxes below touch target; disabled buttons keep TabStop; PERF001 184 controls.
+```

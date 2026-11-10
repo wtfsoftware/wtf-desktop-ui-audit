@@ -95,4 +95,33 @@ public class RenderOptionsTests
             options: new RenderOptions { FontScale = 1.25f, ContextLabel = "dpi=120;fs=1" });
         Assert.IsTrue(report.Issues.Count > 0);
     }
+
+    // --- Tab traversal (default, no flag) ---
+
+    [TestMethod]
+    public void Check_ByDefault_FindsOverlapOnInactiveTab()
+    {
+        var report = LayoutChecker.Check(new TabbedFormForTests());
+
+        Assert.IsTrue(report.Issues.Any(i => i.ControlName is "tbtnSave" or "tbtnCancel"),
+            $"checker must see all tabs by default, got: {string.Join(", ", report.Issues.Select(i => i.RuleId + "/" + i.ControlName))}");
+    }
+
+    [TestMethod]
+    public void Check_ByDefault_ReportsControlsFromEveryTab()
+    {
+        var report = LayoutChecker.Check(new TabbedFormForTests());
+
+        Assert.IsTrue(report.Controls.Any(c => c.Name == "tbtnSave"), "inactive-page controls must be in the snapshot");
+        Assert.IsTrue(report.Controls.Any(c => c.Name == "tcleanInfo"), "active-page controls must stay in the snapshot");
+    }
+
+    [TestMethod]
+    public void Check_ByDefault_FindsOverlapOnNestedInactiveTab()
+    {
+        var report = LayoutChecker.Check(new NestedTabbedFormForTests());
+
+        Assert.IsTrue(report.Issues.Any(i => i.ControlName is "nbtnA" or "nbtnB"),
+            "inner tab page under an unselected outer page must be realized too");
+    }
 }

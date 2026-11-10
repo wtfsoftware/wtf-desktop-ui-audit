@@ -8,35 +8,71 @@ namespace LayoutGuard;
 public static class ControlWalker
 {
     /// <summary>
+    /// Per-snapshot identity scope: gives every control a unique name key even when
+    /// Name is empty or duplicated. Rules group siblings by name, so unnamed controls
+    /// sharing a type name would otherwise merge into phantom siblings across containers.
+    /// Share one scope across every Walk call that builds a single snapshot.
+    /// </summary>
+    public sealed class NameScope
+    {
+        internal readonly Dictionary<Control, string> Assigned = new();
+        internal readonly HashSet<string> Used = new();
+    }
+
+    /// <summary>
     /// Walks all visible controls in a form and returns their geometry snapshots.
     /// Skips the form itself; starts from direct children.
     /// </summary>
     public static List<ControlRect> Walk(Form form)
     {
         var results = new List<ControlRect>();
-        WalkRecursive(form, results, 0);
+        WalkInto(form, new NameScope(), results);
         return results;
     }
 
     /// <summary>
     /// Walks all visible controls in a container and returns their geometry snapshots.
     /// </summary>
-    public static List<ControlRect> Walk(Control container)
+    public static List<ControlRect> Walk(Control container, NameScope? scope = null)
     {
         var results = new List<ControlRect>();
-        WalkRecursive(container, results, 0);
+        WalkInto(container, scope ?? new NameScope(), results);
         return results;
     }
 
-    private static void WalkRecursive(Control parent, List<ControlRect> results, int depth)
+    /// <summary>Walks a container into an existing results list under a shared scope
+    /// (used to merge several walks — e.g. every tab page — into one snapshot).</summary>
+    public static void WalkInto(Control container, NameScope scope, List<ControlRect> results)
     {
+        KeyFor(container, scope); // reserve so children get a unique ParentName
+        WalkRecursive(container, results, 0, scope);
+    }
+
+    /// <summary>Unique name key for a control instance ("Name", or type name when
+    /// unnamed; duplicates get "#2", "#3", ...).</summary>
+    private static string KeyFor(Control c, NameScope scope)
+    {
+        if (scope.Assigned.TryGetValue(c, out var existing))
+            return existing;
+        string baseName = string.IsNullOrEmpty(c.Name) ? c.GetType().Name : c.Name;
+        string name = baseName;
+        for (int i = 2; !scope.Used.Add(name); i++)
+            name = $"{baseName}#{i}";
+        scope.Assigned[c] = name;
+        return name;
+    }
+
+    private static void WalkRecursive(Control parent, List<ControlRect> results, int depth, NameScope scope)
+    {
+        string parentName = scope.Assigned.TryGetValue(parent, out var pk) ? pk
+            : string.IsNullOrEmpty(parent.Name) ? parent.GetType().Name : parent.Name;
+
         foreach (Control child in parent.Controls)
         {
             if (!child.Visible)
                 continue;
 
-            string name = string.IsNullOrEmpty(child.Name) ? child.GetType().Name : child.Name;
-            string parentName = string.IsNullOrEmpty(parent.Name) ? parent.GetType().Name : parent.Name;
+            string name = KeyFor(child, scope);
 
             results.Add(new ControlRect(
                 name,
@@ -65,7 +101,7 @@ public static class ControlWalker
                 accessibleDescription: child.AccessibleDescription,
                 tabStop: child.TabStop));
 
-            WalkRecursive(child, results, depth + 1);
+            WalkRecursive(child, results, depth + 1, scope);
         }
     }
 }

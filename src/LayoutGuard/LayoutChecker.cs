@@ -24,6 +24,53 @@ namespace LayoutGuard;
 /// ```
 public static class LayoutChecker
 {
+    /// <summary>Walk the tree, realizing every TabControl page in turn: content of
+    /// unselected pages gets no realized layout until shown, so a single pass misses it.
+    /// Pages are selected one by one, walked, then the original selection is restored.</summary>
+    private static List<ControlRect> WalkWithTabs(Form form)
+    {
+        var scope = new ControlWalker.NameScope();
+        var results = new List<ControlRect>();
+        ControlWalker.WalkInto(form, scope, results);
+        RealizeTabPages(form, results, scope);
+        return results;
+    }
+
+    private static void RealizeTabPages(Control parent, List<ControlRect> results, ControlWalker.NameScope scope)
+    {
+        foreach (Control c in parent.Controls)
+        {
+            if (c is TabControl tc)
+            {
+                var initial = tc.SelectedTab;
+                var originalIndex = tc.SelectedIndex;
+                foreach (TabPage page in tc.TabPages)
+                {
+                    // The initial page is already in the main walk — re-walking it would
+                    // duplicate its controls (and a rule would see phantom self-overlaps).
+                    if (page != initial)
+                    {
+                        tc.SelectedTab = page;
+                        Thread.Sleep(30);
+                        Application.DoEvents();
+                        ControlWalker.WalkInto(page, scope, results);
+                    }
+                    // Nested tabs lay out only while their outer page is shown.
+                    RealizeTabPages(page, results, scope);
+                }
+                if (originalIndex >= 0 && tc.SelectedIndex != originalIndex)
+                {
+                    tc.SelectedIndex = originalIndex;
+                    Application.DoEvents(); // let the restore paint before callers screenshot
+                }
+            }
+            else
+            {
+                RealizeTabPages(c, results, scope);
+            }
+        }
+    }
+
     private const int DefaultTimeoutSeconds = 30;
     private const int DefaultStartupDelayMs = 200;
     private const float DefaultDpiX = 96f;
@@ -107,12 +154,12 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = ControlWalker.Walk(activeForm);
+                var controls = WalkWithTabs(activeForm);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
                 var context = new RuleContext(controls, activeForm.Size, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
+                var issues = registry.Execute(context).ToList();
 
                 if (options?.ContextLabel is { } label)
                     foreach (var issue in issues)
@@ -161,7 +208,7 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = ControlWalker.Walk(form);
+                var controls = WalkWithTabs(form);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
@@ -227,7 +274,7 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = ControlWalker.Walk(form);
+                var controls = WalkWithTabs(form);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = new RuleRegistry();
@@ -279,7 +326,7 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = ControlWalker.Walk(form);
+                var controls = WalkWithTabs(form);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = new RuleRegistry();
@@ -423,7 +470,7 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = ControlWalker.Walk(form);
+                var controls = WalkWithTabs(form);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 // Capture screenshot
@@ -578,7 +625,7 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = ControlWalker.Walk(form);
+                var controls = WalkWithTabs(form);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 // Capture screenshot

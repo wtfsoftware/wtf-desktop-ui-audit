@@ -32,6 +32,30 @@ public class ControlWalkerTests
     }
 
     [TestMethod]
+    public void Walk_DuplicateOrUnnamedSiblings_GetUniqueKeys()
+    {
+        var rects = RunInStaThread(() =>
+        {
+            using var form = new Form();
+            var panelA = new Panel(); // unnamed
+            var panelB = new Panel(); // unnamed, same type name as panelA
+            panelA.Controls.Add(new Button());
+            panelB.Controls.Add(new Button());
+            form.Controls.Add(panelA);
+            form.Controls.Add(panelB);
+            form.Show();
+            form.CreateControl();
+            return ControlWalker.Walk(form);
+        });
+
+        var buttons = rects.Where(r => r.Type == "Button").ToList();
+        Assert.AreEqual(2, buttons.Count);
+        Assert.AreNotEqual(buttons[0].Name, buttons[1].Name, "unnamed siblings must not share a key");
+        Assert.AreNotEqual(buttons[0].ParentName, buttons[1].ParentName,
+            "unnamed duplicate containers must not merge — children of different panels would look like siblings");
+    }
+
+    [TestMethod]
     public void Walk_EmptyForm_ReturnsEmptyList()
     {
         var rects = RunInStaThread(() =>
