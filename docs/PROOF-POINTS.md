@@ -114,3 +114,27 @@ tokenize image prompts - server log pins it precisely: `mtmd_tokenize: media mar
 does not match bitmaps (1)`, i.e. the image decodes fine but the GGUF's embedded chat template has
 no vision placeholders (typical of merged Qwen2-VL grounding finetunes); fix is
 `--chat-template qwen2-vl` on those server aliases.
+
+
+## Marginal value of the visual layers on a real app - 2026-11-10
+
+Question: after geometry rules, what does `--visual` actually add on production code? Measured on
+ProxyBridgeApp (Release, 2 forms, 190 controls, 87 geometry errors already found by L00x/A11y).
+
+1. The CLI gate (`--visual` runs only for variants with zero errors) skipped the visual pass for
+   both forms - a real app with layout errors gets no visual findings at all. By design.
+2. Bypassing the gate via `LayoutChecker.CheckWithVisual` (heuristic layer): 12 extra findings
+   total - 9 VIS001 empty-area bands (e.g. an 800x49 px strip under the toolbar, 8%) and 3 VIS003
+   alignment warnings (button X-stddev 199.9 px). All real but cosmetic; VIS003 is rectangle math
+   and belongs in geometry, not the visual layer.
+3. The OCR rule (VIS002 TextOverflow) found zero. OCR is alive (Tesseract extracted the tab
+   captions "Groups | Settings | System" from the screenshot) but recall on 9 pt UI text is poor:
+   32 chars out of a text-dense form. Zero overflow findings are therefore "nothing provable",
+   not "everything verified".
+4. OCR's unique capability is confirmed but unimplemented: a fixed-width label with a 41-char
+   string renders 19 visible chars, and OCR returns exactly those 19 - pixel truth vs expected
+   text (truncation under real/fallback fonts) is the one check neither rectangles nor VLMs do.
+
+Verdict: the reliable product is geometry + A11y rules; the heuristic layer adds polish warnings
+worth ~9 info items per app; the VLM layer added zero on real code and stays an opt-in experiment
+behind the geometry verifier.
