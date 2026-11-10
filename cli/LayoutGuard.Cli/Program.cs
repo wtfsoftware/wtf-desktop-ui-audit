@@ -69,6 +69,7 @@ class Program
         Console.WriteLine("  fix      <dll>              Attempt to fix detected issues");
         Console.WriteLine("  report   <json-file>        Generate HTML report from JSON");
         Console.WriteLine("  init                        Create .layoutguard.json config");
+        Console.WriteLine("  init --tests <dll>        Generate an MSTest layout test scaffold");
         Console.WriteLine("  rules                       List all rules");
         Console.WriteLine("  profiles                    List all profiles");
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
@@ -358,6 +359,9 @@ class Program
     /// </summary>
     static int CmdInit(string[] args)
     {
+        var testsIdx = Array.IndexOf(args, "--tests");
+        if (testsIdx >= 0) return CmdInitTests(args, testsIdx + 1);
+
         var configFile = ".layoutguard.json";
         if (File.Exists(configFile))
         {
@@ -389,6 +393,65 @@ class Program
         Console.WriteLine("  VIS004        -> error");
         Console.WriteLine("  VIS005-VIS006 -> info");
         return 0;
+    }
+
+    /// <summary>
+    /// Generates an MSTest file with one PassLayout test per Form in the target assembly
+    /// (F4: <c>layoutguard init --tests &lt;dll&gt; [--namespace ns] [--output file]</c>).
+    /// </summary>
+    static int CmdInitTests(string[] args, int afterIndex)
+    {
+        var rest = args.Skip(afterIndex).Where(a => a != "--tests").ToArray();
+        if (rest.Length == 0 || rest[0] is "--help" or "-h")
+        {
+            Console.WriteLine("Usage: layoutguard init --tests <dll> [--namespace <ns>] [--output <file>]");
+            Console.WriteLine("  Generates an MSTest class with one PassLayout().AssertPass() test per public Form.");
+            return 0;
+        }
+
+        var dllPath = rest[0];
+        if (!File.Exists(dllPath))
+        {
+            Console.Error.WriteLine($"Error: DLL not found: {dllPath}");
+            return 1;
+        }
+
+        var testNamespace = default(string);
+        var output = "LayoutGuardTests.cs";
+        for (int i = 1; i < rest.Length; i++)
+        {
+            if (rest[i] == "--namespace" && i + 1 < rest.Length) testNamespace = rest[++i];
+            else if (rest[i] == "--output" && i + 1 < rest.Length) output = rest[++i];
+        }
+
+        // shortcut: no explicit Unload; the context is collectible and the process is short-lived
+        var targetPath = Path.GetFullPath(dllPath);
+        var loadContext = new TargetLoadContext(Path.GetDirectoryName(targetPath)!);
+        var assembly = loadContext.LoadFromAssemblyPath(targetPath);
+
+        var formNames = assembly.GetTypes()
+            .Where(t => typeof(Form).IsAssignableFrom(t) && !t.IsAbstract && t.IsPublic
+                        && t.GetConstructor(Type.EmptyTypes) != null)
+            .Select(t => t.FullName!)
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+
+        if (formNames.Count == 0)
+        {
+            Console.Error.WriteLine("Error: no public non-abstract Forms with a parameterless constructor found");
+            return 1;
+        }
+
+        testNamespace ??= SanitizeNamespace(Path.GetFileNameWithoutExtension(targetPath)) + ".LayoutTests";
+        File.WriteAllText(output, TestScaffold.Generate(formNames, testNamespace));
+        Console.WriteLine($"Test scaffold created: {output} ({formNames.Count} Form(s), namespace {testNamespace})");
+        return 0;
+    }
+
+    private static string SanitizeNamespace(string name)
+    {
+        var cleaned = new string(name.Select((c, i) => char.IsLetterOrDigit(c) || c == '_' ? (i == 0 && char.IsDigit(c) ? '_' : c) : '_').ToArray());
+        return string.IsNullOrEmpty(cleaned) ? "LayoutGuard" : cleaned;
     }
 
     /// <summary>
