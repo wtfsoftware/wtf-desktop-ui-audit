@@ -41,9 +41,10 @@ powershell -File scripts/vision-bench.ps1 -ModelFilter "vl,ui-tars" -ApiKey sk-�
 The pass costs `questions × tab states` requests in real use, so budget < 1 s/question —
 see docs/VISION-REQUIREMENTS.md "Latency".
 
-If several models fail the clean-form gate or misread text, suspect the **server config** before
-blaming the model: Qwen-VL needs ≥1024 image tokens (`--image-min-tokens 1024`) or screenshots get
-downscaled into hallucinated findings.
+Expect every local VLM to fail the clean-form gate on `spacious_issues`: precise spatial judgment
+is an inherent weakness (measured: "overlap" at a 70 px gap on all 12 tested models, independent
+of quantization and of `--image-min-tokens`). Rank on Detected + speed + AmbigFP severity, and
+remember the layer's findings are quarantined final-pass leads, never hard errors.
 
 ## Regenerating fixtures
 

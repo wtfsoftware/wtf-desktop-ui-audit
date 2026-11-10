@@ -32,10 +32,12 @@ llama.cpp + `qwen2.5-vl-3b-ui-grounding@q4_k_s`, see PROOF-POINTS.md).
 
 - **Small-text legibility** — 8–9 pt labels (~11–12 px glyphs) must be readable; below ~3B
   parameters or with a low-res encoder the QA answers become guesses. The tested 3B-Q4 model
-  read UI text correctly at 1440 px wide. For **Qwen-VL** specifically the server must allow at
-  least **1024 image tokens** (`llama-server --image-min-tokens 1024`, raise `--image-max-tokens`
-  accordingly) — below that the screenshot is downscaled and grounding/QA degrade into invented
-  findings; `scripts/vision-bench.ps1` will score such a model down via its clean-form FP gate.
+  read UI text correctly at 1440 px wide. For **Qwen-VL** the server should allow at least
+  **1024 image tokens** (`llama-server --image-min-tokens 1024`) — below that some builds ignore
+  the image entirely. Note: raising it does **not** remove spatial false positives — measured,
+  every tested Qwen-VL/UI-Tars model still reports buttons 70 px apart as an "overlap"
+  (PROOF-POINTS, three runs). Never treat a vision `overlap` finding on a form that passed the
+  geometry rules as truth: it is final-pass lead only.
 - **Grounded control naming** — entries in `controls` must use visible text ("Save") or
   WinForms type names (Button, TextBox…); findings are attributed by name / center-point
   overlap, hallucinated names degrade to unattributable issues.
