@@ -1,0 +1,161 @@
+using System.Reflection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using LayoutGuard.Cli;
+
+namespace LayoutGuard.Tests;
+
+/// <summary>
+/// Functional tests for the roadmap-v3 CLI surface: check render-matrix flags,
+/// init --tests scaffold generation, and diff --json — driven through Program.Main
+/// (in-proc, like ReportDiffTests does).
+/// </summary>
+[TestClass]
+public class CliFunctionalTests
+{
+    private static readonly string SelfDll = Assembly.GetExecutingAssembly().Location;
+
+    private string _dir = null!;
+    private string _origDir = null!;
+
+    [TestInitialize]
+    public void Setup()
+    {
+        // check appends .layoutguard/metrics.json to the CWD — run from a temp dir
+        _origDir = Directory.GetCurrentDirectory();
+        _dir = Path.Combine(Path.GetTempPath(), "LayoutGuardCli_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_dir);
+        Directory.SetCurrentDirectory(_dir);
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        Directory.SetCurrentDirectory(_origDir);
+        try { Directory.Delete(_dir, true); } catch { }
+    }
+
+    private static int MainSilenced(params string[] args)
+    {
+        var origOut = Console.Out;
+        var origErr = Console.Error;
+        try
+        {
+            Console.SetOut(new StringWriter());
+            Console.SetError(new StringWriter());
+            return Program.Main(args);
+        }
+        finally
+        {
+            Console.SetOut(origOut);
+            Console.SetError(origErr);
+        }
+    }
+
+    // --- check: argument validation happens before any rendering ---
+
+    [TestMethod]
+    public void Check_MissingDll_Exits1()
+        => Assert.AreEqual(1, MainSilenced("check", Path.Combine(_dir, "nope.dll")));
+
+    [TestMethod]
+    public void Check_InvalidDpi_Exits1()
+        => Assert.AreEqual(1, MainSilenced("check", SelfDll, "--dpi", "abc"));
+
+    [TestMethod]
+    public void Check_DpiBelow96_Exits1()
+        => Assert.AreEqual(1, MainSilenced("check", SelfDll, "--dpi", "72,120"));
+
+    [TestMethod]
+    public void Check_NonPositiveFontScale_Exits1()
+        => Assert.AreEqual(1, MainSilenced("check", SelfDll, "--font-scale", "0"));
+
+    // --- check: DPI matrix renders per variant and tags rule ids ---
+
+    [TestMethod]
+    public void Check_DpiMatrix_ProducesTaggedIssuesForBothVariants()
+    {
+        var outPath = Path.Combine(_dir, "matrix.json");
+        var exit = MainSilenced("check", SelfDll, "--dpi", "96,120", "--format", "json", "--output", outPath);
+
+        Assert.AreEqual(1, exit, "broken fixture forms must fail the check");
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(outPath));
+        var ruleIds = doc.RootElement.GetProperty("issues")
+            .EnumerateArray().Select(i => i.GetProperty("ruleId").GetString()!).ToList();
+
+        Assert.IsTrue(ruleIds.Count > 0);
+        Assert.IsTrue(ruleIds.Any(r => r.EndsWith("@dpi=96;fs=1")), string.Join(",", ruleIds.Take(5)));
+        Assert.IsTrue(ruleIds.Any(r => r.EndsWith("@dpi=120;fs=1")));
+    }
+
+    // --- init --tests ---
+
+    [TestMethod]
+    public void Check_PseudoLocaleAndRtl_RunsAndTagsNothingExtra_ButFailsOnBrokenFixtures()
+    {
+        var outPath = Path.Combine(_dir, "pseudo.json");
+        var exit = MainSilenced("check", SelfDll, "--pseudo-locale", "--rtl", "--format", "json", "--output", outPath);
+
+        // no matrix => no @tags, but the inflated/RTL render must still surface the broken fixtures
+        Assert.AreEqual(1, exit);
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(outPath));
+        var ruleIds = doc.RootElement.GetProperty("issues")
+            .EnumerateArray().Select(i => i.GetProperty("ruleId").GetString()!).ToList();
+        Assert.IsTrue(ruleIds.Count > 0);
+        Assert.IsTrue(ruleIds.All(r => !r.Contains('@')), string.Join(",", ruleIds.Take(3)));
+    }
+
+    [TestMethod]
+    public void InitTests_GeneratesScaffold_WithCustomNamespaceAndOutput()
+    {
+        var outPath = Path.Combine(_dir, "Generated.cs");
+        var exit = MainSilenced("init", "--tests", SelfDll, "--namespace", "Acme.LayoutTests", "--output", outPath);
+
+        Assert.AreEqual(0, exit);
+        var code = File.ReadAllText(outPath);
+        StringAssert.Contains(code, "namespace Acme.LayoutTests;");
+        StringAssert.Contains(code, "form.PassLayout().AssertPass();");
+        StringAssert.Contains(code, "new LayoutGuard.Tests.TestFixture.GoodForm()");
+    }
+
+    [TestMethod]
+    public void InitTests_DefaultNamespace_IsSanitizedAssemblyName()
+    {
+        MainSilenced("init", "--tests", SelfDll, "--output", Path.Combine(_dir, "Default.cs"));
+
+        StringAssert.Contains(File.ReadAllText(Path.Combine(_dir, "Default.cs")),
+            "namespace LayoutGuard_Tests.LayoutTests;");
+    }
+
+    [TestMethod]
+    public void InitTests_MissingDll_Exits1()
+        => Assert.AreEqual(1, MainSilenced("init", "--tests", Path.Combine(_dir, "nope.dll")));
+
+    [TestMethod]
+    public void InitTests_NoArgs_PrintsUsageExit0()
+        => Assert.AreEqual(0, MainSilenced("init", "--tests"));
+
+    // --- diff --json: fixed issues are reported, exit 0 when nothing was added ---
+
+    [TestMethod]
+    public void DiffJson_RemovedIssues_Exit0AndListed()
+    {
+        var issue = LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, "btn1", "Button", "Overlap");
+        var beforePath = Path.Combine(_dir, "before.json");
+        var afterPath = Path.Combine(_dir, "after.json");
+        LayoutGuard.Reporters.JsonReporter.Save(new LayoutReport(new[] { issue, issue }, Array.Empty<ControlRect>()), beforePath);
+        LayoutGuard.Reporters.JsonReporter.Save(new LayoutReport(new[] { issue }, Array.Empty<ControlRect>()), afterPath);
+
+        var origOut = Console.Out;
+        var captured = new StringWriter();
+        Console.SetOut(captured);
+        int exit;
+        try { exit = Program.Main(new[] { "diff", beforePath, afterPath, "--json" }); }
+        finally { Console.SetOut(origOut); }
+
+        Assert.AreEqual(0, exit, "fixes must not fail the gate");
+        using var doc = System.Text.Json.JsonDocument.Parse(captured.ToString());
+        Assert.AreEqual(0, doc.RootElement.GetProperty("added").GetInt32());
+        Assert.AreEqual(1, doc.RootElement.GetProperty("removed").GetInt32());
+        Assert.AreEqual("btn1", doc.RootElement.GetProperty("removedIssues")[0].GetProperty("control").GetString());
+    }
+}

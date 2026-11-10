@@ -43,4 +43,14 @@ public class TestScaffoldTests
 
         Assert.AreEqual(2, code.Split("[TestMethod]").Length - 1);
     }
+
+    [TestMethod]
+    public void Generate_SameNamedFormsInDifferentNamespaces_MethodNamesStayUnique()
+    {
+        var code = TestScaffold.Generate(new[] { "Ns.A.Form1", "Other.Form1" }, "Ns");
+
+        StringAssert.Contains(code, "public void Form1_Layout_IsValid()");
+        StringAssert.Contains(code, "public void Form1_2_Layout_IsValid()");
+        Assert.AreEqual(2, code.Split("_Layout_IsValid()").Length - 1);
+    }
 }

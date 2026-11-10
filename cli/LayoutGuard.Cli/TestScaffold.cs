@@ -22,11 +22,15 @@ static class TestScaffold
             "{"
         };
 
+        var used = new HashSet<string>();
         foreach (var fullName in formTypeFullNames)
         {
             var constructible = fullName.Replace('+', '.'); // nested types: Outer+Inner → Outer.Inner
+            var baseId = Identifier(constructible);
+            var id = baseId;
+            for (int n = 2; !used.Add(id); n++) id = $"{baseId}_{n}"; // same-named Forms in different namespaces
             lines.Add("    [TestMethod]");
-            lines.Add($"    public void {Identifier(constructible)}_Layout_IsValid()");
+            lines.Add($"    public void {id}_Layout_IsValid()");
             lines.Add("    {");
             lines.Add($"        using var form = new {constructible}();");
             lines.Add("        form.PassLayout().AssertPass();");
