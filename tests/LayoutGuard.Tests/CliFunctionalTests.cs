@@ -290,6 +290,8 @@ public class CliFunctionalTests
 
         var skill = File.ReadAllText(Path.Combine(_dir, ".claude", "skills", "layoutguard", "SKILL.md"));
         StringAssert.Contains(skill, "name: layoutguard");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(_dir, ".opencode", "skills", "layoutguard", "SKILL.md")), "name: layoutguard");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(_dir, ".hermes", "skills", "layoutguard", "SKILL.md")), "name: layoutguard");
 
         // --agents must not also create the config file
         Assert.IsFalse(File.Exists(Path.Combine(_dir, ".layoutguard.json")));
@@ -322,5 +324,41 @@ public class CliFunctionalTests
         Assert.AreEqual(2, result.Split(AgentsBlock.Start).Length - 1);
         Assert.AreEqual(1, result.Split(AgentsBlock.End).Length - 1);
         StringAssert.Contains(result, "text");
+    }
+
+    // --- check --form / --changed: scope the assembly scan to touched forms ---
+
+    [TestMethod]
+    public void Check_FormFilter_RestrictsToThatForm()
+    {
+        var allPath = Path.Combine(_dir, "all.json");
+        var scopedPath = Path.Combine(_dir, "scoped.json");
+        MainSilenced("check", SelfDll, "--format", "json", "--output", allPath);
+
+        Assert.AreEqual(1, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm", "--format", "json", "--output", scopedPath),
+            "the broken fixture must still fail when scoped");
+        using var all = System.Text.Json.JsonDocument.Parse(File.ReadAllText(allPath));
+        using var scoped = System.Text.Json.JsonDocument.Parse(File.ReadAllText(scopedPath));
+        Assert.IsTrue(scoped.RootElement.GetProperty("issues").GetArrayLength() > 0);
+        Assert.IsTrue(scoped.RootElement.GetProperty("controls").GetArrayLength()
+            < all.RootElement.GetProperty("controls").GetArrayLength());
+    }
+
+    [TestMethod]
+    public void Check_FormFilter_NoMatch_Exits1()
+    {
+        var (exit, err) = MainCaptureErr("check", SelfDll, "--form", "NoSuchFormXyz");
+        Assert.AreEqual(1, exit);
+        StringAssert.Contains(err, "no public forms match");
+    }
+
+    [TestMethod]
+    public void ToFormNames_MapsDesignerAndCsStems()
+    {
+        var names = Program.ToFormNames(new[]
+        {
+            "src/Foo.Designer.cs", "src/Foo.cs", "src/IBarForm.cs", "readme.md", "x/Bar.designer.cs", "a/b/Deep.Designer.cs",
+        }).ToList();
+        CollectionAssert.AreEquivalent(new[] { "Foo", "Foo", "IBarForm", "Bar", "Deep" }, names);
     }
 }

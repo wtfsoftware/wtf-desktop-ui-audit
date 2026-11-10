@@ -135,8 +135,10 @@ layoutguard init --agents
 
 - Writes a managed `<!-- layoutguard:start --> … <!-- layoutguard:end -->` instructions
   block into `AGENTS.md` (everything outside the markers is never touched);
-- installs `.claude/skills/layoutguard/SKILL.md` — the workflow guide agents load
-  on demand (shipped with the CLI, source: `skill/SKILL.md`).
+- installs the skill (`SKILL.md`, source: `skill/SKILL.md`, shipped with the CLI) into the
+  three known project-level skills directories — `.claude/skills/layoutguard/`,
+  `.opencode/skills/layoutguard/`, `.hermes/skills/layoutguard/`. Harnesses without skill
+  support (Cursor, Codex) still read the AGENTS.md block — it is the universal layer.
 
 The block teaches the loop: build → `check --format summary` (scope with `--form` /
 `--changed`) → `fix --dry-run` → `fix` → `diff` against the baseline report. Everything

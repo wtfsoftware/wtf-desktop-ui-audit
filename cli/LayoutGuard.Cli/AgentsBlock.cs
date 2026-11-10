@@ -5,13 +5,23 @@ namespace LayoutGuard.Cli;
 
 /// <summary>
 /// <c>init --agents</c>: writes the managed instructions block into AGENTS.md and the
-/// skill file into <c>.claude/skills/layoutguard/</c>. The block lives between two marker
-/// lines; anything outside them is never touched (same convention as the gitnexus block).
+/// skill file into every known project-level skills directory (.claude, .opencode, .hermes —
+/// all use the same SKILL.md convention). Harnesses without skills (Cursor, Codex) still
+/// read the AGENTS.md block, which is the universal layer. The block lives between two
+/// marker lines; anything outside them is never touched (same convention as the gitnexus block).
 /// </summary>
 internal static class AgentsBlock
 {
     public const string Start = "<!-- layoutguard:start -->";
     public const string End = "<!-- layoutguard:end -->";
+
+    /// <summary>Project-level skills directories of the supported harnesses.</summary>
+    static readonly string[] SkillDirs =
+    {
+        Path.Combine(".claude", "skills"),   // Claude Code
+        Path.Combine(".opencode", "skills"), // OpenCode V2
+        Path.Combine(".hermes", "skills"),   // Hermes
+    };
 
     /// <summary>Installs both files into <paramref name="root"/>; prints a line per file.</summary>
     public static int Install(string root)
@@ -28,10 +38,14 @@ internal static class AgentsBlock
             ? $"Created {agentsPath}"
             : $"Updated {agentsPath} (managed block between markers replaced)");
 
-        var skillPath = Path.Combine(root, ".claude", "skills", "layoutguard", "SKILL.md");
-        Directory.CreateDirectory(Path.GetDirectoryName(skillPath)!);
-        File.WriteAllText(skillPath, ReadSkill());
-        Console.WriteLine($"Skill file written: {skillPath}");
+        var skill = ReadSkill();
+        foreach (var dir in SkillDirs)
+        {
+            var skillPath = Path.Combine(root, dir, "layoutguard", "SKILL.md");
+            Directory.CreateDirectory(Path.GetDirectoryName(skillPath)!);
+            File.WriteAllText(skillPath, skill);
+            Console.WriteLine($"Skill file written: {skillPath}");
+        }
         return 0;
     }
 

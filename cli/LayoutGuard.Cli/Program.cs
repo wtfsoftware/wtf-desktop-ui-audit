@@ -71,7 +71,7 @@ class Program
         Console.WriteLine("  report   <json-file>        Generate HTML report from JSON");
         Console.WriteLine("  init                        Create .layoutguard.json config");
         Console.WriteLine("  init --tests <dll>        Generate an MSTest layout test scaffold");
-        Console.WriteLine("  init --agents             Write the AGENTS.md managed block + .claude/skills/layoutguard/SKILL.md");
+        Console.WriteLine("  init --agents             Write the AGENTS.md managed block + SKILL.md into .claude/.opencode/.hermes skills dirs");
         Console.WriteLine("  rules                       List all rules");
         Console.WriteLine("  profiles                    List all profiles");
         Console.WriteLine("  snapshot <action> <dll>     Manage snapshot baselines");
@@ -110,6 +110,8 @@ class Program
             Console.WriteLine("  --font-scale 1.0,1.5    Render each font-size variant");
             Console.WriteLine("  --pseudo-locale    Inflate control texts ~40% to catch localization overflow");
             Console.WriteLine("  --rtl              Render right-to-left");
+            Console.WriteLine("  --form <A,B>       Only check these Form type names");
+            Console.WriteLine("  --changed          Only check forms from .cs files changed in git diff (tracked files)");
             return 0;
         }
 
@@ -130,6 +132,8 @@ class Program
         var pseudoLocale = false;
         var rtl = false;
         var failOn = default(string);
+        var changed = false;
+        var formFilter = new List<string>();
 
         for (int i = 1; i < args.Length; i++)
         {
@@ -156,6 +160,9 @@ class Program
             }
             else if (args[i] == "--pseudo-locale") pseudoLocale = true;
             else if (args[i] == "--rtl") rtl = true;
+            else if (args[i] == "--form" && i + 1 < args.Length)
+                formFilter.AddRange(args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            else if (args[i] == "--changed") changed = true;
             else if (args[i] == "--fail-on" && i + 1 < args.Length)
             {
                 failOn = args[++i].ToLowerInvariant();
@@ -247,6 +254,25 @@ class Program
         {
             Console.Error.WriteLine("Error: No public Form types found in assembly");
             return 1;
+        }
+
+        // --form/--changed: an agent loop must check only the forms it just touched —
+        // a full-assembly STA run costs seconds per form and nobody re-runs it willingly.
+        if (changed)
+        {
+            if (!TryGitChangedFormNames(out var gitNames)) return 1;
+            formFilter.AddRange(gitNames);
+        }
+        if (formFilter.Count > 0)
+        {
+            var wanted = new HashSet<string>(formFilter, StringComparer.OrdinalIgnoreCase);
+            forms = forms.Where(t => wanted.Contains(t.Name)).ToList();
+            if (forms.Count == 0)
+            {
+                Console.Error.WriteLine(
+                    $"Error: no public forms match --form/--changed: {string.Join(", ", formFilter.Distinct())}");
+                return 1;
+            }
         }
 
         var allReports = new List<LayoutReport>();
@@ -969,6 +995,53 @@ class Program
             values.Add(v);
         }
         return values.Count > 0;
+    }
+
+    /// <summary>
+    /// Maps git diff paths to Form type names: <c>src/Foo.Designer.cs</c> and <c>src/Foo.cs</c>
+    /// map to <c>Foo</c>. Public for tests; no source↔type map (see TryGitChangedFormNames).
+    /// </summary>
+    internal static IEnumerable<string> ToFormNames(IEnumerable<string> paths) =>
+        paths
+            .Where(p => p.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            .Select(Path.GetFileNameWithoutExtension)
+            .Select(n => n.EndsWith(".Designer", StringComparison.OrdinalIgnoreCase) ? n[..^9] : n)
+            .Where(n => !string.IsNullOrEmpty(n));
+
+    /// <summary>
+    /// Form names for <c>--changed</c> from <c>git diff --name-only HEAD</c> in the CWD.
+    /// shortcut: tracked changes only — brand-new form files are not in the diff yet, pass
+    /// them with --form or run unscoped; upgrade if staged-file support is ever requested.
+    /// </summary>
+    static bool TryGitChangedFormNames(out List<string> names)
+    {
+        names = new List<string>();
+        try
+        {
+            var psi = new ProcessStartInfo("git", "diff --name-only HEAD")
+            {
+                WorkingDirectory = Directory.GetCurrentDirectory(),
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            using var process = Process.Start(psi);
+            var stdout = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                Console.Error.WriteLine($"Error: --changed needs a git repository (git diff exited with {process.ExitCode})");
+                return false;
+            }
+            names = ToFormNames(stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: --changed could not run git: {ex.Message}");
+            return false;
+        }
     }
 
     // A JSON object with a top-level "runs" array is SARIF; anything else is our own report format.

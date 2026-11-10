@@ -8,10 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `layoutguard check --form A,B` / `--changed` — scope the check to named Form types or the
+  forms whose `.cs`/`.Designer.cs` files changed in `git diff` (tracked files), so agents and
+  CI loops re-check only what was touched instead of the whole assembly
 - `layoutguard init --agents` — writes the managed `<!-- layoutguard:start/end -->` instructions
   block into `AGENTS.md` (user text outside the markers untouched, idempotent) and installs
-  `.claude/skills/layoutguard/SKILL.md` from the embedded skill (`skill/SKILL.md`) — the entry
-  point for agentic coding harnesses (OpenCode, Hermes, Claude Code, Cursor)
+  `SKILL.md` into the project-level skills dirs of all supported harnesses (`.claude/skills`,
+  `.opencode/skills`, `.hermes/skills`; source: `skill/SKILL.md`) — the entry point for agentic
+  coding harnesses (OpenCode, Hermes, Claude Code; Cursor/Codex read the AGENTS.md block)
 - **UX convention rules UX001–UX009** (headless, deterministic, no vision): TabIndexDuplicates,
   MnemonicDuplicates (per container, `&&`-escaped skipped), InteractiveTabStopOff (PictureBox and
   ProgressBar exempt — their `TabStop=false` default is correct), DialogDefaultButtons (OK/Apply/
