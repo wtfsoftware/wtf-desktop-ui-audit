@@ -27,3 +27,7 @@ nupkg/
 .vs/
 .vscode/
 *.swp
+
+# harness-local dirs (skill files under .claude/skills stay tracked)
+.opencode/
+.hermes/

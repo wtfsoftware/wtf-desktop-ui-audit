@@ -12,8 +12,8 @@
 | `src/LayoutGuard.Wpf/` | `net8.0-windows` | `LayoutGuard.Wpf` | WPF inspector, walker, rules (WPF001–WPF003) |
 | `src/LayoutGuard.Avalonia/` | `net8.0-windows` | `LayoutGuard.Avalonia` | Avalonia inspector and rules (AVAL00x) |
 | `cli/LayoutGuard.Cli/` | `net8.0-windows` | `LayoutGuard.Cli` | Command `layoutguard`; not packable as dotnet tool (NETSDK1146) — distribute via GitHub Releases |
-| `tests/LayoutGuard.Tests/` | `net8.0-windows` | — | MSTest — 1290 tests, ~41s |
-| `tests/LayoutGuard.Wpf.Tests/` | `net8.0-windows` | — | MSTest — 18 tests |
+| `tests/LayoutGuard.Tests/` | `net8.0-windows` | — | MSTest — 1454 tests, ~78s |
+| `tests/LayoutGuard.Wpf.Tests/` | `net8.0-windows` | — | MSTest — 21 tests |
 | `tests/LayoutGuard.Avalonia.Tests/` | `net8.0-windows` | — | MSTest — 15 tests |
 
 ## Commands
@@ -56,6 +56,7 @@ LayoutChecker.Check<Form>()          ← public entry point
 - `A11y00x` — accessibility rules (WCAG 2.2)
 - `PERF00x` — performance rules
 - `VIS00x` — visual heuristic analysis rules
+- `UX00x` — UX heuristic rules (UX001–UX009: tab-index/mnemonic duplicates, dialog button placement, font mixing, label distance)
 - `WPF00x` — WPF-specific layout rules
 - `AVAL00x` — Avalonia-specific layout rules
 
@@ -66,9 +67,10 @@ LayoutChecker.Check<Form>()          ← public entry point
 | `src/LayoutGuard/ControlWalker.cs` | Recursive control tree → `ControlRect` list |
 | `src/LayoutGuard/Headless/Rules/*.cs` | 7 runtime rules |
 | `src/LayoutGuard/CodeFix/*.cs` | Roslyn-based source code fixers (AST manipulation) |
-| `src/LayoutGuard/Reporters/*.cs` | Console/Json/Html output |
+| `src/LayoutGuard/Reporters/*.cs` | Console/Summary/Json/Html/Sarif/JUnit/GitHub-Actions/GitLab output |
 | `src/LayoutGuard.Analyzers/Static/Rules/*.cs` | 5 Roslyn `DiagnosticAnalyzer` implementations |
-| `cli/LayoutGuard.Cli/Program.cs` | CLI commands: `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend` |
+| `cli/LayoutGuard.Cli/Program.cs` | CLI commands: `check`, `fix`, `report`, `init` (incl. `--agents`, `--mcp`), `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`, `mcp` |
+| `cli/LayoutGuard.Cli/Mcp.cs` | MCP stdio server (JSON-RPC subset) + `.mcp.json` registration |
 
 ## Gotchas
 
@@ -78,8 +80,8 @@ LayoutChecker.Check<Form>()          ← public entry point
 4. **`Reporters.JsonReporter.Save()` and `HtmlReporter.Save()` write to disk; `ConsoleReporter.Report()` writes to stdout.** Do not confuse the three.
 5. **`LayoutChecker.Check<T>()` uses `Activator.CreateInstance` and expects a parameterless public constructor.** Generic type parameter must be a concrete `Form` subclass.
 6. **`LayoutChecker.CheckAsync` prevents STA hangs.** If the form is already created (`IsHandleCreated`), it spawns a fresh STA thread and instantiates a new form via `Activator.CreateInstance`. All generic `CheckAsync<T>()` variants set `form.Visible = true` before `CreateControl()`.
-7. **1290 MSTest tests exist and pass** (main suite; plus 18 WPF + 15 Avalonia). Layer 1 (heuristic) tests use real PNG images via System.Drawing; Layer 2 (vision backend) tests mock HTTP responses via HttpMessageHandler.
-8. **`BrokenDemoForm.cs` in `samples/` is deliberately broken** — it is a test fixture that should trigger all detected rules.
+7. **1454 MSTest tests exist and pass** (main suite; plus 21 WPF + 15 Avalonia). Layer 1 (heuristic) tests use real PNG images via System.Drawing; Layer 2 (vision backend) tests mock HTTP responses via HttpMessageHandler.
+8. **`BrokenDemoForm.cs` and `UxBrokenForm.cs` in `samples/DemoApp/` are deliberately broken** — test fixtures that should trigger the detected rules (layout and UX families respectively).
 9. **OCR runs on real Tesseract 5** (`TesseractOcr`). `eng.traineddata` auto-downloads once to `%LOCALAPPDATA%\LayoutGuard\tessdata`; offline the methods degrade to empty results. The netstandard Tesseract build has no `Pix.FromImage` — bitmaps round-trip through PNG. A fresh page iterator is already at the first element (do-while, not while-Next).
 10. **`WpfInspector` checks run on the object's own dispatcher thread** (WPF thread affinity — walking from a foreign thread always throws). WPF trees must be created on an STA thread; layout (Measure/Arrange) does not work on MTA.
 
@@ -131,3 +133,20 @@ This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+<!-- layoutguard:start -->
+## LayoutGuard - layout verification loop
+
+After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:
+
+1. Rebuild the target app (`dotnet build`).
+2. `layoutguard check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
+3. Mechanical fixes: `layoutguard fix <file-or-dir> --dry-run` first; show the human the diff before applying.
+4. Before committing, when a baseline report exists:
+   `layoutguard diff <baseline.json> <current.json>` (exit 1 = regressions).
+
+Notes: `--fail-on error` gates only on errors (default fails on any issue);
+`layoutguard rules` maps every rule ID to its prescription; `layoutguard doctor`
+diagnoses environment problems. If `.layoutguard.json` exists here, `layoutguard
+check` is this repository's check command (it overrides stack defaults).
+<!-- layoutguard:end -->
