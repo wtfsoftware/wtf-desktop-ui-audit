@@ -241,6 +241,11 @@ class Program
         if (excludeRules is not null)
             configureRules += r => r.ExcludeRules(excludeRules);
 
+        // Config suppressions (.layoutguard.json "suppress"): filtered before reporters,
+        // diff and exit-code, so baselines never see suppressed issues.
+        var suppressions = LoadSuppressions();
+        var suppressedCount = 0;
+
         // DPI×font-scale matrix; DPI is emulated as a font multiplier (per-process DPI is
         // not controllable in headless CI). shortcut: font emulation only; revisit if a
         // DPI-accurate simulation lands (SetThreadDpiHostingBehavior on scaling systems).
@@ -398,8 +403,10 @@ class Program
 
             for (int r = 0; r < formReports.Count; r++)
             {
-                allReports.Add(formReports[r]);
-                try { TrendReporter.RecordRun(formReports[r], formType.Name, formElapsedMs[r]); }
+                var (formReport, n) = ApplySuppressions(formReports[r], suppressions, formType.Name);
+                suppressedCount += n;
+                allReports.Add(formReport);
+                try { TrendReporter.RecordRun(formReport, formType.Name, formElapsedMs[r]); }
                 catch { /* trend recording must never fail a check */ }
             }
 
@@ -456,12 +463,31 @@ class Program
                 break;
         }
 
+        if (suppressedCount > 0 && format is not ("json" or "sarif" or "junit" or "gitlab"))
+            Console.WriteLine($"suppressed: {suppressedCount} issue(s) by \"suppress\" in .layoutguard.json");
+
         return failOn switch
         {
             "error" => merged.Issues.Any(i => i.Severity == Severity.Error) ? 1 : 0,
             "warning" => merged.Issues.Any(i => i.Severity is Severity.Error or Severity.Warning) ? 1 : 0,
             _ => merged.Issues.Count > 0 ? 1 : 0,
         };
+    }
+
+    /// <summary>Reads the "suppress" section of .layoutguard.json when one is discoverable.</summary>
+    static List<SuppressionEntry>? LoadSuppressions()
+    {
+        var cfgPath = LintConfig.Discover(Directory.GetCurrentDirectory());
+        return cfgPath != null ? LintConfig.Load(cfgPath).Suppressions : null;
+    }
+
+    /// <summary>Drops suppressed issues; returns the (possibly new) report and how many were dropped.</summary>
+    static (LayoutReport Report, int Suppressed) ApplySuppressions(LayoutReport report, List<SuppressionEntry>? sup, string? formName)
+    {
+        if (sup is not { Count: > 0 }) return (report, 0);
+        var kept = report.Issues.Where(i => !sup.Any(s => s.Matches(i, formName))).ToList();
+        var n = report.TotalCount - kept.Count;
+        return n > 0 ? (new LayoutReport(kept, report.Controls), n) : (report, 0);
     }
 
     /// <summary>
@@ -1236,6 +1262,9 @@ class Program
             report = new LayoutReport(report!.Issues.Where(i => filter.IsIncluded(i.RuleId)).ToList(), report!.Controls);
         }
 
+        var (wpfReport, wpfSuppressed) = ApplySuppressions(report!, LoadSuppressions(), formName: null);
+        report = wpfReport;
+
         switch (format)
         {
             case "summary":
@@ -1257,6 +1286,9 @@ class Program
                 ConsoleReporter.Report(report!);
                 break;
         }
+
+        if (wpfSuppressed > 0 && format != "json")
+            Console.WriteLine($"suppressed: {wpfSuppressed} issue(s) by \"suppress\" in .layoutguard.json");
 
         return report!.ErrorCount > 0 ? 1 : 0;
     }

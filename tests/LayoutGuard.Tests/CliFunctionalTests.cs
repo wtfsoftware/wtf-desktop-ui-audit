@@ -476,6 +476,36 @@ public class CliFunctionalTests
         Assert.AreEqual(baseText, File.ReadAllText(unknownPath));
     }
 
+    // --- .layoutguard.json "suppress": persistent report-level triage ---
+
+    [TestMethod]
+    public void Check_ConfigSuppressions_HonorRuleAndControl_IgnoreMismatchedForm()
+    {
+        File.WriteAllText(Path.Combine(_dir, ".layoutguard.json"),
+            """
+            { "suppress": [
+                { "rule": "A11y002", "control": "unnamedButton", "why": "icon button" },
+                { "rule": "A11y005", "form": "SomeOtherForm", "why": "must not match" }
+            ] }
+            """);
+
+        var outSb = new StringWriter();
+        var origOut = Console.Out;
+        int rc;
+        try
+        {
+            Console.SetOut(outSb);
+            rc = Program.Main(new[] { "check", SelfDll, "--form", "A11yBrokenForm", "--format", "summary" });
+        }
+        finally { Console.SetOut(origOut); }
+
+        var text = outSb.ToString();
+        Assert.AreEqual(1, rc, "remaining issues still fail the gate");
+        Assert.IsFalse(text.Contains("unnamedButton"), "rule+control entry must suppress that issue");
+        Assert.IsTrue(text.Contains("suppressed: 1"), "exactly one issue suppressed (form-mismatched entry must not match)");
+        StringAssert.Contains(text, "A11y005 ", "other rules keep running");
+    }
+
     // --- mcp: JSON-RPC subset over HandleLine (no pipes needed) ---
 
     [TestMethod]

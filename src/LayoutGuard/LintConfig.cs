@@ -32,6 +32,10 @@ public sealed class LintConfig
     [JsonPropertyName("visual")]
     public VisualAnalysisConfig? Visual { get; set; }
 
+    /// <summary>Per-run issue suppressions: rule × optional form × optional control.</summary>
+    [JsonPropertyName("suppress")]
+    public List<SuppressionEntry>? Suppressions { get; set; }
+
     /// <summary>
     /// Load configuration from a JSON file.
     /// </summary>
@@ -270,4 +274,32 @@ public sealed class ProfileConfig
 
     [JsonPropertyName("excludeRules")]
     public List<string>? ExcludeRules { get; set; }
+}
+
+/// <summary>
+/// A suppression entry: hides issues whose rule id matches (globs allowed, same
+/// semantics as --exclude-rules), optionally narrowed to a Form type name and/or a
+/// control name. "why" is documentation for humans and is not matched.
+/// </summary>
+public sealed class SuppressionEntry
+{
+    [JsonPropertyName("rule")]
+    public string Rule { get; set; } = "";
+
+    [JsonPropertyName("form")]
+    public string? Form { get; set; }
+
+    [JsonPropertyName("control")]
+    public string? Control { get; set; }
+
+    [JsonPropertyName("why")]
+    public string? Why { get; set; }
+
+    public bool Matches(LayoutIssue issue, string? formName) =>
+        RuleMatches(issue.RuleId)
+        && (Form is null || formName?.Equals(Form, StringComparison.OrdinalIgnoreCase) == true)
+        && (Control is null || issue.ControlName?.Equals(Control, StringComparison.OrdinalIgnoreCase) == true);
+
+    private bool RuleMatches(string ruleId) =>
+        string.IsNullOrEmpty(Rule) || !new Rules.RuleFilter(null, Rule).IsIncluded(ruleId);
 }

@@ -182,9 +182,17 @@ Create `.layoutguard.json` in your project root:
       "endpoint": "http://127.0.0.1:12345/v1/chat/completions",
       "model": "qwen2.5vl:7b"
     }
-  }
+  },
+  "suppress": [
+    { "rule": "A11y002", "form": "MainForm", "control": "iconToolBar", "why": "icons are self-explanatory here" }
+  ]
 }
 ```
+
+`suppress` entries hide issues whose rule id matches (globs allowed), optionally narrowed by
+`form` (Form type name) and `control` (control name); `why` is documentation for humans.
+Suppressed issues never reach reports, baselines or the exit code — use it for accepted
+noise; `--exclude-rules` is the same-day equivalent for a single run.
 
 `visual.layer` selects `heuristic` (pixel heuristics, no model) or `vision` (asks the configured
 OpenAI-compatible VLM the questions in `visual.vision.questions`, one screenshot per tab page).

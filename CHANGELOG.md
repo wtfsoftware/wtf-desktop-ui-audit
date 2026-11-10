@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `.layoutguard.json` `"suppress"` section — persistent per-rule triage
+  (`[{ "rule": "A11y002", "form": "...", "control": "...", "why": "..." }]`, globs allowed):
+  filtered before reporters, diff and exit-code, so baselines never see suppressed issues;
+  human-readable formats print a `suppressed: N` count line
 - `check`/`check-wpf --exclude-rules <ids>` — disable rules for a single run (comma-separated,
   globs ok, composes with `--profile`); triage without editing `.layoutguard.json`
 - MCP `check` tool takes `format` (`summary` default, also `console`/`json`) — agents no longer
