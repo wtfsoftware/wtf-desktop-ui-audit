@@ -43,3 +43,21 @@ Total: 347 | Errors: 87 | Warnings: 255 | Info: 5 | Controls: 190   → exit 1
 real examples: Label#14 clipped bottom (115>100) in fixed TLP row; Button overlaps Label;
 8pt fonts; 23px-tall TextBoxes below touch target; disabled buttons keep TabStop; PERF001 184 controls.
 ```
+
+## 2026-11-10 — vision sees every tab (per-tab screenshot units)
+
+The visual layer used one screenshot of the initial state: hidden TabPages were invisible
+to it, and the old hand-drawn renderer stacked every page into one image (phantom "100% empty"
+findings). Now: real `DrawToBitmap` capture of the client area per visible state — initial
+plus one capture per selected TabPage (recursive) — with controls reported in client-area
+(`AbsoluteBounds`) coordinates matching screenshot pixels.
+
+Demo (`PerTabVisualTests`, MSTest): tab 2 of a fixture form holds a 250x150 uniform empty
+box — invisible while tab 1 is active. Heuristic vision run finds it as `VIS001` tagged
+`[tab:tabBig]`, i.e. reported per-tab and attributable.
+
+`--visual` policy: final pass only for variants with zero geometry errors —
+`layoutguard check ProxyBridgeApp.dll --visual` prints
+`Visual pass skipped for LogViewerForm: fix 1 error(s) first.` /
+`...for SettingsForm: fix 86 error(s) first.` and runs screenshot analysis on the clean
+MainForm (which produced zero VIS findings — no phantoms from the fixed capture path).
