@@ -165,7 +165,28 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
 
 ## CI/CD Integration
 
-### GitHub Actions
+### GitHub Action (one step, PR regression comment)
+
+The repo ships a composite action (root [`action.yml`](action.yml)) that installs the CLI, builds,
+checks, and posts/updates a PR comment comparing against a baseline — only **new** issues fail the job:
+
+```yaml
+jobs:
+  layoutguard:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: your-org/layoutguard@v1        # this repository
+        with:
+          target: ./bin/Release/net8.0-windows/MyApp.dll
+          build-command: dotnet build -c Release
+          baseline: .layoutguard/baseline.sarif   # commit it; promote from artifacts on merge
+```
+
+### Manual workflow
 
 ```yaml
 - name: Run layout check

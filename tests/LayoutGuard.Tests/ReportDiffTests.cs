@@ -18,6 +18,35 @@ public class ReportDiffTests
         new(issues, Array.Empty<ControlRect>());
 
     [TestMethod]
+    public void DiffJson_OutputIsMachineReadable_AndExitCode1OnAdded()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "LayoutGuardDiffJson_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var beforePath = Path.Combine(dir, "before.json");
+            var afterPath = Path.Combine(dir, "after.json");
+            JsonReporter.Save(Report(Overlap("btn1")), beforePath);
+            JsonReporter.Save(Report(Overlap("btn1"), Overlap("btn2")), afterPath);
+
+            var origOut = Console.Out;
+            var captured = new StringWriter();
+            Console.SetOut(captured);
+            int exit;
+            try { exit = Program.Main(new[] { "diff", beforePath, afterPath, "--json" }); }
+            finally { Console.SetOut(origOut); }
+
+            Assert.AreEqual(1, exit);
+            using var doc = System.Text.Json.JsonDocument.Parse(captured.ToString());
+            Assert.AreEqual(1, doc.RootElement.GetProperty("added").GetInt32());
+            Assert.AreEqual(1, doc.RootElement.GetProperty("unchanged").GetInt32());
+            Assert.AreEqual("btn2",
+                doc.RootElement.GetProperty("addedIssues")[0].GetProperty("control").GetString());
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [TestMethod]
     public void Compare_IdenticalReports_NoAddedOrRemoved()
     {
         var report = Report(Overlap("btn1"), Overlap("btn2"));

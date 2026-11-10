@@ -23,7 +23,8 @@ namespace LayoutGuard.Cli;
 /// </summary>
 class Program
 {
-    static int Main(string[] args)
+    // public: callable from tests (Program is internal, visible via InternalsVisibleTo)
+    public static int Main(string[] args)
     {
         if (args.Length == 0 || args[0] is "--help" or "-h" or "/?")
         {
@@ -645,11 +646,13 @@ class Program
         {
             Console.WriteLine("Usage: layoutguard diff <before> <after> | diff --against <baseline> <current>");
             Console.WriteLine("       Inputs may be JSON (check --format json) or SARIF (check --format sarif).");
+            Console.WriteLine("       --json  machine-readable summary {added,removed,unchanged,addedIssues}.");
             Console.WriteLine("       Exit code is 1 when issues were added.");
             return 0;
         }
 
         // --against <file> is an alias for the before-position (PLAN.md CI example).
+        var json = args.Contains("--json");
         var paths = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
@@ -683,6 +686,30 @@ class Program
         }
 
         var (added, removed, unchangedCount) = ReportDiff.Compare(before, after);
+
+        // Machine-readable summary for CI consumers (the layoutguard GitHub Action posts
+        // this as a PR comment); human text stays the default.
+        if (json)
+        {
+            var summary = new
+            {
+                added = added.Count,
+                removed = removed.Count,
+                unchanged = unchangedCount,
+                addedIssues = added.Select(i => new
+                {
+                    ruleId = i.RuleId,
+                    ruleName = i.RuleName,
+                    control = i.ControlName,
+                    severity = i.Severity.ToString(),
+                    detail = i.Detail
+                }).ToList(),
+                removedIssues = removed.Select(i => new { ruleId = i.RuleId, control = i.ControlName }).ToList()
+            };
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(summary));
+            return added.Count > 0 ? 1 : 0;
+        }
+
         Console.WriteLine($"Diff {paths[0]} -> {paths[1]}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
         foreach (var issue in added)
             Console.WriteLine($"  + [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");

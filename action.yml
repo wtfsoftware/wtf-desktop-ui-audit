@@ -1,0 +1,142 @@
+name: LayoutGuard
+description: >-
+  Headless layout check for WinForms/.NET with a PR regression comment.
+  Renders real controls on a windows runner, reports issues, and diffs them
+  against a baseline report so only NEW issues fail the job.
+author: LayoutGuard
+
+inputs:
+  target:
+    description: Assembly (.dll) containing public Form types to check
+    required: true
+  build-command:
+    description: Command that builds the target assembly
+    required: false
+    default: dotnet build -c Release
+  baseline:
+    description: Baseline report (json or sarif from `layoutguard check`) to diff against
+    required: false
+    default: ''
+  cli-version:
+    description: LayoutGuard CLI release tag to install (default: latest release)
+    required: false
+    default: latest
+  fail-on-regression:
+    description: Fail the job when new issues appear vs the baseline
+    required: false
+    default: 'true'
+  comment:
+    description: Create/update a PR comment with the regression summary
+    required: false
+    default: 'true'
+
+outputs:
+  added:
+    description: New issues vs baseline (empty when no baseline given)
+    value: ${{ steps.diff.outputs.added }}
+  removed:
+    description: Fixed issues vs baseline
+    value: ${{ steps.diff.outputs.removed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install layoutguard CLI
+      shell: pwsh
+      run: |
+        $repo = '${{ github.action_repository }}'
+        $tag = '${{ inputs.cli-version }}'
+        if ($tag -eq 'latest') {
+          $tag = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest").tag_name
+        }
+        $zip = "$env:RUNNER_TEMP/layoutguard.zip"
+        Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/releases/download/$tag/layoutguard-$tag-win-x64.zip" -OutFile $zip
+        $dir = "$env:RUNNER_TEMP/layoutguard"
+        Expand-Archive -Path $zip -DestinationPath $dir -Force
+        $exeDir = (Get-ChildItem -Path $dir -Filter LayoutGuard.Cli.exe -Recurse | Select-Object -First 1).DirectoryName
+        Add-Content -Path $env:GITHUB_PATH -Value $exeDir
+        Write-Host "Installed layoutguard from $tag ($exeDir)"
+
+    - name: Build
+      shell: pwsh
+      run: ${{ inputs.build-command }}
+
+    - name: Layout check
+      id: check
+      shell: pwsh
+      continue-on-error: true
+      run: LayoutGuard.Cli.exe check "${{ inputs.target }}" --format sarif --output layoutguard-current.sarif
+
+    - name: Diff against baseline
+      id: diff
+      if: inputs.baseline != ''
+      shell: pwsh
+      continue-on-error: true
+      run: |
+        if (-not (Test-Path '${{ inputs.baseline }}')) {
+          Write-Host "::warning::baseline '${{ inputs.baseline }}' not found - regression diff skipped"
+          "added=" >> $env:GITHUB_OUTPUT
+          exit 0
+        }
+        $json = LayoutGuard.Cli.exe diff --against '${{ inputs.baseline }}' layoutguard-current.sarif --json | Out-String
+        $json | Set-Content -Path layoutguard-diff.json
+        $summary = $json | ConvertFrom-Json
+        "added=$($summary.added)" >> $env:GITHUB_OUTPUT
+        "removed=$($summary.removed)" >> $env:GITHUB_OUTPUT
+
+    - name: Comment on pull request
+      if: github.event_name == 'pull_request' && inputs.comment == 'true'
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASELINE: ${{ inputs.baseline }}
+        ADDED: ${{ steps.diff.outputs.added }}
+        REMOVED: ${{ steps.diff.outputs.removed }}
+      run: |
+        $marker = '<!-- layoutguard-bot -->'
+        $sarif = Get-Content layoutguard-current.sarif -Raw | ConvertFrom-Json
+        $results = @($sarif.runs[0].results)
+        $body = "## LayoutGuard`n`n"
+        if ($results.Count -eq 0) { $body += ":white_check_mark: No layout issues found.`n" }
+        else { $body += "**$($results.Count)** layout issue(s) in this build." }
+        if ($env:BASELINE -ne '' -and $env:ADDED -ne '') {
+          $body += "`n`nvs baseline: **+$($env:ADDED)** new, **-$($env:REMOVED)** fixed"
+          if ([int]$env:ADDED -gt 0) {
+            $added = (Get-Content layoutguard-diff.json -Raw | ConvertFrom-Json).addedIssues | Select-Object -First 20
+            foreach ($i in $added) { $body += "`n- ``$($i.ruleId)`` $($i.ruleName) @ $($i.control): $($i.detail)" }
+          }
+        } else {
+          $body += "`n`n_No baseline provided - pass ``baseline:`` to gate on regressions._"
+        }
+        $body += "`n`n$marker"
+        $api = "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments"
+        $existing = Invoke-RestMethod "$api?per_page=100" | Where-Object { $_.body -like "*layoutguard-bot*" } | Select-Object -First 1
+        $payload = @{ body = $body } | ConvertTo-Json
+        if ($existing) {
+          Invoke-RestMethod -Method Patch "$api/$($existing.id)" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -Body $payload -ContentType 'application/json' | Out-Null
+        } else {
+          Invoke-RestMethod -Method Post $api -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -Body $payload -ContentType 'application/json' | Out-Null
+        }
+
+    - name: Upload reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: layoutguard-reports
+        path: |
+          layoutguard-current.sarif
+          layoutguard-diff.json
+        if-no-files-found: ignore
+
+    - name: Regression gate
+      if: inputs.fail-on-regression == 'true' && steps.diff.outputs.added != '' && steps.diff.outputs.added != '0'
+      shell: pwsh
+      run: |
+        Write-Host "::error::Layout regression: $($env:ADDED) new issue(s) vs baseline"
+        exit 1
+      env:
+        ADDED: ${{ steps.diff.outputs.added }}
+
+branding:
+  icon: check-square
+  color: green
