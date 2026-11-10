@@ -102,7 +102,7 @@ class Program
             Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit, github-actions, gitlab");
             Console.WriteLine("  --output <path>    Output file path");
             Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
-            Console.WriteLine("  --visual           Enable visual screenshot analysis");
+            Console.WriteLine("  --visual           Final pass: screenshot analysis for variants with zero errors");
             Console.WriteLine("  --dpi 96,120,144        Render each DPI variant (font-scale emulation, dpi/96)");
             Console.WriteLine("  --font-scale 1.0,1.5    Render each font-size variant");
             Console.WriteLine("  --pseudo-locale    Inflate control texts ~40% to catch localization overflow");
@@ -173,8 +173,8 @@ class Program
                         ? new RenderOptions { PseudoLocale = pseudoLocale, RightToLeft = rtl }
                         : null);
 
-        if (visual && variants.Any(v => v is not null))
-            Console.Error.WriteLine("Warning: render matrix is ignored for --visual (single render path)");
+        if (visual)
+            Console.Error.WriteLine("Visual analysis runs as a final pass only for variants with zero errors");
 
         // shortcut: no explicit Unload; the context is collectible and the process is short-lived
         var targetPath = Path.GetFullPath(dllPath);
@@ -224,7 +224,7 @@ class Program
                     // here (main thread) makes GDI rendering cross-thread and crash randomly.
                     // For render variants we keep the handle un-created so Check runs on THIS
                     // instance and ApplyTo mutations are not lost to re-creation.
-                    if (!visual && variant is null)
+                    if (variant is null)
                     {
                         form.CreateControl();
                         Thread.Sleep(200);
@@ -232,11 +232,28 @@ class Program
                     }
 
                     var swCheck = System.Diagnostics.Stopwatch.StartNew();
-                    var report = visual
-                        ? LayoutChecker.CheckWithVisual(form, visualConfig)
-                        : variant is null
-                            ? LayoutChecker.Check(form)
-                            : LayoutChecker.Check(form, options: variant);
+                    var report = variant is null
+                        ? LayoutChecker.Check(form)
+                        : LayoutChecker.Check(form, options: variant);
+
+                    // --visual is a final pass: screenshot analysis only for variants the
+                    // geometry rules left without errors (it is slow and finds polish issues).
+                    if (visual)
+                    {
+                        if (report.HasErrors)
+                        {
+                            Console.Error.WriteLine(
+                                $"Visual pass skipped for {formType.Name}: fix {report.ErrorCount} error(s) first.");
+                        }
+                        else
+                        {
+                            form.Dispose();
+                            form = hasParameterlessCtor
+                                ? (Form)Activator.CreateInstance(formType)!
+                                : (Form)factory!.Invoke(null, null)!;
+                            report = LayoutChecker.CheckWithVisual(form, visualConfig);
+                        }
+                    }
 
                     allReports.Add(report);
                     form.Dispose();

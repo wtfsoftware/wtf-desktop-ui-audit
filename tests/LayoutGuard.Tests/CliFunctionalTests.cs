@@ -131,6 +131,28 @@ public class CliFunctionalTests
         Assert.AreEqual(-1, stderr.IndexOf("MissingMethodException"), "must not dump stack traces");
     }
 
+    // --- check: --visual final pass policy ---
+
+    [TestMethod]
+    public void Check_VisualFinalPass_SkipsFormsWithErrors()
+    {
+        var outPath = Path.Combine(_dir, "vis.json");
+        var (_, stderr) = MainCaptureErr("check", SelfDll, "--visual", "--format", "json", "--output", outPath);
+
+        StringAssert.Contains(stderr, "Visual pass skipped for BrokenFormForTests",
+            "forms with geometry errors must not reach the slow visual pass");
+    }
+
+    [TestMethod]
+    public void Check_VisualFinalPass_RunsForCleanForms()
+    {
+        var outPath = Path.Combine(_dir, "vis2.json");
+        var (_, stderr) = MainCaptureErr("check", SelfDll, "--visual", "--format", "json", "--output", outPath);
+
+        Assert.IsFalse(stderr.Contains("Visual pass skipped for GoodForm"),
+            "the clean fixture must get its visual final pass");
+    }
+
     // --- init --tests ---
 
     [TestMethod]
