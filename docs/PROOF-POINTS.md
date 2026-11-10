@@ -157,6 +157,11 @@ control bounds. Measured on hand-built STA forms (Segoe UI 12 pt), production re
    method, not a bug: proving it would require reporting on missing words alone, which the poor-recall
    policy forbids (item 3 above). The bottom-edge path is retained for GDI+ compatible rendering and
    externally supplied screenshots, both covered by unit tests.
+2b. Same form re-measured with `Label.UseCompatibleTextRendering = true`: GDI+ DOES draw the second
+   line clipped (sporadic stem ink at y=67..69, control bottom 69) and the OCR box grows over it
+   (H=25, right=109, gap 16 <= max(12, lineHeight)), so VIS009 fires end-to-end via the CLI on the
+   GDI+ form while the production-GDI twin stays silent. The bottom-edge evidence is therefore live
+   for real GDI+ rendering, not only synthetic bitmaps.
 3. `--dpi 96,120 --pseudo-locale` (inflates text ~40 %) and `--rtl` on the truncated form: VIS009
    fires normally (once per form), no crash - the OCR pass is variant-independent, so a cut that
    shows at 96 px also shows inflated. No false positives reintroduced on ProxyBridgeApp (0).
