@@ -1,4 +1,4 @@
-# WinForms Layout Inspector → Ultimate Headless UI Testing Framework
+# LayoutGuard → Ultimate Headless UI Testing Framework
 
 ## Vision
 
@@ -28,7 +28,7 @@
 | Visual regression (ScreenshotCapture + ImageDiff) | ✅ Реализовано |
 | Performance metrics (5 PERF правил) | ✅ Реализованы |
 | SARIF/JUnit/GitHub Actions reporters | ✅ Реализованы |
-| Configuration system (.winformslint.json v2) | ✅ Реализована |
+| Configuration system (.layoutguard.json v2) | ✅ Реализована |
 | Plugin system (RegisterFromAssembly) | ✅ Базовый |
 | LintConfig discovery + severity override | ✅ Реализовано |
 | WPF/Avalonia support | ✅ WPF + Avalonia реализовано |
@@ -126,7 +126,7 @@
 
 **Новые файлы:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 ├── Rules/
 │   ├── IRule.cs                  ← new: public interface
 │   ├── RuleContext.cs            ← new: context passed to rules
@@ -139,7 +139,7 @@ src/WinFormsLayoutInspector/
 
 **Изменённые файлы:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 ├── LayoutChecker.cs              ← refactor: use RuleEngine
 ├── LayoutReport.cs               ← add alias: InspectionReport = LayoutReport
 ├── LayoutIssue.cs                ← add alias/interface implementation
@@ -280,7 +280,7 @@ public static class TouchTargetSize
 
 **Новые файлы:**
 ```
-src/WinFormsLayoutInspector/Headless/Rules/
+src/LayoutGuard/Headless/Rules/
 ├── TabOrderAlignmentRule.cs
 ├── EmptyAccessibleNameRule.cs
 ├── LowContrastColorRule.cs
@@ -295,7 +295,7 @@ src/WinFormsLayoutInspector/Headless/Rules/
 
 **Новые утилиты:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 └── ColorContrast.cs
 └── TabOrder.cs
 └── TouchTargetSize.cs
@@ -444,7 +444,7 @@ public static class SnapshotTester
 
 ```
 <project>/
-└── .winformslint/
+└── .layoutguard/
     ├── baselines/
     │   ├── MainForm.png
     │   ├── SettingsForm.png
@@ -458,20 +458,20 @@ public static class SnapshotTester
 
 ```bash
 # Capture baseline
-winformslint snapshot capture MainForm.dll --baseline-dir .winformslint/baselines
+layoutguard snapshot capture MainForm.dll --baseline-dir .layoutguard/baselines
 
 # Compare against baseline
-winformslint snapshot compare MainForm.dll --baseline-dir .winformslint/baselines --tolerance 0.02
+layoutguard snapshot compare MainForm.dll --baseline-dir .layoutguard/baselines --tolerance 0.02
 
 # Update baseline
-winformslint snapshot update MainForm.dll --baseline-dir .winformslint/baselines
+layoutguard snapshot update MainForm.dll --baseline-dir .layoutguard/baselines
 ```
 
 #### Реализация
 
 **Новые файлы:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 ├── ScreenshotCapture.cs        ← Graphics.CopyFromScreen alternative for headless
 ├── ImageDiff.cs                ← System.Drawing.Common pixel comparison
 ├── SnapshotTester.cs           ← Public API
@@ -480,8 +480,8 @@ src/WinFormsLayoutInspector/
 
 **Изменения:**
 ```
-src/WinFormsLayoutInspector/Reporters/HtmlReporter.cs  ← add diff visualization
-cli/WinFormsLayoutInspector.Cli/Program.cs              ← add snapshot command
+src/LayoutGuard/Reporters/HtmlReporter.cs  ← add diff visualization
+cli/LayoutGuard.Cli/Program.cs              ← add snapshot command
 ```
 
 #### Сложность
@@ -523,7 +523,7 @@ public static byte[] RenderToBitmap(Control control)
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/your-username/WinFormsLayoutInspector/main/schema.json",
+  "$schema": "https://raw.githubusercontent.com/your-username/LayoutGuard/main/schema.json",
   
   "version": "2.0",
   
@@ -585,7 +585,7 @@ public static byte[] RenderToBitmap(Control control)
       "minTouchTargetPx": 24
     },
     "screenshot": {
-      "baselineDir": ".winformslint/baselines",
+      "baselineDir": ".layoutguard/baselines",
       "defaultTolerance": 0.01,
       "captureOnFail": true
     }
@@ -627,7 +627,7 @@ public static byte[] RenderToBitmap(Control control)
 
 **Новые:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 ├── Config/
 │   ├── LintConfig.cs           ← root config model
 │   ├── RuleSeverityConfig.cs   ← per-rule severity
@@ -637,7 +637,7 @@ src/WinFormsLayoutInspector/
 │   ├── AutofixConfig.cs        ← autofix settings
 │   └── ConfigLoader.cs         ← JSON loading + validation
 └── Schema/
-    └── winformslint.schema.json← JSON Schema for IntelliSense
+    └── layoutguard.schema.json← JSON Schema for IntelliSense
 ```
 
 #### Тесты
@@ -657,8 +657,8 @@ src/WinFormsLayoutInspector/
 ```csharp
 public static class SarifReporter
 {
-    public static string Serialize(LayoutReport report, string toolName = "WinFormsLayoutInspector");
-    public static void Save(LayoutReport report, string filePath, string toolName = "WinFormsLayoutInspector");
+    public static string Serialize(LayoutReport report, string toolName = "LayoutGuard");
+    public static void Save(LayoutReport report, string filePath, string toolName = "LayoutGuard");
 }
 ```
 
@@ -672,7 +672,7 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
   "runs": [{
     "tool": {
       "driver": {
-        "name": "WinFormsLayoutInspector",
+        "name": "LayoutGuard",
         "version": "2.0.0",
         "rules": [
           {
@@ -685,7 +685,7 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
         ]
       },
       "extensions": [{
-        "name": "WinFormsLayoutInspector",
+        "name": "LayoutGuard",
         "version": "2.0.0"
       }]
     },
@@ -709,14 +709,14 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
 #### JUnit XML Reporter
 
 ```xml
-<testsuite name="WinFormsLayoutInspector" tests="5" failures="2" errors="0">
-  <testcase name="MainForm_Check" classname="WinFormsLayoutInspector" time="0.523">
+<testsuite name="LayoutGuard" tests="5" failures="2" errors="0">
+  <testcase name="MainForm_Check" classname="LayoutGuard" time="0.523">
     <failure message="L001: panel1 overlaps panel2">...</failure>
   </testcase>
-  <testcase name="SettingsForm_Check" classname="WinFormsLayoutInspector" time="0.312">
+  <testcase name="SettingsForm_Check" classname="LayoutGuard" time="0.312">
     <failure message="L002: button1 clipped by panel1">...</failure>
   </testcase>
-  <testcase name="DashboardForm_Check" classname="WinFormsLayoutInspector" time="0.445"/>
+  <testcase name="DashboardForm_Check" classname="LayoutGuard" time="0.445"/>
 </testsuite>
 ```
 
@@ -732,7 +732,7 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
 
 **Новые:**
 ```
-src/WinFormsLayoutInspector/Reporters/
+src/LayoutGuard/Reporters/
 ├── SarifReporter.cs        ← new
 ├── JUnitXmlReporter.cs     ← new
 └── GitHubActionsReporter.cs ← new
@@ -797,7 +797,7 @@ public void MainForm_Layout_ShouldBeValid()
 
 **Новые файлы:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 ├── Testing/
 │   ├── LayoutAssertions.cs     ← MSTest extensions
 │   ├── LayoutExtensions.cs     ← NUnit extensions
@@ -806,7 +806,7 @@ src/WinFormsLayoutInspector/
 
 **Изменения:**
 ```
-tests/WinFormsLayoutInspector.Tests/
+tests/LayoutGuard.Tests/
 └── FluentApiTests.cs           ← tests for fluent API
 ```
 
@@ -867,18 +867,18 @@ public class UnparentedWidthFixer : ICodeFixProvider
 
 ```bash
 # Roslyn-based autofix
-winformslint fix src --roslyn --dry-run
-winformslint fix src --roslyn --include-warnings
+layoutguard fix src --roslyn --dry-run
+layoutguard fix src --roslyn --include-warnings
 
 # Review changes
-winformslint fix review <diff-file.patch>
+layoutguard fix review <diff-file.patch>
 ```
 
 #### Файлы
 
 **Новые:**
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 └── CodeFix/
     ├── CodeFixProvider.cs        ← interface + base
     ├── CodeFixEngine.cs          ← Roslyn engine
@@ -891,7 +891,7 @@ src/WinFormsLayoutInspector/
 
 **Удалённое (deprecated → removed):**
 ```
-src/WinFormsLayoutInspector/AutoFix/        ← removed, replaced by CodeFix/ (Roslyn AST)
+src/LayoutGuard/AutoFix/        ← removed, replaced by CodeFix/ (Roslyn AST)
 ```
 
 **Оценка:** 4-5 дней
@@ -906,30 +906,30 @@ src/WinFormsLayoutInspector/AutoFix/        ← removed, replaced by CodeFix/ (R
 
 ```bash
 # New commands
-winformslint doctor               # Diagnose environment, dependencies
-winformslint rules                # List all rules with descriptions
-winformslint profiles             # List available rule profiles
-winformslint diff                 # Compare current run vs last run
-winformslint trend                # Show trend over last N runs
-winformslint schema               # Output JSON schema for config
-winformslint snapshot capture     # Capture screenshot baseline
-winformslint snapshot compare     # Compare against baseline
-winformslint snapshot update      # Update baseline
+layoutguard doctor               # Diagnose environment, dependencies
+layoutguard rules                # List all rules with descriptions
+layoutguard profiles             # List available rule profiles
+layoutguard diff                 # Compare current run vs last run
+layoutguard trend                # Show trend over last N runs
+layoutguard schema               # Output JSON schema for config
+layoutguard snapshot capture     # Capture screenshot baseline
+layoutguard snapshot compare     # Compare against baseline
+layoutguard snapshot update      # Update baseline
 ```
 
 #### Улучшения UX
 
 ```bash
 # Interactive mode (TUI)
-winformslint check app.dll --interactive
+layoutguard check app.dll --interactive
   # Показывает issues в стиле fzf/skim — фильтрация, навигация, подсветка
 
 # Watch mode (dev)
-winformslint watch src/*.cs --interval 5000
+layoutguard watch src/*.cs --interval 5000
   # Перезапуск при изменении файлов, diff против предыдущего результата
 
 # Parallel mode (scan)
-winformslint scan build/ --parallel 4
+layoutguard scan build/ --parallel 4
   # Проверка форм параллельно (N потоков)
 ```
 
@@ -937,8 +937,8 @@ winformslint scan build/ --parallel 4
 
 **Изменения:**
 ```
-cli/WinFormsLayoutInspector.Cli/Program.cs  ← extensive rewrite
-cli/WinFormsLayoutInspector.Cli/            ← new commands
+cli/LayoutGuard.Cli/Program.cs  ← extensive rewrite
+cli/LayoutGuard.Cli/            ← new commands
 ```
 
 **Оценка:** 3-4 дня
@@ -979,8 +979,8 @@ jobs:
       
       - name: Layout check (SARIF)
         run: |
-          dotnet tool install -g WinFormsLayoutInspector.Cli
-          winformslint scan bin/Release/net8.0-windows/ \
+          dotnet tool install -g LayoutGuard.Cli
+          layoutguard scan bin/Release/net8.0-windows/ \
             --format sarif \
             --report-file layout-results.sarif \
             --github-actions
@@ -993,7 +993,7 @@ jobs:
       
       - name: Check for regressions
         run: |
-          winformslint diff --against .winformslint/baseline.sarif
+          layoutguard diff --against .layoutguard/baseline.sarif
           # Fails if error count increased
 ```
 
@@ -1005,8 +1005,8 @@ layout-check:
   image: mcr.microsoft.com/dotnet/sdk:8.0
   script:
     - dotnet build -c Release
-    - dotnet tool install -g WinFormsLayoutInspector.Cli
-    - winformslint scan bin/Release/net8.0-windows/ --format sarif --report-file results.sarif
+    - dotnet tool install -g LayoutGuard.Cli
+    - layoutguard scan bin/Release/net8.0-windows/ --format sarif --report-file results.sarif
   artifacts:
     reports:
       codequality: results.sarif
@@ -1023,15 +1023,15 @@ RUN dotnet build -c Release
 FROM mcr.microsoft.com/dotnet/runtime:8.0
 WORKDIR /app
 COPY --from=build /src/bin/Release/net8.0-windows/ .
-COPY --from=build /src/cli/WinFormsLayoutInspector.Cli/bin/Release/net8.0/publish/ /usr/local/bin/
-ENTRYPOINT ["winformslint", "scan", "."]
+COPY --from=build /src/cli/LayoutGuard.Cli/bin/Release/net8.0/publish/ /usr/local/bin/
+ENTRYPOINT ["layoutguard", "scan", "."]
 ```
 
 #### Тренды
 
 ```bash
 # Записывает метрики после каждого запуска
-# .winformslint/metrics.json
+# .layoutguard/metrics.json
 {
   "runs": [
     { "timestamp": "2026-11-06T15:00:00Z", "errors": 5, "warnings": 12, "forms": 8, "controls": 234, "renderTimeMs": 450 },
@@ -1051,7 +1051,7 @@ ENTRYPOINT ["winformslint", "scan", "."]
 #### Архитектура — РЕАЛИЗОВАНО
 
 ```
-src/WinFormsLayoutInspector.Wpf/
+src/LayoutGuard.Wpf/
 ├── WpfInspector.cs          ✅ IInspector<Window>
 ├── WpfControlRect.cs        ✅ ControlSnapshot (WPF-specific)
 ├── WpfWalker.cs             ✅ Recursive walk of VisualTree
@@ -1146,7 +1146,7 @@ Phase 4: Visual Regression ✅ DONE
   └─ Screenshot capture, image diff, baseline management
 
 Phase 5: Configuration System ✅ DONE
-  └─ .winformslint.json v2, profiles, ignores, reporting config
+  └─ .layoutguard.json v2, profiles, ignores, reporting config
 
 Phase 6: Advanced Reporters ✅ DONE
   └─ SARIF, JUnit XML, GitHub Actions annotations
@@ -1179,7 +1179,7 @@ Phase 13: Visual Regression + GitLab Reporter + Watch Mode ✅ DONE
   └─ GitLabReporter ✅ (CI JSON format compatible with GitLab Code Quality)
   └─ CLI: snapshot capture|compare|update, watch
   └─ ScreenshotCapture improved (FindDiffRegions with flood-fill)
-  └─ Baseline management: .winformslint/baselines/, .winformslint/diffs/
+  └─ Baseline management: .layoutguard/baselines/, .layoutguard/diffs/
 
 Phase 14: Visual Screenshot Analysis (Heuristic + External Vision) ✅ DONE
   └─ ScreenshotImage ✅ (ImageSharp wrapper)
@@ -1237,10 +1237,10 @@ TESTS: 1187 all passing
 │                                                             │
 │  CLI Layer                                                  │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │ winformslint check | scan | fix | report | init    │   │
-│  │ winformslint snapshot capture | compare | update   │   │
-│  │ winformslint diff | trend | rules | profiles       │   │
-│  │ winformslint doctor | watch                        │   │
+│  │ layoutguard check | scan | fix | report | init    │   │
+│  │ layoutguard snapshot capture | compare | update   │   │
+│  │ layoutguard diff | trend | rules | profiles       │   │
+│  │ layoutguard doctor | watch                        │   │
 │  └─────────────────────────────────────────────────────┘   │
 │                                                             │
 │  Library Layer (NuGet)                                      │
@@ -1323,10 +1323,10 @@ TESTS: 1187 all passing
 
 ```bash
 # Old v1 config
-winformslint init  # → .winformslint.json (v1 format)
+layoutguard init  # → .layoutguard.json (v1 format)
 
 # Auto-migrate to v2
-winformslint doctor  # detects v1 config, offers migration
+layoutguard doctor  # detects v1 config, offers migration
 
 # New v2 config
 {
@@ -1410,15 +1410,15 @@ winformslint doctor  # detects v1 config, offers migration
 - [x] Проверить `Directory.Build.props`: `<CollectCoverage>true</CollectCoverage>`, `<CoverletOutputFormat>opencover</CoverletOutputFormat>`, `<CoverletOutput>./coverage/coverage.opencover.xml</CoverletOutput>`
 - [x] Проверить `coverlet.source MSTest` compatibility: `dotnet test` + `MSTest v3` + `coverlet.msbuild` — работают корректно
 - [x] Убедиться, что `coverage.opencover.xml` содержит `visitedSequencePoints > 0`
-- [x] Добавить `ExcludeByAttribute` и `ExcludeByFile` в `WinFormsLayoutInspector.Tests.csproj`
-- [x] Coverage report генерируется в `tests/WinFormsLayoutInspector.Tests/coverage/coverage.opencover.xml`
+- [x] Добавить `ExcludeByAttribute` и `ExcludeByFile` в `LayoutGuard.Tests.csproj`
+- [x] Coverage report генерируется в `tests/LayoutGuard.Tests/coverage/coverage.opencover.xml`
 - [x] Добавить `CoverletReportThreshold=50` для enforcement минимального покрытия
 - [x] Добавить `test.runsettings` с `<RunSettings><CodeCoverage><ModulePaths><exclude>...</exclude></ModulePaths></CodeCoverage></RunSettings>`
 
 #### Файлы
 | Файл | Описание |
 |------|----------|
-| `tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj` | Coverlet настройки |
+| `tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj` | Coverlet настройки |
 
 **Оценка:** 0.5 дня
 **Статус:** ✅ DONE — CollectCoverage=true, threshold=50, все настройки в .csproj
@@ -1648,7 +1648,7 @@ public void Program_CheckCommand_OutputsReport()
 |---|----------|---------|--------|
 | P1 | Ноль коммитов в git | .gitignore + initial commit | ✅ |
 | P2 | Release-сборка заблокирована лицензией SixLabors ImageSharp 4.1.3 | Перевести `ColorAnalyzer` + `SnapshotTester` на System.Drawing, удалить пакет | ✅ |
-| P3 | CI сломан: триггеры на `main` (ветка `master`), тесты запускаются с `--no-build` без сборки тестового проекта, шаг SARIF зовёт несуществующую команду `winformslint scan`, samples-fallback без `UseWindowsForms` | Переписать `ci.yml` | ✅ |
+| P3 | CI сломан: триггеры на `main` (ветка `master`), тесты запускаются с `--no-build` без сборки тестового проекта, шаг SARIF зовёт несуществующую команду `layoutguard scan`, samples-fallback без `UseWindowsForms` | Переписать `ci.yml` | ✅ |
 | P4 | Нет релизного конвейера; версия 1.0.0 «сожжена», CHANGELOG с датой `2025-xx-xx` | `publish.yml` по тегу + версия 1.1.0 | ✅ |
 
 ### 🟡 Качество инструмента
@@ -1665,7 +1665,7 @@ public void Program_CheckCommand_OutputsReport()
 
 | # | Проблема | Решение | Статус |
 |---|----------|---------|--------|
-| T1 | Тестовые проекты `WinFormsLayoutInspector.Avalonia.Tests` / `Wpf.Tests` существуют, но не входят в прогоны | Запустить, починить, включить в CI | ✅ (7 WPF + 15 Avalonia, в slnx и ci.yml) |
+| T1 | Тестовые проекты `LayoutGuard.Avalonia.Tests` / `Wpf.Tests` существуют, но не входят в прогоны | Запустить, починить, включить в CI | ✅ (7 WPF + 15 Avalonia, в slnx и ci.yml) |
 | T2 | Analyzers ~18% покрытия | Roslyn Verifier-тесты для WFL001–WFL005 | ✅ (компиляция-тесты pos/neg ×5; попутно исправлен мёртвый баг: цели присваиваний в object-initializer — `IdentifierNameSyntax` — не распознавались, анализаторы никогда не срабатывали на валидном коде; `SyntaxHelpers.TargetName/GetTypeName`) |
 | T3 | Нет сканирования CVE зависимостей | `dotnet list package --vulnerable` шаг в CI + Dependabot | ✅ |
 | T4 | Порог покрытия `total=50` маскирует пер-модульную деградацию | Вернуть per-module gate после T1/T2 | ⏳ (гейты в csproj добавлены, пороги финализируются по замерам) |
@@ -1708,7 +1708,7 @@ public void Program_CheckCommand_OutputsReport()
 
 Превращает инструмент в «встроенного ревьюера»: диф уже есть (`diff --against`), не хватает упаковки.
 
-- `action.yml` (composite, runs-on windows): checkout → build → `winformslint check` → upload baseline артефактом → `diff` против baseline из последней merge-коммиты → комментарий к PR в стиле «+2 errors, -1 warning».
+- `action.yml` (composite, runs-on windows): checkout → build → `layoutguard check` → upload baseline артефактом → `diff` против baseline из последней merge-коммиты → комментарий к PR в стиле «+2 errors, -1 warning».
 - Baseline-кэш: GitHub cache по ключу `main`-коммита артефакта SARIF.
 - Дистрибутив внутри action: zip из GitHub Releases (T7 уже готов).
 
@@ -1716,7 +1716,7 @@ public void Program_CheckCommand_OutputsReport()
 
 ### F4: `init --tests` — генератор тестов 🟡 приоритет ④
 
-- `winformslint init --tests` скаффолдит `LayoutTests.cs` (по тесту на форму, `form.PassLayout()`), подхваченные из уже найденных форм + CI-workflow сниппет.
+- `layoutguard init --tests` скаффолдит `LayoutTests.cs` (по тесту на форму, `form.PassLayout()`), подхваченные из уже найденных форм + CI-workflow сниппет.
 - Чистый скаффолд кода поверх существующего LayoutExtensions — дёшево, резко снижает time-to-first-check.
 
 **Оценка:** 1 день.

@@ -25,28 +25,28 @@ jobs:
         # 10.0.x last => default SDK (needed to parse .slnx); 8.0 runtime available for tests
 
       - name: Restore solution
-        run: dotnet restore WinFormsLayoutInspector.slnx
+        run: dotnet restore LayoutGuard.slnx
 
       - name: Audit vulnerable packages
         run: |
-          dotnet list WinFormsLayoutInspector.slnx package --vulnerable --include-transitive | Tee-Object -FilePath vuln.txt
+          dotnet list LayoutGuard.slnx package --vulnerable --include-transitive | Tee-Object -FilePath vuln.txt
           if (Select-String -Path vuln.txt -Pattern "has a known vulnerability" -Quiet) {
             Write-Error "Vulnerable packages detected (see above)"; exit 1
           }
 
       - name: Build solution
-        run: dotnet build WinFormsLayoutInspector.slnx -c Debug --no-restore
+        run: dotnet build LayoutGuard.slnx -c Debug --no-restore
 
       - name: Test (all)
         run: >
-          dotnet test tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj -c Debug --no-build
+          dotnet test tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj -c Debug --no-build
           --logger "trx;LogFileName=test-results.trx"
           --logger "console;verbosity=minimal"
 
       - name: Test (WPF + Avalonia modules)
         run: |
-          dotnet test tests/WinFormsLayoutInspector.Wpf.Tests/WinFormsLayoutInspector.Wpf.Tests.csproj -c Debug --no-build
-          dotnet test tests/WinFormsLayoutInspector.Avalonia.Tests/WinFormsLayoutInspector.Avalonia.Tests.csproj -c Debug --no-build
+          dotnet test tests/LayoutGuard.Wpf.Tests/LayoutGuard.Wpf.Tests.csproj -c Debug --no-build
+          dotnet test tests/LayoutGuard.Avalonia.Tests/LayoutGuard.Avalonia.Tests.csproj -c Debug --no-build
 
       - name: Upload test results
         if: always()
@@ -75,12 +75,12 @@ jobs:
           dotnet build ./sample/BrokenSample.csproj -c Release -o ./build/output
 
       - name: Build CLI (Release)
-        run: dotnet build cli/WinFormsLayoutInspector.Cli/WinFormsLayoutInspector.Cli.csproj -c Release
+        run: dotnet build cli/LayoutGuard.Cli/LayoutGuard.Cli.csproj -c Release
 
       - name: Run layout check (SARIF)
         run: |
           $dll = (Get-ChildItem ./build/output/BrokenSample.dll).FullName
-          dotnet cli/WinFormsLayoutInspector.Cli/bin/Release/net8.0-windows/WinFormsLayoutInspector.Cli.dll check $dll --format sarif --output layout-results.sarif
+          dotnet cli/LayoutGuard.Cli/bin/Release/net8.0-windows/LayoutGuard.Cli.dll check $dll --format sarif --output layout-results.sarif
           # exit 1 means issues found (expected for the sample) — the SARIF file is what matters
           exit 0
         continue-on-error: true

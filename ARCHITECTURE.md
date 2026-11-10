@@ -1,4 +1,4 @@
-# WinForms Layout Inspector — Architecture
+# LayoutGuard — Architecture
 
 > Generated from GitNexus knowledge graph index (2026-11-07)
 > 143 files | 2,453 nodes | 6,107 edges | 114 clusters | 199 execution flows
@@ -7,24 +7,24 @@
 
 ## 1. Overview
 
-**WinForms Layout Inspector** (`WinFormsLayoutInspector`) is a .NET 8 static + runtime analysis toolkit that validates the layout correctness of UI forms across WinForms, WPF, and Avalonia. It operates at three layers:
+**LayoutGuard** (`LayoutGuard`) is a .NET 8 static + runtime analysis toolkit that validates the layout correctness of UI forms across WinForms, WPF, and Avalonia. It operates at three layers:
 
 | Layer | What it does | Where |
 |-------|-------------|-------|
-| **Headless runtime rules** (IRule) | Executes real forms off-screen and checks layouts at runtime | `src/WinFormsLayoutInspector/Headless/Rules/` |
-| **Roslyn analyzers** (DiagnosticAnalyzer) | Static code analysis before the app runs | `src/WinFormsLayoutInspector.Analyzers/` |
-| **Visual analysis** (IVisionBackend) | Screenshot-based visual heuristics via external AI vision backend | `src/WinFormsLayoutInspector/VisualAnalysis/` |
+| **Headless runtime rules** (IRule) | Executes real forms off-screen and checks layouts at runtime | `src/LayoutGuard/Headless/Rules/` |
+| **Roslyn analyzers** (DiagnosticAnalyzer) | Static code analysis before the app runs | `src/LayoutGuard.Analyzers/` |
+| **Visual analysis** (IVisionBackend) | Screenshot-based visual heuristics via external AI vision backend | `src/LayoutGuard/VisualAnalysis/` |
 
 The project is split into **six** packages:
 
 | Project | Target | Package ID | Role |
 |---------|--------|------------|------|
-| `src/WinFormsLayoutInspector/` | `net8.0-windows` | `WinFormsLayoutInspector` | Core: headless rules, models, reporters, CodeFix engine |
-| `src/WinFormsLayoutInspector.Analyzers/` | `netstandard2.0` | `WinFormsLayoutInspector.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
-| `src/WinFormsLayoutInspector.Wpf/` | `net8.0-windows` | `WinFormsLayoutInspector.Wpf` | WPF-specific walker + inspector |
-| `src/WinFormsLayoutInspector.Avalonia/` | `net8.0-windows` | `WinFormsLayoutInspector.Avalonia` | Avalonia-specific walker + inspector |
-| `cli/WinFormsLayoutInspector.Cli/` | `net8.0-windows` | `WinFormsLayoutInspector.Cli` | CLI tool (distributed via GitHub Releases), commands: check, fix, report, diff, trend, etc. |
-| `tests/WinFormsLayoutInspector.Tests/` | `net8.0-windows` | — | MSTest test suite (625 tests) |
+| `src/LayoutGuard/` | `net8.0-windows` | `LayoutGuard` | Core: headless rules, models, reporters, CodeFix engine |
+| `src/LayoutGuard.Analyzers/` | `netstandard2.0` | `LayoutGuard.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
+| `src/LayoutGuard.Wpf/` | `net8.0-windows` | `LayoutGuard.Wpf` | WPF-specific walker + inspector |
+| `src/LayoutGuard.Avalonia/` | `net8.0-windows` | `LayoutGuard.Avalonia` | Avalonia-specific walker + inspector |
+| `cli/LayoutGuard.Cli/` | `net8.0-windows` | `LayoutGuard.Cli` | CLI tool (distributed via GitHub Releases), commands: check, fix, report, diff, trend, etc. |
+| `tests/LayoutGuard.Tests/` | `net8.0-windows` | — | MSTest test suite (625 tests) |
 
 ---
 
@@ -152,18 +152,18 @@ Core data types shared across all layers:
 The library supports **three UI frameworks** through a shared core + framework-specific adapters:
 
 ```
-WinFormsLayoutInspector (core)
+LayoutGuard (core)
 ├── ControlWalker.Walk(Form/Control)        ← WinForms walker
 ├── LayoutChecker.Check<T>()                ← WinForms entry point
 └── RuleRegistry.Execute(context)           ← unified rule execution
 
-WinFormsLayoutInspector.Wpf
+LayoutGuard.Wpf
 ├── WpfControlRect
 ├── WpfInspector.CheckWithRulesAsync<T>()
 ├── WpfWalker                               ← WPF control tree walker
 └── WpfRules/  (AlignmentConflict, CanvasDetachment, MarginOverflow)
 
-WinFormsLayoutInspector.Avalonia
+LayoutGuard.Avalonia
 ├── AvaloniaControlRect
 ├── AvaloniaInspector.CheckWithRulesAsync<T>()
 ├── AvaloniaWalker                           ← Avalonia control tree walker
@@ -172,7 +172,7 @@ WinFormsLayoutInspector.Avalonia
 
 ### 2.6 CLI
 
-The CLI project (`cli/WinFormsLayoutInspector.Cli/`) exposes commands:
+The CLI project (`cli/LayoutGuard.Cli/`) exposes commands:
 
 ```
 Program.cs — CLI entry point
@@ -267,7 +267,7 @@ Main(args)
 
 **Steps:**
 1. User opens project in Visual Studio / builds
-2. `WinFormsLayoutInspector.Analyzers` DLL loaded by Roslyn host
+2. `LayoutGuard.Analyzers` DLL loaded by Roslyn host
 3. `DiagnosticAnalyzer.Initialize(context)` — registers syntax/semantic actions
 4. On compilation, each analyzer inspects the AST:
    - `UnparentedWidthAnalyzer` — finds width on unparented controls
@@ -283,7 +283,7 @@ Main(args)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                    WinFormsLayoutInspector (core)                   │
+│                    LayoutGuard (core)                   │
 │                                                                     │
 │  LayoutChecker ─────────────────┐                                   │
 │  ControlWalker ─────────────────┼──► ControlRect / LayoutIssue       │
@@ -295,14 +295,14 @@ Main(args)
 │  Rules/RuleRegistry.cs ─────────────────────────────────────────────┤
 │                                                                     │
 ├─────────────────────────────────────────────────────────────────────┤
-│              WinFormsLayoutInspector.Analyzers                       │
+│              LayoutGuard.Analyzers                       │
 │                                                                     │
 │  LayoutAnalyzerGroup ──► 5 DiagnosticAnalyzers (WFL001-WFL005)     │
 │  Post-build copies DLL to analyzers/dotnet/cs/                     │
 │                                                                     │
 ├─────────────────────────────────────────────────────────────────────┤
-│              WinFormsLayoutInspector.Wpf                            │
-│              WinFormsLayoutInspector.Avalonia                       │
+│              LayoutGuard.Wpf                            │
+│              LayoutGuard.Avalonia                       │
 │                                                                     │
 │  [Framework-specific]                                               │
 │  ├─ WpfControlRect / AvaloniaControlRect                           │
@@ -311,13 +311,13 @@ Main(args)
 │  └─ WpfRules/ / AvaloniaRules/ (3 framework-specific rules each)   │
 │                                                                     │
 ├─────────────────────────────────────────────────────────────────────┤
-│              WinFormsLayoutInspector.Cli                            │
+│              LayoutGuard.Cli                            │
 │                                                                     │
 │  Program.cs ──► LayoutChecker / CodeFixEngine / Reporters          │
 │  TrendReporter ──► Historical trend tracking                       │
 │                                                                     │
 ├─────────────────────────────────────────────────────────────────────┤
-│              WinFormsLayoutInspector.Tests                          │
+│              LayoutGuard.Tests                          │
 │                                                                     │
 │  MSTest ──► 625 tests covering rules, analyzers, reporters,        │
 │              CodeFixEngine, VisualAnalysis, multi-framework support │
@@ -330,12 +330,12 @@ Main(args)
 
 ```mermaid
 graph TB
-    subgraph CLI["WinFormsLayoutInspector.Cli"]
+    subgraph CLI["LayoutGuard.Cli"]
         Main["Program.cs"]
         TrendReporter["TrendReporter"]
     end
 
-    subgraph Core["WinFormsLayoutInspector (core)"]
+    subgraph Core["LayoutGuard (core)"]
         LC["LayoutChecker"]
         CW["ControlWalker"]
         RR["RuleRegistry"]
@@ -390,7 +390,7 @@ graph TB
         CF5["ManualLocationInFlowCodeFix"]
     end
 
-    subgraph Analyzers["WinFormsLayoutInspector.Analyzers"]
+    subgraph Analyzers["LayoutGuard.Analyzers"]
         LA["LayoutAnalyzerGroup"]
         A10["UnparentedWidthAnalyzer"]
         A11["AutoSizeConflictAnalyzer"]
@@ -399,14 +399,14 @@ graph TB
         A14["ManualLocationInFlowAnalyzer"]
     end
 
-    subgraph WPF["WinFormsLayoutInspector.Wpf"]
+    subgraph WPF["LayoutGuard.Wpf"]
         WCR["WpfControlRect"]
         WW["WpfWalker"]
         WI["WpfInspector"]
         WR1["WpfRules (3 rules)"]
     end
 
-    subgraph Avalonia["WinFormsLayoutInspector.Avalonia"]
+    subgraph Avalonia["LayoutGuard.Avalonia"]
         ACR["AvaloniaControlRect"]
         AW["AvaloniaWalker"]
         AI["AvaloniaInspector"]

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageType>DotTool</PackageType>
+    <PackageId>LayoutGuard.Cli</PackageId>
+    <Version>1.1.0</Version>
+    <Title>LayoutGuard CLI</Title>
+    <Description>CLI tool for WinForms layout validation. Check, fix, and report layout issues.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/your-username/LayoutGuard</PackageProjectUrl>
+    <PackageTags>winforms;layout;testing;inspect;cli;dotnet;roslyn;ci-cd</PackageTags>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>layoutguard</ToolCommandName>
+    <!-- shortcut: PackAsTool rejects windows TFMs (NETSDK1146), so the CLI cannot ship as a
+         NuGet dotnet-tool while it hosts WinForms. Distribute via dotnet publish / GitHub Releases.
+         See PLAN.md T7. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LayoutGuard\LayoutGuard.csproj" />
+    <ProjectReference Include="..\..\src\LayoutGuard.Wpf\LayoutGuard.Wpf.csproj" />
+    <ProjectReference Include="..\..\src\LayoutGuard.Avalonia\LayoutGuard.Avalonia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.8.0" />
+  </ItemGroup>
+
+</Project>

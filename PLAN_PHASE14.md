@@ -102,7 +102,7 @@ ScreenshotCapture.CaptureForm() → byte[] PNG
 ## Архитектура
 
 ```
-src/WinFormsLayoutInspector/
+src/LayoutGuard/
 └── VisualAnalysis/
     ├── ScreenshotImage.cs          ← обёртка над ImageSharp с кэшированием
     ├── HeuristicAnalyzer.cs        ← Layer 1: эвристический анализ
@@ -316,7 +316,7 @@ public class VisionModelRunner : IDisposable
 
 **Модель:** Moondream2 из HuggingFace:
 - `https://huggingface.co/vikhyatk/moondream2/resolve/main/moondream2-torch.onnx`
-- Сохраняется в `.winformslint/cache/moondream2.onnx`
+- Сохраняется в `.layoutguard/cache/moondream2.onnx`
 - Кэшируется между запусками
 
 **ONNX Runtime setup:**
@@ -399,7 +399,7 @@ public class VisionLayoutRule : IRule
 
 ```bash
 # Анализ скриншота (Layer 1 — быстро, Layer 2 — по запросу)
-winformslint visual analyze app.dll
+layoutguard visual analyze app.dll
   --screenshot form.png        # Анализ существующего скриншота
   --layer heuristic            # Только Layer 1 (по умолчанию)
   --layer vision               # Только Layer 2
@@ -407,7 +407,7 @@ winformslint visual analyze app.dll
   --vision-questions "overlapping,color,alignment"  # Какие вопросы задать
 
 # Анализ baseline vs diff (визуальная регрессия с LLM)
-winformslint visual diff form_baseline.png form_current.png
+layoutguard visual diff form_baseline.png form_current.png
   --vision-check               # LLM проверяет, что изменилось
 ```
 
@@ -415,15 +415,15 @@ winformslint visual diff form_baseline.png form_current.png
 
 ```bash
 # В snapshot compare — добавить --vision-check
-winformslint snapshot compare MainForm.dll --tolerance 0.02 --vision-check
+layoutguard snapshot compare MainForm.dll --tolerance 0.02 --vision-check
 
 # В visual regression reporter — добавить секцию Vision LLM
-winformslint snapshot compare MainForm.dll --report-format html --vision-report
+layoutguard snapshot compare MainForm.dll --report-format html --vision-report
 ```
 
 ---
 
-## Конфигурация (.winformslint.json)
+## Конфигурация (.layoutguard.json)
 
 ```json
 {
@@ -438,7 +438,7 @@ winformslint snapshot compare MainForm.dll --report-format html --vision-report
       "minVisualDensity": 0.15       // 15% → LowVisualDensity
     },
     "vision": {
-      "modelPath": ".winformslint/cache/moondream2.onnx",
+      "modelPath": ".layoutguard/cache/moondream2.onnx",
       "autoDownload": true,
       "questions": [
         "Are there any visually overlapping UI elements?",
@@ -562,9 +562,9 @@ winformslint snapshot compare MainForm.dll --report-format html --vision-report
    - Тесты на реальных скриншотах
 
 3. **День 3:** CLI + polish
-   - `winformslint visual analyze --layer vision`
+   - `layoutguard visual analyze --layer vision`
    - `--vision-check` флаг для snapshot
-   - Настройка в `.winformslint.json`
+   - Настройка в `.layoutguard.json`
    - Документация в коде
 
 ---
@@ -660,4 +660,4 @@ Layer 1 работает в каждом ране. Layer 2 — только по
 **Покрытие:** Line 55.12%, Branch 51.38%, Method 69.49% (threshold disabled — WPF/Avalonia modules at 0% pull total below target; main library at 71.79%/65.94%/83.87% is healthy).
 
 ### Coverage Threshold Note
-Threshold is intentionally omitted from `WinFormsLayoutInspector.Tests.csproj`. Coverlet v6.0.2 applies thresholds per-module, not just globally. WPF (0%) and Avalonia (0%) modules without tests would fail any reasonable threshold. Coverage report is generated in `tests/WinFormsLayoutInspector.Tests/coverage/coverage.opencover.xml` for CI monitoring. Target thresholds: `line:60,branch:50` for the main library once WPF/Avalonia tests are added.
+Threshold is intentionally omitted from `LayoutGuard.Tests.csproj`. Coverlet v6.0.2 applies thresholds per-module, not just globally. WPF (0%) and Avalonia (0%) modules without tests would fail any reasonable threshold. Coverage report is generated in `tests/LayoutGuard.Tests/coverage/coverage.opencover.xml` for CI monitoring. Target thresholds: `line:60,branch:50` for the main library once WPF/Avalonia tests are added.

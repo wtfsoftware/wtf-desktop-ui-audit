@@ -1,6 +1,6 @@
-# WinForms Layout Inspector
+# LayoutGuard
 
-[![Build, Test & Layout Check](https://github.com/your-username/WinFormsLayoutInspector/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/WinFormsLayoutInspector/actions/workflows/ci.yml)
+[![Build, Test & Layout Check](https://github.com/your-username/LayoutGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/LayoutGuard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/8.0)
 
@@ -17,7 +17,7 @@ Universal headless UI testing framework for .NET that validates layout correctne
 - **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
 - **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters.
 - **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`.
-- **Configuration** — `.winformslint.json` v2 with profiles, ignores, severity overrides.
+- **Configuration** — `.layoutguard.json` v2 with profiles, ignores, severity overrides.
 - **Plugin system** — Register custom rules via `RegisterFromAssembly`.
 
 ## Quick Start
@@ -28,44 +28,44 @@ The CLI targets `net8.0-windows` (it hosts WinForms), so it is distributed as a
 self-contained build from GitHub Releases rather than a NuGet dotnet tool:
 
 ```bash
-# Option 1: download winformslint-<version>-win-x64.zip from GitHub Releases,
+# Option 1: download layoutguard-<version>-win-x64.zip from GitHub Releases,
 # extract it and add the folder to PATH.
 
 # Option 2: build from source and run the CLI dll directly
-dotnet build cli/WinFormsLayoutInspector.Cli
-dotnet cli/WinFormsLayoutInspector.Cli/bin/Debug/net8.0-windows/WinFormsLayoutInspector.Cli.dll check MyApp.dll
+dotnet build cli/LayoutGuard.Cli
+dotnet cli/LayoutGuard.Cli/bin/Debug/net8.0-windows/LayoutGuard.Cli.dll check MyApp.dll
 ```
 
 ### Check a WinForms Assembly
 
 ```bash
-winformslint check MyApp.dll
+layoutguard check MyApp.dll
 ```
 
 ### Check with SARIF Output (for CI code scanning)
 
 ```bash
-winformslint check MyApp.dll --format sarif --output results.sarif
+layoutguard check MyApp.dll --format sarif --output results.sarif
 ```
 
 ### Auto-Fix Layout Issues (source files)
 
 ```bash
-winformslint fix ./src --dry-run
-winformslint fix Form1.cs
+layoutguard fix ./src --dry-run
+layoutguard fix Form1.cs
 ```
 
 ### Snapshot & Compare
 
 ```bash
-winformslint snapshot capture baseline MyApp.dll
-winformslint snapshot compare baseline MyApp.dll
+layoutguard snapshot capture baseline MyApp.dll
+layoutguard snapshot compare baseline MyApp.dll
 ```
 
 ## Programmatic API
 
 ```csharp
-using WinFormsLayoutInspector;
+using LayoutGuard;
 
 var report = await LayoutChecker.CheckAsync<MyForm>();
 
@@ -93,7 +93,7 @@ public class MyFormTests
 
 ## Configuration
 
-Create `.winformslint.json` in your project root:
+Create `.layoutguard.json` in your project root:
 
 ```json
 {
@@ -118,11 +118,11 @@ Create `.winformslint.json` in your project root:
 
 | Project | Target | Package | Description |
 |---------|--------|---------|-------------|
-| `WinFormsLayoutInspector` | `net8.0-windows` | `WinFormsLayoutInspector` | Core library: headless checker, rules, reporters, CodeFix |
-| `WinFormsLayoutInspector.Analyzers` | `netstandard2.0` | `WinFormsLayoutInspector.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
-| `WinFormsLayoutInspector.Wpf` | `net8.0-windows` | `WinFormsLayoutInspector.Wpf` | WPF inspector and layout rules |
-| `WinFormsLayoutInspector.Avalonia` | `net8.0-windows` | `WinFormsLayoutInspector.Avalonia` | Avalonia inspector and layout rules |
-| `WinFormsLayoutInspector.Cli` | `net8.0-windows` | `WinFormsLayoutInspector.Cli` | CLI tool (`winformslint`); not packable as a dotnet tool — distributed via GitHub Releases |
+| `LayoutGuard` | `net8.0-windows` | `LayoutGuard` | Core library: headless checker, rules, reporters, CodeFix |
+| `LayoutGuard.Analyzers` | `netstandard2.0` | `LayoutGuard.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
+| `LayoutGuard.Wpf` | `net8.0-windows` | `LayoutGuard.Wpf` | WPF inspector and layout rules |
+| `LayoutGuard.Avalonia` | `net8.0-windows` | `LayoutGuard.Avalonia` | Avalonia inspector and layout rules |
+| `LayoutGuard.Cli` | `net8.0-windows` | `LayoutGuard.Cli` | CLI tool (`layoutguard`); not packable as a dotnet tool — distributed via GitHub Releases |
 
 ## Rule Reference
 
@@ -169,7 +169,7 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
 
 ```yaml
 - name: Run layout check
-  run: winformslint check ./build/MyApp.dll --format sarif --output layout-results.sarif
+  run: layoutguard check ./build/MyApp.dll --format sarif --output layout-results.sarif
 
 - name: Upload SARIF
   uses: github/codeql-action/upload-sarif@v3
@@ -177,14 +177,14 @@ Based on WCAG 2.2 guidelines. Covers color contrast, labels, focus management, a
     sarif_file: layout-results.sarif
 
 - name: Fail on regressions
-  run: winformslint diff --against .winformslint/baseline.sarif layout-results.sarif
+  run: layoutguard diff --against .layoutguard/baseline.sarif layout-results.sarif
 ```
 
 `--format github-actions` prints `::error::`/`::warning::` annotations inline instead (write them to
 `$GITHUB_STEP_SUMMARY` with `--output`); `--format gitlab` writes a `gl-code-quality-report.json`.
 
 > AI-assistant users: an agent skill for this framework ships at
-> [`skills/winforms-layout-inspector/SKILL.md`](skills/winforms-layout-inspector/SKILL.md) — copy it
+> [`skills/layoutguard/SKILL.md`](skills/layoutguard/SKILL.md) — copy it
 > into your agent's skills directory (`~/.claude/skills/`, `~/.opencode/skills/`, …).
 
 ### Docker (Windows containers)
@@ -193,8 +193,8 @@ Layout checking instantiates real WinForms controls, so the image is a Windows
 container — build it with Docker Desktop in Windows-containers mode:
 
 ```bash
-docker build -t winformslint .
-docker run --rm -v C:\path\to\app:C:\app winformslint check C:\app\MyApp.dll --format json
+docker build -t layoutguard .
+docker run --rm -v C:\path\to\app:C:\app layoutguard check C:\app\MyApp.dll --format json
 ```
 
 ## Code Coverage
@@ -203,7 +203,7 @@ docker run --rm -v C:\path\to\app:C:\app winformslint check C:\app\MyApp.dll --f
 dotnet test --collect:"XPlat Code Coverage"
 ```
 
-Coverage reports are generated in `tests/WinFormsLayoutInspector.Tests/coverage/`.
+Coverage reports are generated in `tests/LayoutGuard.Tests/coverage/`.
 
 ## License
 
@@ -214,8 +214,8 @@ MIT — See [LICENSE](LICENSE) for details.
 1. Fork the repository
 2. Create a feature branch
 3. Add tests for new rules/features
-4. Run `dotnet build WinFormsLayoutInspector.slnx` and
-   `dotnet test tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj`
+4. Run `dotnet build LayoutGuard.slnx` and
+   `dotnet test tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj`
 5. Submit a pull request
 
 ## Roadmap

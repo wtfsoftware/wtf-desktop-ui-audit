@@ -19,16 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (analyzers module coverage 18% → 85%)
 - `release-cli.yml`: on `v*` tags, `dotnet publish` win-x64 zip attached to a GitHub Release
   (CLI cannot ship as a NuGet dotnet-tool due to NETSDK1146)
-- `winformslint diff <before> <after>` / `diff --against <baseline> <current>`: issue-level diff of
+- `layoutguard diff <before> <after>` / `diff --against <baseline> <current>`: issue-level diff of
   two reports (multiset by RuleId+ControlName), exit 1 when issues were added. Inputs may be JSON
   (`check --format json`) or SARIF (`check --format sarif`) — format detected from content;
   `SarifReporter.Parse` added for the SARIF side
-- `winformslint trend [--runs N]`: reads `.winformslint/metrics.json`, which `check` now
+- `layoutguard trend [--runs N]`: reads `.layoutguard/metrics.json`, which `check` now
   appends to after every form check (per-form error/warning/total counts)
-- `winformslint check-wpf <xaml>`: parses XAML on an STA thread and runs WpfInspector
+- `layoutguard check-wpf <xaml>`: parses XAML on an STA thread and runs WpfInspector
   (`--format console|json|sarif`, exit 1 on errors); `--version` prints the tool version
 
 ### Changed
+- **Renamed the product**: `WinFormsLayoutInspector` → **LayoutGuard** (projects, namespaces, packages,
+  CLI command `winformslint` → `layoutguard`, config `.winformslint.json` → `.layoutguard.json`,
+  data dir `.winformslint/` → `.layoutguard/`). No backward compatibility — nothing was ever published
 - CLI loads target assemblies into a collectible `AssemblyLoadContext` probing the target's
   directory instead of `Assembly.LoadFrom` — wrong-version dependencies next to the target
   can no longer poison the CLI process
@@ -40,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.0] — 2026-11-09
 
 ### Fixed
-- Vision analysis end-to-end: `--visual` now loads the `visual` section from `.winformslint.json`;
+- Vision analysis end-to-end: `--visual` now loads the `visual` section from `.layoutguard.json`;
   `CheckWithVisual` sets `form.Visible = true`; fixed STA dispose race corrupting `Control.PropertyStore`
 - `HeuristicAnalyzer.Analyze` no longer throws on configs without a `heuristic` section
 - Check timeout scales with the number of vision questions (was: multi-question checks always killed at 30s)
@@ -55,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Structured vision answers: `{"issues":[{type,controls,severity,detail}]}` parsed into typed `VisualIssue`s
-- `winformslint fix <file|dir> [--dry-run]` applies WFL001–WFL005 fixes with atomic writes
+- `layoutguard fix <file|dir> [--dry-run]` applies WFL001–WFL005 fixes with atomic writes
 - CI: fixed workflows (solution-wide build/test, real `check` for SARIF), vulnerability audit step, Dependabot
 - `publish.yml`: NuGet push of all 5 packages on `v*` tags
 - Release pipeline unblocked: no license-gated dependencies remain (`dotnet pack -c Release` works)
@@ -78,10 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - WPF inspector and rules (WPF001-WPF003)
 - Avalonia inspector and rules (AVAL001-AVAL003)
 - Visual heuristic analysis (VIS001-VIS006)
-- Configuration system (.winformslint.json v2)
+- Configuration system (.layoutguard.json v2)
 - Plugin system (RegisterFromAssembly)
 - SnapshotTester: capture/compare/update with diff overlay
 - 152 MSTest unit tests
 
-[1.1.0]: https://github.com/your-username/WinFormsLayoutInspector/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/your-username/WinFormsLayoutInspector/releases/tag/v1.0.0
+[1.1.0]: https://github.com/your-username/LayoutGuard/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/your-username/LayoutGuard/releases/tag/v1.0.0

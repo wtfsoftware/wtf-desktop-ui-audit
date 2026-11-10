@@ -362,7 +362,7 @@ Assert.Contains("expected text", output);
 - `CmdProfiles()` → assert strict/relaxed/a11y listed
 - `CmdDoctor()` → assert version, framework, OS shown
 - `CmdSchema()` → assert URL printed
-- `CmdInit()` → assert .winformslint.json created
+- `CmdInit()` → assert .layoutguard.json created
 - `CmdCheck()` with nonexistent DLL → assert error message
 - `CmdSnapshot()` with no args → assert usage message
 - `CmdTrend()` → assert trend output
@@ -396,7 +396,7 @@ public void UnparentedWidthAnalyzer_Detects_WidthWithoutParent()
 4. **FixedSizeInFlowAnalyzer** — Width inside FlowLayoutPanel → diagnostic
 5. **ManualLocationInFlowAnalyzer** — Location inside FlowLayoutPanel → diagnostic
 
-**Файл:** `tests/WinFormsLayoutInspector.Tests/AnalyzerIntegrationTests.cs`
+**Файл:** `tests/LayoutGuard.Tests/AnalyzerIntegrationTests.cs`
 
 ---
 

@@ -3,6 +3,6 @@
 .git/
 .github/
 *.sln
-!WinFormsLayoutInspector.slnx
+!LayoutGuard.slnx
 samples/
-tests/WinFormsLayoutInspector.Tests/
+tests/LayoutGuard.Tests/

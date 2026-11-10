@@ -22,20 +22,20 @@ jobs:
         # .slnx needs SDK 9.0.200+; 8.0 runtime for the tests
 
       - name: Restore
-        run: dotnet restore WinFormsLayoutInspector.slnx
+        run: dotnet restore LayoutGuard.slnx
 
       - name: Build (Release)
-        run: dotnet build WinFormsLayoutInspector.slnx -c Release --no-restore
+        run: dotnet build LayoutGuard.slnx -c Release --no-restore
 
       - name: Test
-        run: dotnet test tests/WinFormsLayoutInspector.Tests/WinFormsLayoutInspector.Tests.csproj -c Release --no-build
+        run: dotnet test tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj -c Release --no-build
 
       - name: Pack
         run: |
-          dotnet pack src/WinFormsLayoutInspector/WinFormsLayoutInspector.csproj -c Release -o ./nupkg --no-build
-          dotnet pack src/WinFormsLayoutInspector.Analyzers/WinFormsLayoutInspector.Analyzers.csproj -c Release -o ./nupkg --no-build
-          dotnet pack src/WinFormsLayoutInspector.Wpf/WinFormsLayoutInspector.Wpf.csproj -c Release -o ./nupkg --no-build
-          dotnet pack src/WinFormsLayoutInspector.Avalonia/WinFormsLayoutInspector.Avalonia.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/LayoutGuard/LayoutGuard.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/LayoutGuard.Analyzers/LayoutGuard.Analyzers.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/LayoutGuard.Wpf/LayoutGuard.Wpf.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/LayoutGuard.Avalonia/LayoutGuard.Avalonia.csproj -c Release -o ./nupkg --no-build
 
       - name: Push to NuGet
         run: dotnet nuget push "./nupkg/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

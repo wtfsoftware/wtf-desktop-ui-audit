@@ -40,35 +40,35 @@
 
 | # | Path | Purpose |
 |---|------|---------|
-| 1 | `src/WinFormsLayoutInspector/VisualAnalysis/IVisionBackend.cs` | Interface — the single abstraction |
-| 2 | `src/WinFormsLayoutInspector/VisualAnalysis/OnnxVisionBackend.cs` | ONNX/Moondream2 implementation — wraps existing `VisionModelRunner` |
-| 3 | `src/WinFormsLayoutInspector/VisualAnalysis/ExternalVisionBackend.cs` | HTTP client for OpenAI-compatible vision APIs |
+| 1 | `src/LayoutGuard/VisualAnalysis/IVisionBackend.cs` | Interface — the single abstraction |
+| 2 | `src/LayoutGuard/VisualAnalysis/OnnxVisionBackend.cs` | ONNX/Moondream2 implementation — wraps existing `VisionModelRunner` |
+| 3 | `src/LayoutGuard/VisualAnalysis/ExternalVisionBackend.cs` | HTTP client for OpenAI-compatible vision APIs |
 
 ### 2.2 Modified Files (3)
 
 | # | Path | Changes |
 |---|------|---------|
-| 1 | `src/WinFormsLayoutInspector/VisualAnalysis/VisualAnalysisConfig.cs` | Add `Backend`, `ExternalEndpoint`, `ExternalModel`, `ExternalApiKey`, `ExternalSystemPrompt` to `VisionConfig` |
-| 2 | `src/WinFormsLayoutInspector/LayoutChecker.cs` | Replace inline `VisionModelRunner.GetOrCreate()` calls with `IVisionBackend` via factory; update both `CheckWithVisualAsync<T>` and `CheckWithVisualAsync(Form)` overloads |
-| 3 | `cli/WinFormsLayoutInspector.Cli/Program.cs` | Add `--vision-backend`, `--vision-endpoint`, `--vision-model`, `--vision-api-key` to `VisualAnalyzeOptions` and CLI help |
+| 1 | `src/LayoutGuard/VisualAnalysis/VisualAnalysisConfig.cs` | Add `Backend`, `ExternalEndpoint`, `ExternalModel`, `ExternalApiKey`, `ExternalSystemPrompt` to `VisionConfig` |
+| 2 | `src/LayoutGuard/LayoutChecker.cs` | Replace inline `VisionModelRunner.GetOrCreate()` calls with `IVisionBackend` via factory; update both `CheckWithVisualAsync<T>` and `CheckWithVisualAsync(Form)` overloads |
+| 3 | `cli/LayoutGuard.Cli/Program.cs` | Add `--vision-backend`, `--vision-endpoint`, `--vision-model`, `--vision-api-key` to `VisualAnalyzeOptions` and CLI help |
 
 ### 2.3 No-Change Files (kept for reference)
 
-- `src/WinFormsLayoutInspector/VisualAnalysis/VisionModelRunner.cs` — kept as-is, only used internally by `OnnxVisionBackend`
-- `src/WinFormsLayoutInspector/VisualAnalysis/ScreenshotImage.cs` — unchanged
-- `src/WinFormsLayoutInspector/VisualAnalysis/VisualIssue.cs` — unchanged
-- `src/WinFormsLayoutInspector/VisualAnalysis/VisualContext.cs` — unchanged
-- `src/WinFormsLayoutInspector/VisualAnalysis/VisionAnswerParser.cs` — unchanged (receives plain text answers)
-- `src/WinFormsLayoutInspector/VisualAnalysis/VisualAnalysisResult.cs` — unchanged
+- `src/LayoutGuard/VisualAnalysis/VisionModelRunner.cs` — kept as-is, only used internally by `OnnxVisionBackend`
+- `src/LayoutGuard/VisualAnalysis/ScreenshotImage.cs` — unchanged
+- `src/LayoutGuard/VisualAnalysis/VisualIssue.cs` — unchanged
+- `src/LayoutGuard/VisualAnalysis/VisualContext.cs` — unchanged
+- `src/LayoutGuard/VisualAnalysis/VisionAnswerParser.cs` — unchanged (receives plain text answers)
+- `src/LayoutGuard/VisualAnalysis/VisualAnalysisResult.cs` — unchanged
 
 ---
 
 ## 3. Interface: `IVisionBackend`
 
-**File:** `src/WinFormsLayoutInspector/VisualAnalysis/IVisionBackend.cs`
+**File:** `src/LayoutGuard/VisualAnalysis/IVisionBackend.cs`
 
 ```csharp
-namespace WinFormsLayoutInspector.VisualAnalysis;
+namespace LayoutGuard.VisualAnalysis;
 
 /// <summary>
 /// Abstraction for a vision-language model backend.
@@ -118,12 +118,12 @@ public interface IVisionBackend : IDisposable
 
 ## 4. Implementation: `OnnxVisionBackend`
 
-**File:** `src/WinFormsLayoutInspector/VisualAnalysis/OnnxVisionBackend.cs`
+**File:** `src/LayoutGuard/VisualAnalysis/OnnxVisionBackend.cs`
 
 Wraps existing `VisionModelRunner` in a small adapter that converts from the `IVisionBackend` signature (takes `byte[] imageBytes`) to the Moondream2 internal API (which reads from a static capture).
 
 ```csharp
-namespace WinFormsLayoutInspector.VisualAnalysis;
+namespace LayoutGuard.VisualAnalysis;
 
 /// <summary>
 /// ONNX Runtime backend for Moondream2 vision model.
@@ -290,7 +290,7 @@ public async Task<string> QuestionAnswerAsync(byte[] imageBytes, string question
 
 ## 5. Implementation: `ExternalVisionBackend`
 
-**File:** `src/WinFormsLayoutInspector/VisualAnalysis/ExternalVisionBackend.cs`
+**File:** `src/LayoutGuard/VisualAnalysis/ExternalVisionBackend.cs`
 
 Uses `HttpClient` to call OpenAI-compatible chat/completions endpoints with base64-encoded images.
 
@@ -355,7 +355,7 @@ The backend sends requests in the OpenAI image vision format:
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-namespace WinFormsLayoutInspector.VisualAnalysis;
+namespace LayoutGuard.VisualAnalysis;
 
 /// <summary>
 /// HTTP backend for OpenAI-compatible vision model APIs.
@@ -625,10 +625,10 @@ public sealed class ExternalVisionBackend : IVisionBackend
 
 ### 5.3 Exception Class
 
-**File:** `src/WinFormsLayoutInspector/VisualAnalysis/VisionBackendException.cs` (new file)
+**File:** `src/LayoutGuard/VisualAnalysis/VisionBackendException.cs` (new file)
 
 ```csharp
-namespace WinFormsLayoutInspector.VisualAnalysis;
+namespace LayoutGuard.VisualAnalysis;
 
 /// <summary>
 /// Exception thrown when a vision backend operation fails.
@@ -645,7 +645,7 @@ public sealed class VisionBackendException : Exception
 
 ## 6. Configuration: `VisionConfig` Changes
 
-**File:** `src/WinFormsLayoutInspector/VisualAnalysis/VisualAnalysisConfig.cs`
+**File:** `src/LayoutGuard/VisualAnalysis/VisualAnalysisConfig.cs`
 
 Add these properties to the existing `VisionConfig` class:
 
@@ -774,10 +774,10 @@ Call validation from `LayoutChecker` before creating the backend, and log/print 
 
 ## 7. Factory: `VisionBackendFactory`
 
-**File:** `src/WinFormsLayoutInspector/VisualAnalysis/VisionBackendFactory.cs` (new file)
+**File:** `src/LayoutGuard/VisualAnalysis/VisionBackendFactory.cs` (new file)
 
 ```csharp
-namespace WinFormsLayoutInspector.VisualAnalysis;
+namespace LayoutGuard.VisualAnalysis;
 
 /// <summary>
 /// Creates IVisionBackend instances based on VisionConfig.
@@ -817,7 +817,7 @@ public static class VisionBackendFactory
 
 ## 8. Wiring into `LayoutChecker`
 
-**File:** `src/WinFormsLayoutInspector/LayoutChecker.cs`
+**File:** `src/LayoutGuard/LayoutChecker.cs`
 
 Replace the inline `VisionModelRunner.GetOrCreate()` block (appearing twice: in `CheckWithVisualAsync<T>` and `CheckWithVisualAsync(Form)`) with backend-based logic.
 
@@ -917,7 +917,7 @@ The existing behavior (ONNX local model) is preserved as the default: `Backend =
 
 ## 9. CLI Changes
 
-**File:** `cli/WinFormsLayoutInspector.Cli/Program.cs`
+**File:** `cli/LayoutGuard.Cli/Program.cs`
 
 ### 9.1 Update `VisualAnalyzeOptions`
 
@@ -1002,14 +1002,14 @@ if (!string.IsNullOrEmpty(options.VisionBackend) ||
 Replace the existing help text (line 1195-1205):
 
 ```csharp
-Console.WriteLine("Usage: winformslint visual analyze <form-assembly.dll> [--layer heuristic|vision|both] [--config <path>]");
+Console.WriteLine("Usage: layoutguard visual analyze <form-assembly.dll> [--layer heuristic|vision|both] [--config <path>]");
 Console.WriteLine();
 Console.WriteLine("Commands:");
 Console.WriteLine("  analyze <dll>              Run visual analysis on form screenshot");
 Console.WriteLine();
 Console.WriteLine("Options:");
 Console.WriteLine("  --layer heuristic|vision|both    Which analysis layers to run");
-Console.WriteLine("  --config <path>                  Path to .winformslint.json");
+Console.WriteLine("  --config <path>                  Path to .layoutguard.json");
 Console.WriteLine("  --form <TypeName>                Form type to check");
 Console.WriteLine("  --vision-backend onnx|external   Vision backend to use (default: onnx)");
 Console.WriteLine("  --vision-endpoint <url>          External API endpoint URL");
@@ -1029,16 +1029,16 @@ Console.WriteLine("  visual analyze <dll> [--layer heuristic|vision|both] [--con
 
 ```bash
 # Use external backend (LM Studio running locally)
-winformslint visual analyze BrokenDemoForm.dll --layer vision --vision-backend external --vision-endpoint http://localhost:1234/v1/chat/completions --vision-model llava-1.5-7b-q4
+layoutguard visual analyze BrokenDemoForm.dll --layer vision --vision-backend external --vision-endpoint http://localhost:1234/v1/chat/completions --vision-model llava-1.5-7b-q4
 
 # Use external backend with API key (Groq)
-winformslint visual analyze BrokenDemoForm.dll --layer vision --vision-backend external --vision-endpoint https://api.groq.com/openai/v1/chat/completions --vision-model llama-3.2-11b-vision-instruct --vision-api-key gsk_xxxxx
+layoutguard visual analyze BrokenDemoForm.dll --layer vision --vision-backend external --vision-endpoint https://api.groq.com/openai/v1/chat/completions --vision-model llama-3.2-11b-vision-instruct --vision-api-key gsk_xxxxx
 
 # Use local ONNX model (default, explicit)
-winformslint visual analyze BrokenDemoForm.dll --layer vision --vision-backend onnx
+layoutguard visual analyze BrokenDemoForm.dll --layer vision --vision-backend onnx
 
 # Use config file + external override
-winformslint visual analyze BrokenDemoForm.dll --config .winformslint.json --vision-endpoint http://localhost:8000/v1/chat/completions --vision-model qwen2.5-vl-7b
+layoutguard visual analyze BrokenDemoForm.dll --config .layoutguard.json --vision-endpoint http://localhost:8000/v1/chat/completions --vision-model qwen2.5-vl-7b
 ```
 
 ---
@@ -1131,11 +1131,11 @@ catch (Exception ex)
 
 ## 12. Project File Changes
 
-### 12.1 `WinFormsLayoutInspector.csproj`
+### 12.1 `LayoutGuard.csproj`
 
 No changes needed. `System.Net.Http` is available by default in .NET 8. No new NuGet packages required.
 
-### 12.2 `WinFormsLayoutInspector.Cli.csproj`
+### 12.2 `LayoutGuard.Cli.csproj`
 
 No changes needed. All code uses existing references.
 

@@ -1,0 +1,230 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using SWRect = System.Windows.Rect;
+using LayoutGuard.Headless.Rules;
+using LayoutGuard.Rules;
+
+namespace LayoutGuard;
+
+/// <summary>
+/// Public API for headless WPF layout checking.
+/// Creates a WPF Window/UserControl headlessly, walks the visual tree,
+/// and runs layout accessibility rules via the shared RuleEngine.
+/// </summary>
+public static class WpfInspector
+{
+    private const int DefaultStartupDelayMs = 200;
+    private const int DefaultTimeoutSeconds = 30;
+    private const float DefaultDpiX = 96f;
+    private const float DefaultDpiY = 96f;
+
+    /// <summary>
+    /// Check a WPF Window using default settings.
+    /// WPF thread affinity: the check runs on the thread that owns the window
+    /// (inline when called from it).
+    /// </summary>
+    public static LayoutReport CheckWindow(Window window, int? startupDelayMs = null, int? timeoutSeconds = null)
+    {
+        if (window is null)
+            throw new ArgumentNullException(nameof(window));
+        return window.Dispatcher.Invoke(() => RunWindowCheck(window, startupDelayMs ?? DefaultStartupDelayMs, null));
+    }
+
+    /// <summary>
+    /// Check a WPF UserControl using default settings.
+    /// WPF thread affinity: the check runs on the thread that owns the control
+    /// (inline when called from it).
+    /// </summary>
+    public static LayoutReport CheckUserControl(ContentControl control, int? startupDelayMs = null, int? timeoutSeconds = null)
+    {
+        if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return control.Dispatcher.Invoke(() => RunContentCheck(control, startupDelayMs ?? DefaultStartupDelayMs, null));
+    }
+
+    /// <summary>
+    /// Check a WPF Window async. The check runs on the window's dispatcher thread;
+    /// if that thread does not pump within timeoutSeconds, a TimeoutException is thrown.
+    /// </summary>
+    public static async Task<LayoutReport> CheckWindowAsync(Window window, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    {
+        if (window is null)
+            throw new ArgumentNullException(nameof(window));
+        return await DispatchedCheck(window, () => RunWindowCheck(window, startupDelayMs, null), timeoutSeconds).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Check a WPF UserControl async. The check runs on the control's dispatcher thread;
+    /// if that thread does not pump within timeoutSeconds, a TimeoutException is thrown.
+    /// </summary>
+    public static async Task<LayoutReport> CheckUserControlAsync(ContentControl control, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    {
+        if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return await DispatchedCheck(control, () => RunContentCheck(control, startupDelayMs, null), timeoutSeconds).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Check a WPF control using custom rules.
+    /// </summary>
+    public static LayoutReport CheckWithRules(ContentControl control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    {
+        if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return control.Dispatcher.Invoke(() => RunContentCheck(control, startupDelayMs, configureRules));
+    }
+
+    /// <summary>
+    /// Check a WPF control using custom rules, async.
+    /// </summary>
+    public static async Task<LayoutReport> CheckWithRulesAsync(ContentControl control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    {
+        if (control is null)
+            throw new ArgumentNullException(nameof(control));
+        return await DispatchedCheck(control, () => RunContentCheck(control, startupDelayMs, configureRules), timeoutSeconds).ConfigureAwait(false);
+    }
+
+    // WPF objects must be accessed on their owning thread — never walk from a fresh one.
+    // shortcut: sync overloads ignore timeoutSeconds (Dispatcher.Invoke blocks until the
+    // owner runs the check); upgrade to InvokeAsync + wait if a hard sync timeout is needed.
+    private static async Task<LayoutReport> DispatchedCheck(DispatcherObject target, Func<LayoutReport> check, int timeoutSeconds)
+    {
+        var op = target.Dispatcher.InvokeAsync(check);
+        var completed = await Task.WhenAny(op.Task, Task.Delay(TimeSpan.FromSeconds(timeoutSeconds))).ConfigureAwait(false);
+        if (completed != op.Task)
+            throw new TimeoutException($"WPF layout check exceeded {timeoutSeconds}s — the owning thread is not pumping its dispatcher.");
+        return await op.Task.ConfigureAwait(false);
+    }
+
+    private static LayoutReport RunWindowCheck(Window window, int startupDelayMs, Action<RuleRegistry>? configureRules)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        if (startupDelayMs > 0)
+            Thread.Sleep(startupDelayMs);
+
+        // An unshown Window never lays out its template; walk its content element directly.
+        UIElement root = window.Content as UIElement ?? window;
+        List<WpfControlRect> wpfRects = WpfWalker.Walk(root);
+        var controls = ConvertToControlRects(wpfRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+
+        var registry = CreateRegistry(configureRules);
+        var context = new RuleContext(controls, GetWindowSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        return new LayoutReport(registry.Execute(context), controls);
+    }
+
+    private static LayoutReport RunContentCheck(ContentControl control, int startupDelayMs, Action<RuleRegistry>? configureRules)
+    {
+        control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        control.Arrange(new SWRect(control.DesiredSize));
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        if (startupDelayMs > 0)
+            Thread.Sleep(startupDelayMs);
+
+        List<WpfControlRect> wpfRects = WpfWalker.Walk(control);
+        var controls = ConvertToControlRects(wpfRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+
+        var registry = CreateRegistry(configureRules);
+        var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        return new LayoutReport(registry.Execute(context), controls);
+    }
+
+    private static RuleRegistry CreateRegistry(Action<RuleRegistry>? configureRules)
+    {
+        if (configureRules is not null)
+        {
+            var custom = new RuleRegistry();
+            configureRules(custom);
+            return custom;
+        }
+        return CreateDefaultRegistry();
+    }
+
+    private static IReadOnlyList<ControlRect> ConvertToControlRects(List<WpfControlRect> wpfRects)
+    {
+        var results = new List<ControlRect>();
+        foreach (var wpf in wpfRects)
+        {
+            var rect = new System.Drawing.Rectangle(
+                (int)wpf.Bounds.X,
+                (int)wpf.Bounds.Y,
+                (int)wpf.Bounds.Width,
+                (int)wpf.Bounds.Height);
+            var size = new System.Drawing.Size((int)wpf.Width, (int)wpf.Height);
+            var location = new System.Drawing.Point((int)wpf.Bounds.X, (int)wpf.Bounds.Y);
+
+            results.Add(new ControlRect(
+                wpf.Name,
+                wpf.Type,
+                rect,
+                location,
+                size,
+                System.Windows.Forms.DockStyle.None,
+                System.Windows.Forms.AnchorStyles.None,
+                false,
+                new System.Windows.Forms.Padding((int)wpf.Margin.Left, (int)wpf.Margin.Top, (int)wpf.Margin.Right, (int)wpf.Margin.Bottom),
+                (int)wpf.Margin.Left,
+                (int)wpf.Margin.Top,
+                (int)wpf.Margin.Right,
+                (int)wpf.Margin.Bottom,
+                wpf.Visibility,
+                wpf.IsEnabled,
+                wpf.ParentName,
+                wpf.ParentType,
+                wpf.Depth,
+                text: wpf.AccessibleName,
+                fontSize: (float)wpf.FontSize,
+                accessibleName: wpf.AccessibleName,
+                accessibleDescription: wpf.ToolTip,
+                tabStop: wpf.IsEnabled));
+        }
+        return results;
+    }
+
+    // ActualWidth is 0 until the window is shown; fall back to the declared size.
+    private static System.Drawing.Size GetWindowSize(Window window)
+    {
+        var w = window.ActualWidth > 0 ? window.ActualWidth
+            : double.IsNaN(window.Width) ? 800.0 : window.Width;
+        var h = window.ActualHeight > 0 ? window.ActualHeight
+            : double.IsNaN(window.Height) ? 600.0 : window.Height;
+        return new System.Drawing.Size((int)w, (int)h);
+    }
+
+    private static System.Drawing.Size GetFormSize(ContentControl control)
+    {
+        return new System.Drawing.Size((int)control.ActualWidth, (int)control.ActualHeight);
+    }
+
+    private static RuleRegistry CreateDefaultRegistry()
+    {
+        return new RuleRegistry()
+            .Register<NoOverlapsRule>()
+            .Register<NoClippingRule>()
+            .Register<NoGapsRule>()
+            .Register<ScrollAccessibleRule>()
+            .Register<DockHierarchyRule>()
+            .Register<AutoSizeCorrectRule>()
+            .Register<MinimumSizeRule>()
+            .Register<TlpOverflowRule>()
+            .Register<TlpAutoSizeConflictRule>()
+            .Register<TlpDockConflictRule>()
+            .Register<TabOrderAlignmentRule>()
+            .Register<EmptyAccessibleNameRule>()
+            .Register<SmallInteractiveTargetRule>()
+            .Register<MissingLabelRule>()
+            .Register<FontTooSmallRule>()
+            .Register<ColorOnlyInfoRule>()
+            .Register<MissingFormLabelRule>()
+            .Register<TabStopOnDisabledRule>()
+            .Register<ZoomDistortionRule>()
+            .Register<ControlCountLimitRule>()
+            .Register<RenderTimeLimitRule>()
+            .Register<DeepNestingRule>()
+            .Register<LargeControlCountRule>()
+            .Register<HiddenControlWasteRule>();
+    }
+}
