@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <PackageType>DotTool</PackageType>
     <PackageId>LayoutGuard.Cli</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Title>LayoutGuard CLI</Title>
     <Description>CLI tool for WinForms layout validation. Check, fix, and report layout issues.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

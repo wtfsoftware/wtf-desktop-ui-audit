@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-11-10
+
 ### Fixed
 - Roslyn analyzers WFL001–WFL005 never fired on valid C#: object-initializer targets are
   bare identifiers (`Width = 100`) but rules required `MemberAccessExpressionSyntax`;
   shared `SyntaxHelpers.TargetName`/`GetTypeName` now accept both forms (plus qualified type names)
 - Test-host deadlock: async analyzer tests deadlocked on the `WindowsFormsSynchronizationContext`
   installed by preceding WinForms tests (`ConfigureAwait(false)`)
+- Snapshot baselines were blank: raw `DrawToBitmap` on an un-shown form renders nothing —
+  capture now shows the form briefly and crops its client area (per-tab too), and
+  capture/compare roundtrip works via one shared path resolver
+- Snapshot default directory was `<exe>/.layoutguard/baselines/.layoutguard/baselines` (double
+  nesting next to the exe); it is now `<cwd>/.layoutguard/baselines`
+- `WpfInspector.CheckWindow`/`CheckUserControl`/`CheckWithRules` (sync) accepted
+  `timeoutSeconds` but blocked forever on a stuck dispatcher; they now throw
+  `TimeoutException` like the async overloads
 
 ### Added
 - `AnalyzerDiagnosticTests`: compilation-based positive/negative tests for WFL001–WFL005
@@ -39,8 +49,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uploads reports as artifacts, and fails only on NEW issues
 - **Test scaffold (roadmap v3 F4)**: `init --tests <dll> [--namespace ns] [--output file]` generates
   an MSTest class with one `PassLayout().AssertPass()` test per public parameterless Form
+- Forms with neither a parameterless constructor nor a `CreateForLayoutCheck()` factory are
+  skipped with a one-line note instead of aborting the whole run
+- **Per-tab vision units**: with `--visual`, each TabPage gets its own screenshot unit (page
+  selected, real pixels, `AbsoluteBounds`), so the model sees — and reports per-control
+  issues on — every tab, tagged `[tab:<page>]`
+- Snapshot capture/compare now covers **every tab page**: `<Name>.png` plus
+  `<Name>.<page>.png` per TabPage (nested TabControls included)
 
 ### Changed
+- **Every tab is checked by default** (headless rules + visual units), not just the selected
+  page — expect issue counts to rise on tabbed forms; controls are keyed per instance, so
+  same-named controls on different tabs no longer collide
+- **`--visual` is now a final pass**: it runs only for render variants that passed the
+  geometry rules, and *adds* vision findings instead of replacing the geometry result
+- **Old snapshot baselines are invalid**: capture changed from whole-window raw
+  `DrawToBitmap` to shown-form client-area pixels — run `snapshot capture` (or `update`) again
+- WFL003/004/005 resolve `X.Controls.Add(child)` through the **semantic model**: field and
+  property parents and Add calls in other methods are now caught, not just same-method locals
 - **Renamed the product**: `WinFormsLayoutInspector` → **LayoutGuard** (projects, namespaces, packages,
   CLI command `winformslint` → `layoutguard`, config `.winformslint.json` → `.layoutguard.json`,
   data dir `.winformslint/` → `.layoutguard/`). No backward compatibility — nothing was ever published
@@ -98,5 +124,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SnapshotTester: capture/compare/update with diff overlay
 - 152 MSTest unit tests
 
+[1.2.0]: https://github.com/your-username/LayoutGuard/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/your-username/LayoutGuard/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/your-username/LayoutGuard/releases/tag/v1.0.0

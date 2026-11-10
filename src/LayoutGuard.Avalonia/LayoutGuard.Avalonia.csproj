@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LayoutGuard</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <PackageId>LayoutGuard.Avalonia</PackageId>
     <Title>LayoutGuard - Avalonia</Title>
     <Description>Avalonia inspector and layout rules for the LayoutGuard headless UI testing framework. Extends layout validation to Avalonia applications.</Description>

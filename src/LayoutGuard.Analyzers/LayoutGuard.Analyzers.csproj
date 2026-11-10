@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
     <RootNamespace>LayoutGuard.Analyzers</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <PackageId>LayoutGuard.Analyzers</PackageId>
     <Title>LayoutGuard - Roslyn Analyzers</Title>
     <Description>Roslyn analyzers for WinForms layout issues. Catches bugs at build time.</Description>

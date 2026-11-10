@@ -13,7 +13,9 @@ Universal headless UI testing framework for .NET that validates layout correctne
 - **5 Roslyn analyzers** — Catch layout bugs at build time (WFL001–WFL005).
 - **Roslyn CodeFix** — AST-based automatic fixes with full source rewriting.
 - **Accessibility** — 10 WCAG 2.2 rules (color contrast, labels, focus).
-- **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density).
+- **Checks every tab** — TabControls are swept page by page; every page is rendered, checked and screenshotted
+- **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density) + `--visual` vision QA: a local VLM (llama.cpp / Ollama) reviews a screenshot of every tab
+- **Render matrix** — `--dpi 96,120,144 --font-scale 1.0,1.5` re-renders each form per variant; `--pseudo-locale` / `--rtl` surface localization overflow
 - **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
 - **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters.
 - **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`.
@@ -58,9 +60,30 @@ layoutguard fix Form1.cs
 ### Snapshot & Compare
 
 ```bash
-layoutguard snapshot capture baseline MyApp.dll
-layoutguard snapshot compare baseline MyApp.dll
+layoutguard snapshot capture MyForm MyApp.dll
+layoutguard snapshot compare MyForm MyApp.dll
 ```
+
+Baselines live in `.layoutguard/baselines` under the current directory. Every tab page is
+captured too: `MyForm.png` plus `MyForm.<page>.png` per TabPage. Options:
+`--baseline-dir <project-root>`, `--tolerance <ratio>`.
+
+### Every Tab, Every Render Variant
+
+`layoutguard check` sweeps all TabPages by default — controls are keyed per instance, so
+same-named controls on different tabs don't collide. Add a render matrix and optional vision pass:
+
+```bash
+layoutguard check MyApp.dll --dpi 96,120,144 --font-scale 1.0,1.5
+layoutguard check MyApp.dll --pseudo-locale --rtl
+layoutguard check MyApp.dll --visual
+```
+
+`--visual` is a final pass: it runs only for variants that passed the geometry rules and *adds*
+vision findings (tagged with the page, e.g. `[tab:Advanced]`). The visual layer is configured in
+`.layoutguard.json` under `visual` (see Configuration): `layer: "heuristic"` needs nothing else,
+`layer: "vision"` asks a local OpenAI-compatible VLM — e.g. llama.cpp `http://127.0.0.1:12345/v1`
+or Ollama `http://127.0.0.1:11434/v1` — one screenshot per tab page.
 
 ## Programmatic API
 
@@ -110,9 +133,19 @@ Create `.layoutguard.json` in your project root:
   "reporting": {
     "format": "sarif",
     "outputPath": "reports/layout-results.sarif"
+  },
+  "visual": {
+    "layer": "vision",
+    "vision": {
+      "endpoint": "http://127.0.0.1:12345/v1",
+      "model": "qwen2.5vl:7b"
+    }
   }
 }
 ```
+
+`visual.layer` selects `heuristic` (pixel heuristics, no model) or `vision` (asks the configured
+OpenAI-compatible VLM the questions in `visual.vision.questions`, one screenshot per tab page).
 
 ## Projects
 

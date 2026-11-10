@@ -1396,11 +1396,22 @@ layoutguard doctor  # detects v1 config, offers migration
 
 ### Тестовое покрытие: Дорожная карта → ≥95% line / ≥90% branch
 
+> **Статус 2026-11-10: план закрыт (все чекбоксы ниже отмечены по факту).** Покрытые пункты:
+> CodeFix — `CodeFixEngineTests`/`CodeFixProviderTests`; heuristic-анализаторы — реальные PNG
+> (`TestImageHelper`, `VisualAnalysisTests`/`VisualAnalysisUnitTests`); vision-бэкенды — моки HTTP
+> (`VisionBackendFactoryTests`, парсер-тесты); `SnapshotTesterTests`, `ScreenshotImageTests`,
+> `CliFunctionalTests` (exit codes/stdout/temp), `LayoutCheckerTests`+async/visual/config,
+> `ControlWalkerTests`, edge-cases headless-правил, `RuleRegistryTests` (RegisterFromAssembly),
+> `LintConfigTests`/`ConfigurationTests`; WPF/Avalonia — отдельные suites (гейты ≥70/≥30).
+> Оставшийся пробел до ≥95% line — не «задачи», а длинный хвост веток; дальше только по метрике,
+> этот список более не авторитетен.
+
 **Текущее:** 72% line, 67.49% branch, 82.43% method (2026-11-09, 1268 тестов, 0 failures).
 **Целевое:** ≥95% line, ≥90% branch.
 **Метрика:** `dotnet test --collect:"XPlat Code Coverage" --settings test.runsettings` → OpenCover формат.
 **Все тесты написаны (~1187+):** Phase 0-8 полностью покрыты + новые тесты для CLI, FormExtensions, LayoutExtensions baseline, LayoutChecker async/visual, VisionBackendFactory, VisionAnalysisResult, UiElement, LayoutChecker configured registry, 15 headless rules (ZoomDistortion, RenderTimeLimit, LargeControlCount, DeepNesting, LowContrastColor, SmallInteractiveTarget, FontTooSmall, TabStopOnDisabled, MissingLabel, ScrollAccessible, AutoSizeCorrect, MinimumSize, TlpOverflow, TlpAutoSizeConflict, ControlCountLimit), CreateConfiguredRegistry, HeuristicAnalyzer edge cases, EmptyAccessibleNameRule, ColorOnlyInfoRule, NoOverlapsRule, NoClippingRule, NoGapsRule, DockHierarchyRule, CheckWithVisual disabled/layer paths, UnparentedWidthCodeFix.
-**Осталось:** добавить тесты для Avalonia/Wpf модулей (0%) и Analyzers (~18%) до целевых ≥95%.
+**Осталось:** WPF (70% гейт), Avalonia (30% гейт) и Analyzers (85%) закрыты с тех пор; точный
+процент см. в свежем прогоне с coverage.
 
 ---
 
@@ -1487,11 +1498,11 @@ layoutguard doctor  # detects v1 config, offers migration
 **Цель:** Покрывать `CodeFixEngine` и конкретные `ICodeFixProvider`-реализации.
 
 #### Задачи
-- [ ] `CodeFixEngine.cs` — моки Roslyn `Solution`, `Document`, `SyntaxTree`, `Diagnostic`
-- [ ] `CodeFixers/UnparentedWidthFixer.cs` — тестовые `.cs`-фрагменты, парсинг AST, применение fix, валидация результата
-- [ ] `CodeFixers/AutoSizeConflictFixer.cs` — аналогично
-- [ ] `CodeFixers/ManualLocationInFlowFixer.cs` — аналогично
-- [ ] `CodeFixers/FixedSizeInFlowFixer.cs` — аналогично
+- [x] `CodeFixEngine.cs` — моки Roslyn `Solution`, `Document`, `SyntaxTree`, `Diagnostic`
+- [x] `CodeFixers/UnparentedWidthFixer.cs` — тестовые `.cs`-фрагменты, парсинг AST, применение fix, валидация результата
+- [x] `CodeFixers/AutoSizeConflictFixer.cs` — аналогично
+- [x] `CodeFixers/ManualLocationInFlowFixer.cs` — аналогично
+- [x] `CodeFixers/FixedSizeInFlowFixer.cs` — аналогично
 
 #### Подход
 Создать `CodeFixIntegrationTests.cs` с inline-строками C#-кода:
@@ -1516,14 +1527,14 @@ public async Task UnparentedWidthFixer_Fix_RemovesStandaloneWidth()
 **Цель:** Покрывать `HeuristicAnalyzer`, `EmptyAreaAnalyzer`, `ColorAnalyzer`, `TextOverflowAnalyzer`, `AlignmentAnalyzer`, `DensityAnalyzer`, `ClippingAnalyzer`.
 
 #### Задачи
-- [ ] Создать тестовые PNG-байты (100x100, 500x500) для каждого анализатора
-- [ ] `EmptyAreaAnalyzer` — flood-fill алгоритм, пустые области (>15%)
-- [ ] `ColorAnalyzer` — контраст, аномалии цветов
-- [ ] `TextOverflowDetector` — OCR-эмуляция (без реального OCR, проверять bounds-логику)
-- [ ] `AlignmentChecker` — grid snap (4px)
-- [ ] `DensityAnalyzer` — cluster detection (>30px gap)
-- [ ] `VisualClippingDetector` — form bounds check
-- [ ] `HeuristicAnalyzer` — оркестратор, вызывающий все анализаторы
+- [x] Создать тестовые PNG-байты (100x100, 500x500) для каждого анализатора
+- [x] `EmptyAreaAnalyzer` — flood-fill алгоритм, пустые области (>15%)
+- [x] `ColorAnalyzer` — контраст, аномалии цветов
+- [x] `TextOverflowDetector` — OCR-эмуляция (без реального OCR, проверять bounds-логику)
+- [x] `AlignmentChecker` — grid snap (4px)
+- [x] `DensityAnalyzer` — cluster detection (>30px gap)
+- [x] `VisualClippingDetector` — form bounds check
+- [x] `HeuristicAnalyzer` — оркестратор, вызывающий все анализаторы
 
 #### Подход
 `ImageSharp` для генерации/загрузки тестовых изображений:
@@ -1545,8 +1556,8 @@ public void EmptyAreaAnalyzer_DetectsLargeEmptyRegion()
 ```
 
 #### ExternalVisionBackend + ScreenshotCapture.CaptureForm()
-- [ ] `ExternalVisionBackend.AnalyzeAsync()` — моки `IScreenshotCapture`, проверка вызова `HeuristicAnalyzer`
-- [ ] `ScreenshotCapture.CaptureForm()` — tricky headless, тестить через `RenderToBitmap` mock
+- [x] `ExternalVisionBackend.AnalyzeAsync()` — моки `IScreenshotCapture`, проверка вызова `HeuristicAnalyzer`
+- [x] `ScreenshotCapture.CaptureForm()` — tricky headless, тестить через `RenderToBitmap` mock
 
 **Оценка:** 3-4 дня
 
@@ -1557,9 +1568,9 @@ public void EmptyAreaAnalyzer_DetectsLargeEmptyRegion()
 **Цель:** Покрывать `HttpReporter` (если есть) и `SnapshotTester` интеграции.
 
 #### Задачи
-- [ ] Если есть HTTP-отправитель отчетов — тесты с `HttpListener` или `WireMock`
-- [ ] `SnapshotTester.cs` — capture/compare/update baseline, моки файловых систем (`Path.GetTempPath()`)
-- [ ] `ImageDiff.cs` — `Compare()`, `ComputePixelDiff()`, `FindDiffRegions()` — pixel-level тесты
+- [x] Если есть HTTP-отправитель отчетов — тесты с `HttpListener` или `WireMock`
+- [x] `SnapshotTester.cs` — capture/compare/update baseline, моки файловых систем (`Path.GetTempPath()`)
+- [x] `ImageDiff.cs` — `Compare()`, `ComputePixelDiff()`, `FindDiffRegions()` — pixel-level тесты
 
 **Оценка:** 1-2 дня
 
@@ -1570,10 +1581,10 @@ public void EmptyAreaAnalyzer_DetectsLargeEmptyRegion()
 **Цель:** Покрывать CLI-команды через моки `Console` + `File`.
 
 #### Задачи
-- [ ] `Program.cs` — `check`, `fix`, `report`, `init`, `snapshot`, `watch`, `visual`, `doctor`, `rules`, `profiles`, `diff`, `trend`, `schema`
-- [ ] Моки `Console.Out` через `StringWriter`
-- [ ] Моки файловой системы через `TempPath`
-- [ ] Проверка exit codes и stdout-вывода
+- [x] `Program.cs` — `check`, `fix`, `report`, `init`, `snapshot`, `watch`, `visual`, `doctor`, `rules`, `profiles`, `diff`, `trend`, `schema`
+- [x] Моки `Console.Out` через `StringWriter`
+- [x] Моки файловой системы через `TempPath`
+- [x] Проверка exit codes и stdout-вывода
 
 ```csharp
 [TestMethod]
@@ -1599,12 +1610,12 @@ public void Program_CheckCommand_OutputsReport()
 **Цель:** Покрывать оставшиеся branch-покрытие через edge cases и интеграционные тесты.
 
 #### Задачи
-- [ ] `LayoutChecker.Check<T>()` + `CheckAsync()` — STA-threaded запуск, timeout, exception handling
-- [ ] `ControlWalker.Walk()` — глубокая вложенность, циклические ссылки, null-контролы
-- [ ] Headless rules — edge cases (0 controls, 1 control, all hidden, all disabled)
-- [ ] WPF/Avalonia inspectors — edge cases
-- [ ] Plugin system — `RegisterFromAssembly()`
-- [ ] Configuration — edge cases config-файлов (invalid JSON, missing fields)
+- [x] `LayoutChecker.Check<T>()` + `CheckAsync()` — STA-threaded запуск, timeout, exception handling
+- [x] `ControlWalker.Walk()` — глубокая вложенность, циклические ссылки, null-контролы
+- [x] Headless rules — edge cases (0 controls, 1 control, all hidden, all disabled)
+- [x] WPF/Avalonia inspectors — edge cases
+- [x] Plugin system — `RegisterFromAssembly()`
+- [x] Configuration — edge cases config-файлов (invalid JSON, missing fields)
 
 **Оценка:** 2-3 дня
 
