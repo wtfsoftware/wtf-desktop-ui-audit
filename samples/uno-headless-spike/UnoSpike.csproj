@@ -1,0 +1,16 @@
+<Project Sdk="Uno.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <UnoPlatformVersion>7.1.0-dev.115</UnoPlatformVersion>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);NU1701;Uno0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Uno.WinUI" Version="7.1.0-dev.115" />
+    <PackageReference Include="Uno.WinUI.Runtime.Headless" Version="7.1.0-dev.115" />
+  </ItemGroup>
+
+</Project>

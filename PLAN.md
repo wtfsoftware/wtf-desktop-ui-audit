@@ -1317,6 +1317,7 @@ TESTS: 1187 all passing
 | 2026-11-10 | MAUI — нет (с тригером), Uno — spike 1 день, не обязательство | MAUI/WinUI3 без headless в CI = дорого/хрупко; у Uno есть официальный Skia headless host, но ноль сигнала спроса — решение зафиксировано, чтобы не переспоривать каждые полгода |
 | 2026-11-10 | Продуктовый приоритет: F3 Action → F1 DPI-матрица → F2 RTL → F4 init --tests → F5 структурный baseline | UVP = headless-проверка layout в CI; сначала упаковка в минимальную внешнюю ценность, потом расширение матриц |
 | 2026-11-10 | F5 (структурный baseline) отменена; F1–F4 реализованы (a7a0c0e, 3037cc8, 13e5a7f) | Собственное условие F5 «делать только при боли от ложных пиксельных различий» не наступило: диф-regрессия уже покрыта `diff`/`diff --json` + Action; 3-4 дня на дублирование не оправданы. Возврат — по запросу пользователя |
+| 2026-11-10 | Uno spike выполнен — headless работает; experimental-модуль НЕ строится | `Uno.WinUI.Runtime.Headless` (только preview 7.x) даёт реальные bounds без дисплея, overlaps-правило отработало — recipe в `samples/uno-headless-spike/`. Модуль ждёт спроса (сигнал = 0); при старте учитывать native `WithDpi()` host'а как эталон для F1-эмyляции |
 
 ---
 
@@ -1738,8 +1739,14 @@ baseline bounds/Dock/Anchor.
 
 У Uno есть официальный **headless Skia host** (полный lifecycle окна без дисплея) — единственный из «новых» фреймворков, где headless-чекер технично реалистичен по образцу Avalonia-модуля.
 
-- [ ] **Spike на 1 день:** Uno-приложение на Skia-headless → walk visual tree → реальные bounds элементов → прогнать overlaps-правило.
+- [x] **Spike за 1 день:** Uno-приложение на Skia-headless → walk visual tree → реальные bounds элементов → прогнать overlaps-правило.
+      **✅ Сделано 2026-11-10 — РАБОТАЕТ.** Официальный host `Uno.WinUI.Runtime.Headless` (`UnoPlatformHostBuilder…UseHeadless()`),
+      реальные bounds после render-tick (`TransformToVisual(null).TransformBounds`), overlaps-правило отработало
+      (A∩B=True, чистые — False).Recipe сохранён: `samples/uno-headless-spike/` (вне slnx — требует preview Uno 7.x SDK и net10.0;
+      headless host существует только в preview-версиях). Бонус: у host нативный `WithDpi()`/`WithScale()` — честная DPI-матрица,
+      которой нет в WinForms.
 - Работает за день → experimental-модуль/ветка, ждёт спроса. Не работает → вопрос закрыт.
+  → Работает; модуль НЕ строится до появления спроса (аудитория Uno мала, сигнал спроса = 0).
 - Продуктивного решения не требуется до появления запроса от пользователей (аудитория Uno мала, сигнал спроса = 0).
 
 ### MAUI: отложено с явным тригером
