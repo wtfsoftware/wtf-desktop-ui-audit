@@ -49,12 +49,12 @@ public static class AlignmentAnalyzer
         if (alignmentMode == "Horizontal")
         {
             // Group by Y proximity, then check X alignment within groups
-            var groups = GroupByProximity(controls, c => c.Bounds.Y, 30);
+            var groups = GroupByProximity(controls, c => c.AbsoluteBounds.Y, 30);
             foreach (var group in groups)
             {
                 if (group.Count < 2) continue;
 
-                centers = group.Select(c => (c.Bounds.Left + c.Bounds.Right) / 2.0).ToArray();
+                centers = group.Select(c => (c.AbsoluteBounds.Left + c.AbsoluteBounds.Right) / 2.0).ToArray();
                 var stddev = ComputeStdDev(centers);
 
                 if (stddev > threshold)
@@ -64,7 +64,7 @@ public static class AlignmentAnalyzer
 
                     if (outliers.Count > 0)
                     {
-                        var outlierControls = group.Where(c => outliers.Contains((c.Bounds.Left + c.Bounds.Right) / 2.0)).ToList();
+                        var outlierControls = group.Where(c => outliers.Contains((c.AbsoluteBounds.Left + c.AbsoluteBounds.Right) / 2.0)).ToList();
                         issues.Add(VisualIssue.Create(
                             ruleId: "VIS003",
                             ruleName: "VisualAlignmentIssue",
@@ -82,12 +82,12 @@ public static class AlignmentAnalyzer
         else
         {
             // Group by X proximity, then check Y alignment within groups
-            var groups = GroupByProximity(controls, c => c.Bounds.X, 30);
+            var groups = GroupByProximity(controls, c => c.AbsoluteBounds.X, 30);
             foreach (var group in groups)
             {
                 if (group.Count < 2) continue;
 
-                centers = group.Select(c => (c.Bounds.Top + c.Bounds.Bottom) / 2.0).ToArray();
+                centers = group.Select(c => (c.AbsoluteBounds.Top + c.AbsoluteBounds.Bottom) / 2.0).ToArray();
                 var stddev = ComputeStdDev(centers);
 
                 if (stddev > threshold)
@@ -155,10 +155,10 @@ public static class AlignmentAnalyzer
     {
         if (controls.Count == 0) return new Rect();
 
-        int minX = controls.Min(c => c.Bounds.X);
-        int minY = controls.Min(c => c.Bounds.Y);
-        int maxX = controls.Max(c => c.Bounds.Right);
-        int maxY = controls.Max(c => c.Bounds.Bottom);
+        int minX = controls.Min(c => c.AbsoluteBounds.X);
+        int minY = controls.Min(c => c.AbsoluteBounds.Y);
+        int maxX = controls.Max(c => c.AbsoluteBounds.Right);
+        int maxY = controls.Max(c => c.AbsoluteBounds.Bottom);
 
         return new Rect(minX, minY, maxX - minX, maxY - minY);
     }

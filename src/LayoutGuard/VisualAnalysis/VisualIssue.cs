@@ -118,7 +118,7 @@ public sealed class VisualIssue
             if (!ctrl.Visible)
                 continue;
 
-            var ctrlRect = new LayoutGuard.Rect(ctrl.Bounds.X, ctrl.Bounds.Y, ctrl.Bounds.Width, ctrl.Bounds.Height);
+            var ctrlRect = new LayoutGuard.Rect(ctrl.AbsoluteBounds.X, ctrl.AbsoluteBounds.Y, ctrl.AbsoluteBounds.Width, ctrl.AbsoluteBounds.Height);
             var elRect = new LayoutGuard.Rect(box.X1, box.Y1, box.X2 - box.X1, box.Y2 - box.Y1);
 
             if (ctrlRect.X <= box.XCenter && box.XCenter < ctrlRect.X + ctrlRect.Width &&

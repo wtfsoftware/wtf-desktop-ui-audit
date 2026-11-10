@@ -196,8 +196,8 @@ public static class TextOverflowAnalyzer
                 if (context.ShouldIgnoreControl(parentControl))
                     continue;
 
-                var overflowX = Math.Max(0, (textBounds.Right - 2) - (parentControl.Bounds.Right));
-                var overflowY = Math.Max(0, (textBounds.Bottom - 2) - (parentControl.Bounds.Bottom));
+                var overflowX = Math.Max(0, (textBounds.Right - 2) - (parentControl.AbsoluteBounds.Right));
+                var overflowY = Math.Max(0, (textBounds.Bottom - 2) - (parentControl.AbsoluteBounds.Bottom));
                 var overflowPx = Math.Max(overflowX, overflowY);
 
                 if (overflowPx > config.TextOverflowTolerance)
@@ -207,7 +207,7 @@ public static class TextOverflowAnalyzer
                         ruleName: "TextOverflowDetection",
                         severity: Severity.Error,
                         detail: $"Text '{text}' overflows {parentControl.Type} '{parentControl.Name}' " +
-                                $"by {overflowPx}px (bounds: {parentControl.Bounds}, text at: {textBounds})",
+                                $"by {overflowPx}px (bounds: {parentControl.AbsoluteBounds}, text at: {textBounds})",
                         controlName: parentControl.Name,
                         controlType: parentControl.Type,
                         region: textBounds.ToStruct(),
@@ -233,7 +233,7 @@ public static class TextOverflowAnalyzer
             if (!control.Visible) continue;
             if (context.ShouldIgnoreControl(control)) continue;
 
-            var controlRect = control.Bounds;
+            var controlRect = control.AbsoluteBounds;
             var overlap = RectIntersect(controlRect, textBounds);
             var overlapArea = overlap.Width * overlap.Height;
 

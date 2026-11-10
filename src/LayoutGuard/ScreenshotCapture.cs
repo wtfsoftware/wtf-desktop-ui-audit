@@ -11,56 +11,47 @@ namespace LayoutGuard;
 public static class ScreenshotCapture
 {
     /// <summary>
-    /// Capture a form as a PNG byte array.
-    /// Works in headless mode by rendering to an off-screen bitmap.
+    /// Capture a form as a PNG byte array (client area, pixel coords == control
+    /// client coords, i.e. ControlRect.AbsoluteBounds). Works headlessly via
+    /// DrawToBitmap, which re-renders only VISIBLE controls — previously a manual
+    /// re-render drew text-only content with every hidden tab page stacked on top.
     /// </summary>
     public static byte[] CaptureForm(Form form)
     {
-        var bmp = new Bitmap(form.Width, form.Height, PixelFormat.Format32bppArgb);
-        using var g = Graphics.FromImage(bmp);
-        g.Clear(form.BackColor);
-
-        // Render all controls; Control.Visible is false for controls on a never-shown form,
-        // so the effective-visibility check cannot be used headlessly.
-        foreach (Control child in form.Controls)
+        // DrawToBitmap paints a window that has been shown; an un-shown form captures
+        // blank. The old hand-drawn renderer did not need this, so keep the API working
+        // by showing briefly (restored afterwards).
+        var wasVisible = form.Visible;
+        if (!wasVisible)
         {
-            RenderControl(g, child, child.Bounds);
+            form.Show();
+            Application.DoEvents();
         }
 
-        return BitmapToPng(bmp);
-    }
+        using var full = new Bitmap(form.Width, form.Height, PixelFormat.Format32bppArgb);
+        form.DrawToBitmap(full, new Rectangle(0, 0, form.Width, form.Height));
+        if (!wasVisible)
+            form.Hide();
 
-    /// <summary>
-    /// Render a control and its children to a Graphics context.
-    /// </summary>
-    private static void RenderControl(Graphics g, Control control, Rectangle bounds)
-    {
-        // Draw control background
-        using var bgBrush = new SolidBrush(control.BackColor);
-        g.FillRectangle(bgBrush, bounds);
-
-        // Draw control text
-        if (!string.IsNullOrEmpty(control.Text))
+        // Crop off the title bar/borders so the bitmap starts at the client origin.
+        var clientScreen = form.RectangleToScreen(form.ClientRectangle);
+        var origin = new Point(clientScreen.X - form.Bounds.X, clientScreen.Y - form.Bounds.Y);
+        if (origin.X < 0 || origin.Y < 0 ||
+            origin.X + form.ClientRectangle.Width > full.Width ||
+            origin.Y + form.ClientRectangle.Height > full.Height)
         {
-            using var fgBrush = new SolidBrush(control.ForeColor);
-            g.DrawString(control.Text, control.Font, fgBrush, bounds.X + 2, bounds.Y + 2);
+            return BitmapToPng(full); // unexpected window geometry — keep the full capture
         }
 
-        // Recursively render child controls
-        foreach (Control child in control.Controls)
-        {
-            var childBounds = child.Bounds;
-            if (child.Dock == DockStyle.Fill)
-            {
-                childBounds = Rectangle.Inflate(bounds, -control.Padding.Left, -control.Padding.Top);
-            }
-            else
-            {
-                childBounds = new Rectangle(bounds.X + childBounds.X, bounds.Y + childBounds.Y,
-                    childBounds.Width, childBounds.Height);
-            }
-            RenderControl(g, child, childBounds);
-        }
+        using var client = new Bitmap(form.ClientRectangle.Width, form.ClientRectangle.Height,
+            PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(client))
+            g.DrawImage(full,
+                new Rectangle(0, 0, client.Width, client.Height),
+                new Rectangle(origin.X, origin.Y, client.Width, client.Height),
+                GraphicsUnit.Pixel);
+
+        return BitmapToPng(client);
     }
 
     /// <summary>

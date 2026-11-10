@@ -37,7 +37,7 @@ public static class ClippingAnalyzer
             var controlRect = control;
 
             // Skip very small controls
-            if (controlRect.Bounds.Width < 20 || controlRect.Bounds.Height < 20)
+            if (controlRect.AbsoluteBounds.Width < 20 || controlRect.AbsoluteBounds.Height < 20)
                 continue;
 
             // Check if there are edges near or beyond the control's visual bounds
@@ -80,7 +80,7 @@ public static class ClippingAnalyzer
                             $"{clippedEdges.Count} edge region(s) extend beyond parent bounds ({parentRect})",
                     controlName: control.Name,
                     controlType: control.Type,
-                    region: new Rect(control.Bounds.X, control.Bounds.Y, control.Bounds.Width, control.Bounds.Height),
+                    region: new Rect(control.AbsoluteBounds.X, control.AbsoluteBounds.Y, control.AbsoluteBounds.Width, control.AbsoluteBounds.Height),
                     fixSuggestion: "Resize parent container, disable parent clipping (set AutoSize/AutoScroll), " +
                                    "or move the control outside the clipping container."));
             }
@@ -93,19 +93,19 @@ public static class ClippingAnalyzer
     {
         // Check if edge region overlaps with control bounds (with small tolerance)
         var tolerance = 5;
-        return edge.X - tolerance < control.Bounds.Right &&
-               edge.X + edge.Width + tolerance > control.Bounds.X &&
-               edge.Y - tolerance < control.Bounds.Bottom &&
-               edge.Y + edge.Height + tolerance > control.Bounds.Y;
+        return edge.X - tolerance < control.AbsoluteBounds.Right &&
+               edge.X + edge.Width + tolerance > control.AbsoluteBounds.X &&
+               edge.Y - tolerance < control.AbsoluteBounds.Bottom &&
+               edge.Y + edge.Height + tolerance > control.AbsoluteBounds.Y;
     }
 
     private static bool EdgeExtendsBeyondParent(Rect edge, ControlRect control, ControlRect parent)
     {
         // Edge extends beyond parent if it's outside parent bounds
-        return edge.X < parent.Bounds.X ||
-               edge.X + edge.Width > parent.Bounds.Right ||
-               edge.Y < parent.Bounds.Y ||
-               edge.Y + edge.Height > parent.Bounds.Bottom;
+        return edge.X < parent.AbsoluteBounds.X ||
+               edge.X + edge.Width > parent.AbsoluteBounds.Right ||
+               edge.Y < parent.AbsoluteBounds.Y ||
+               edge.Y + edge.Height > parent.AbsoluteBounds.Bottom;
     }
 
     private static bool IsClippingContainer(string type)

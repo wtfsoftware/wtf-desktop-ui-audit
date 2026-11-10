@@ -45,7 +45,14 @@ public static class ControlWalker
     public static void WalkInto(Control container, NameScope scope, List<ControlRect> results)
     {
         KeyFor(container, scope); // reserve so children get a unique ParentName
-        WalkRecursive(container, results, 0, scope);
+        // Container's offset in form client coords = walk up the parent chain.
+        var origin = new Point(0, 0);
+        for (var c = container; c?.Parent != null; c = c.Parent)
+        {
+            origin.X += c.Bounds.X;
+            origin.Y += c.Bounds.Y;
+        }
+        WalkRecursive(container, results, 0, scope, origin);
     }
 
     /// <summary>Unique name key for a control instance ("Name", or type name when
@@ -62,7 +69,7 @@ public static class ControlWalker
         return name;
     }
 
-    private static void WalkRecursive(Control parent, List<ControlRect> results, int depth, NameScope scope)
+    private static void WalkRecursive(Control parent, List<ControlRect> results, int depth, NameScope scope, Point origin)
     {
         string parentName = scope.Assigned.TryGetValue(parent, out var pk) ? pk
             : string.IsNullOrEmpty(parent.Name) ? parent.GetType().Name : parent.Name;
@@ -73,6 +80,8 @@ public static class ControlWalker
                 continue;
 
             string name = KeyFor(child, scope);
+            var absolute = new Rectangle(origin.X + child.Bounds.X, origin.Y + child.Bounds.Y,
+                child.Bounds.Width, child.Bounds.Height);
 
             results.Add(new ControlRect(
                 name,
@@ -99,9 +108,10 @@ public static class ControlWalker
                 foreColor: child.ForeColor,
                 backColor: child.BackColor,
                 accessibleDescription: child.AccessibleDescription,
-                tabStop: child.TabStop));
+                tabStop: child.TabStop,
+                absoluteBounds: absolute));
 
-            WalkRecursive(child, results, depth + 1, scope);
+            WalkRecursive(child, results, depth + 1, scope, absolute.Location);
         }
     }
 }

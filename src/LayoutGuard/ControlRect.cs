@@ -34,13 +34,18 @@ public sealed class ControlRect
     public Color? ForeColor { get; }
     public Color? BackColor { get; }
 
+    /// <summary>Bounds in form client-area coordinates — the coordinate space of
+    /// CaptureForm screenshots and OCR regions. Equals Bounds for direct form children.</summary>
+    public Rectangle AbsoluteBounds { get; }
+
     public ControlRect(string name, string type, Rectangle bounds, Point location,
         Size size, DockStyle dock, AnchorStyles anchor, bool autoSize,
         Padding padding, int marginLeft, int marginTop, int marginRight, int marginBottom,
         bool visible, bool enabled, string? parentName, string? parentType, int depth,
         string? text = null, float fontSize = 0f, string? accessibleName = null,
         string? accessibleDescription = null, bool tabStop = true,
-        Color? foreColor = null, Color? backColor = null)
+        Color? foreColor = null, Color? backColor = null,
+        Rectangle? absoluteBounds = null)
     {
         Name = name;
         Type = type;
@@ -67,5 +72,6 @@ public sealed class ControlRect
         TabStop = tabStop;
         ForeColor = foreColor;
         BackColor = backColor;
+        AbsoluteBounds = absoluteBounds ?? bounds;
     }
 }

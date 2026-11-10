@@ -72,6 +72,142 @@ public static class LayoutChecker
     }
 
     private const int DefaultTimeoutSeconds = 30;
+
+    /// <summary>
+    /// Walk + visually analyze every visible state of the form: the initial state plus one
+    /// capture per TabControl page (a hidden page has no rendered pixels until selected, so
+    /// a single screenshot is blind to it). Fills <paramref name="snapshot"/> with the unique
+    /// control set for the geometry rules; visual findings are deduplicated across states
+    /// (chrome repeats per tab) and tagged "tab=&lt;page&gt;" for page states.
+    /// Returns null when visual analysis is disabled.
+    /// </summary>
+    private static VisualAnalysisResult? WalkAndAnalyzeVisual(Form form, VisualAnalysisConfig? visualConfig,
+        out List<ControlRect> snapshot, out byte[]? initialScreenshot)
+    {
+        var scope = new ControlWalker.NameScope();
+        snapshot = new List<ControlRect>();
+        var initialUnit = new List<ControlRect>();
+        ControlWalker.WalkInto(form, scope, initialUnit);
+        snapshot.AddRange(initialUnit);
+
+        if (visualConfig?.Enabled != true)
+        {
+            RealizeTabPages(form, snapshot, scope); // geometry-only snapshot, same as WalkWithTabs
+            initialScreenshot = null;
+            return null;
+        }
+
+        var merged = new VisualAnalysisResult();
+        var seen = new HashSet<string>();
+        initialScreenshot = AnalyzeVisualUnit(form, visualConfig, initialUnit, null, merged, seen);
+        SweepTabUnits(form, form, visualConfig, snapshot, scope, merged, seen);
+        return merged;
+    }
+
+    /// <summary>One visual unit: capture current visible state, run heuristic + vision analysis,
+    /// dedupe against <paramref name="seen"/>, tag page-state findings. Returns the screenshot.</summary>
+    private static byte[] AnalyzeVisualUnit(Form form, VisualAnalysisConfig cfg, List<ControlRect> unitControls,
+        string? tabName, VisualAnalysisResult merged, HashSet<string> seen)
+    {
+        var screenshotBytes = ScreenshotCapture.CaptureForm(form);
+        Accumulate(HeuristicAnalyzer.Analyze(
+            screenshotBytes, unitControls, form.Size, DefaultDpiX, DefaultDpiY, cfg).Issues);
+
+        if (cfg.Layer == "vision" || cfg.Layer == "both")
+        {
+            var visionConfig = cfg.Vision;
+            if (visionConfig != null)
+            {
+                IVisionBackend? backend = null;
+                try
+                {
+                    backend = VisionBackendFactory.Create(visionConfig);
+                    if (backend.IsReady)
+                    {
+                        using var img = ScreenshotImage.FromBytes(screenshotBytes);
+                        var vCtx = new VisualContext(img, unitControls, form.Size, DefaultDpiX, DefaultDpiY, screenshotBytes, cfg);
+                        foreach (var question in visionConfig.Questions)
+                        {
+                            try
+                            {
+                                var opt = new VisionAnalyzeOptions { Question = question };
+                                var result = backend.AnalyzeAsync(screenshotBytes, opt, CancellationToken.None).GetAwaiter().GetResult();
+                                if (!string.IsNullOrEmpty(result.Answer))
+                                    Accumulate(VisionAnswerParser.ParseAnswer(result.Answer!, question, vCtx));
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.Error.WriteLine($"  [Vision] Question failed: {ex.Message}");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        Console.Error.WriteLine($"  [Vision] Backend '{visionConfig.Backend}' reported not ready.");
+                    }
+                }
+                catch (VisionBackendException ex)
+                {
+                    Console.Error.WriteLine($"  [Vision] Backend error: {ex.Message}");
+                }
+                finally
+                {
+                    backend?.Dispose();
+                }
+            }
+        }
+        return screenshotBytes;
+
+        void Accumulate(IEnumerable<VisualIssue> issues)
+        {
+            foreach (var vi in issues)
+            {
+                if (!seen.Add($"{vi.RuleId}|{vi.ControlName}|{vi.Detail}")) continue;
+                if (tabName != null)
+                    vi.Detail += $" [tab:{tabName}]";
+                merged.Add(vi);
+            }
+        }
+    }
+
+    /// <summary>Sweep companion of <see cref="RealizeTabPages"/>: selects each page, adds its
+    /// subtree to the snapshot and analyzes the whole visible state with a fresh screenshot.</summary>
+    private static void SweepTabUnits(Control parent, Form form, VisualAnalysisConfig cfg,
+        List<ControlRect> snapshot, ControlWalker.NameScope scope, VisualAnalysisResult merged, HashSet<string> seen)
+    {
+        foreach (Control c in parent.Controls)
+        {
+            if (c is TabControl tc)
+            {
+                var initial = tc.SelectedTab;
+                var originalIndex = tc.SelectedIndex;
+                foreach (TabPage page in tc.TabPages)
+                {
+                    if (page != initial)
+                    {
+                        tc.SelectedTab = page;
+                        Thread.Sleep(30);
+                        Application.DoEvents();
+                        ControlWalker.WalkInto(page, scope, snapshot);
+                        var unit = new List<ControlRect>();
+                        ControlWalker.WalkInto(form, scope, unit);
+                        AnalyzeVisualUnit(form, cfg, unit, page.Name, merged, seen);
+                    }
+                    SweepTabUnits(page, form, cfg, snapshot, scope, merged, seen);
+                }
+                if (originalIndex >= 0 && tc.SelectedIndex != originalIndex)
+                {
+                    tc.SelectedIndex = originalIndex;
+                    Application.DoEvents();
+                }
+            }
+            else
+            {
+                SweepTabUnits(c, form, cfg, snapshot, scope, merged, seen);
+            }
+        }
+    }
+
     private const int DefaultStartupDelayMs = 200;
     private const float DefaultDpiX = 96f;
     private const float DefaultDpiY = 96f;
@@ -470,72 +606,8 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = WalkWithTabs(form);
+                var visualResult = WalkAndAnalyzeVisual(form, visualConfig, out var controls, out var screenshotBytes);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
-
-                // Capture screenshot
-                byte[]? screenshotBytes = null;
-                VisualAnalysisResult? visualResult = null;
-
-                if (visualConfig?.Enabled == true)
-                {
-                    screenshotBytes = ScreenshotCapture.CaptureForm(form);
-                    visualResult = HeuristicAnalyzer.Analyze(
-                        screenshotBytes, controls, form.Size, DefaultDpiX, DefaultDpiY, visualConfig);
-
-                    // Run vision model if enabled
-                    if (visualConfig.Layer == "vision" || visualConfig.Layer == "both")
-                    {
-                        var visionConfig = visualConfig.Vision;
-                        if (visionConfig != null && screenshotBytes != null)
-                        {
-                            IVisionBackend? backend = null;
-                            try
-                            {
-                                backend = VisionBackendFactory.Create(visionConfig);
-                                if (backend.IsReady)
-                                {
-                                    var img = ScreenshotImage.FromBytes(screenshotBytes);
-                                    var vCtx = new VisualContext(img, controls, form.Size, DefaultDpiX, DefaultDpiY, screenshotBytes, visualConfig);
-                                    // Run vision analysis with new AnalyzeAsync API
-                                    foreach (var question in visionConfig.Questions)
-                                    {
-                                        try
-                                        {
-                                            var opt = new VisionAnalyzeOptions { Question = question };
-                                            var result = backend.AnalyzeAsync(screenshotBytes, opt, CancellationToken.None).GetAwaiter().GetResult();
-                                            if (!string.IsNullOrEmpty(result.Answer))
-                                            {
-                                                var parsed = VisionAnswerParser.ParseAnswer(result.Answer!, question, vCtx);
-                                                foreach (var vi in parsed)
-                                                {
-                                                    visualResult.Add(vi);
-                                                }
-                                            }
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            Console.Error.WriteLine($"  [Vision] Question failed: {ex.Message}");
-                                        }
-                                    }
-                                    img.Dispose();
-                                }
-                                else
-                                {
-                                    Console.Error.WriteLine($"  [Vision] Backend '{visionConfig.Backend}' reported not ready.");
-                                }
-                            }
-                            catch (VisionBackendException ex)
-                            {
-                                Console.Error.WriteLine($"  [Vision] Backend error: {ex.Message}");
-                            }
-                            finally
-                            {
-                                backend?.Dispose();
-                            }
-                        }
-                    }
-                }
 
                 var registry = CreateDefaultRegistry();
 
@@ -625,72 +697,8 @@ public static class LayoutChecker
                 Thread.Sleep(startupDelayMs);
                 Application.DoEvents();
 
-                var controls = WalkWithTabs(form);
+                var visualResult = WalkAndAnalyzeVisual(form, visualConfig, out var controls, out var screenshotBytes);
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
-
-                // Capture screenshot
-                byte[]? screenshotBytes = null;
-                VisualAnalysisResult? visualResult = null;
-
-                if (visualConfig?.Enabled == true)
-                {
-                    screenshotBytes = ScreenshotCapture.CaptureForm(form);
-                    visualResult = HeuristicAnalyzer.Analyze(
-                        screenshotBytes, controls, form.Size, DefaultDpiX, DefaultDpiY, visualConfig);
-
-                    // Run vision model if enabled
-                    if (visualConfig.Layer == "vision" || visualConfig.Layer == "both")
-                    {
-                        var visionConfig = visualConfig.Vision;
-                        if (visionConfig != null && screenshotBytes != null)
-                        {
-                            IVisionBackend? backend = null;
-                            try
-                            {
-                                backend = VisionBackendFactory.Create(visionConfig);
-                                if (backend.IsReady)
-                                {
-                                    var img = ScreenshotImage.FromBytes(screenshotBytes);
-                                    var vCtx = new VisualContext(img, controls, form.Size, DefaultDpiX, DefaultDpiY, screenshotBytes, visualConfig);
-                                    // Run vision analysis with new AnalyzeAsync API
-                                    foreach (var question in visionConfig.Questions)
-                                    {
-                                        try
-                                        {
-                                            var opt = new VisionAnalyzeOptions { Question = question };
-                                            var result = backend.AnalyzeAsync(screenshotBytes, opt, CancellationToken.None).GetAwaiter().GetResult();
-                                            if (!string.IsNullOrEmpty(result.Answer))
-                                            {
-                                                var parsed = VisionAnswerParser.ParseAnswer(result.Answer!, question, vCtx);
-                                                foreach (var vi in parsed)
-                                                {
-                                                    visualResult.Add(vi);
-                                                }
-                                            }
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            Console.Error.WriteLine($"  [Vision] Question failed: {ex.Message}");
-                                        }
-                                    }
-                                    img.Dispose();
-                                }
-                                else
-                                {
-                                    Console.Error.WriteLine($"  [Vision] Backend '{visionConfig.Backend}' reported not ready.");
-                                }
-                            }
-                            catch (VisionBackendException ex)
-                            {
-                                Console.Error.WriteLine($"  [Vision] Backend error: {ex.Message}");
-                            }
-                            finally
-                            {
-                                backend?.Dispose();
-                            }
-                        }
-                    }
-                }
 
                 var registry = CreateDefaultRegistry();
 
