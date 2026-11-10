@@ -84,14 +84,16 @@ public class VisionFindingVerifierTests
     }
 
     [TestMethod]
-    public void Overlap_UnresolvableControlName_IsKept()
+    public void Overlap_UnresolvableControlName_IsRefuted()
     {
+        // strict policy: "Ghost" shares no token with any visible control, so the claimed
+        // participant cannot exist — the finding is noise even though btnSave itself resolves
         var ctx = MakeContext(
             MakeControl("btnSave", "Button", 30, 100, 120, 30),
             MakeControl("btnCancel", "Button", 30, 200, 120, 30));
         var issues = new List<VisualIssue> { MakeIssue("overlap", "btnSave, Ghost") };
 
-        Assert.AreEqual(1, VisionFindingVerifier.Verify(issues, ctx).Count);
+        Assert.AreEqual(0, VisionFindingVerifier.Verify(issues, ctx).Count);
     }
 
     [TestMethod]
@@ -208,6 +210,45 @@ public class VisionFindingVerifierTests
     }
 
     [TestMethod]
+    public void LooseDescriptiveNames_ResolveAndAreGeometryJudged()
+    {
+        // "the Title label" / "the OK button" resolve via token match on Text/Type,
+        // so descriptive model references get measured instead of waved through
+        var ctx = MakeContext(
+            MakeControl("lblTitle", "Label", 10, 10, 120, 30, text: "Title"),
+            MakeControl("btnOk", "Button", 10, 200, 80, 30, text: "OK"));
+        var issues = new List<VisualIssue> { MakeIssue("overlap", "the Title label, the OK button") };
+
+        Assert.AreEqual(0, VisionFindingVerifier.Verify(issues, ctx).Count);
+    }
+
+    [TestMethod]
+    public void TypeTokenMatch_ResolvesGuessedAutoName()
+    {
+        // model guesses "TextBox1"; real control is txtInput but of type TextBox —
+        // shared type token resolves it, then disjoint rects refute the overlap
+        var ctx = MakeContext(
+            MakeControl("txtInput", "TextBox", 10, 10, 120, 30),
+            MakeControl("btnOk", "Button", 10, 200, 80, 30));
+        var issues = new List<VisualIssue> { MakeIssue("overlap", "TextBox1, btnOk") };
+
+        Assert.AreEqual(0, VisionFindingVerifier.Verify(issues, ctx).Count);
+    }
+
+    [TestMethod]
+    public void AmbiguousLooseNames_RealOverlap_IsKept()
+    {
+        // "the left panel"/"the right panel" both token-match both panels —
+        // ambiguity must never refute: any candidate pair intersecting keeps the claim
+        var ctx = MakeContext(
+            MakeControl("panelLeft", "Panel", 10, 10, 100, 100),
+            MakeControl("panelRight", "Panel", 50, 50, 100, 100));
+        var issues = new List<VisualIssue> { MakeIssue("overlap", "the left panel, the right panel") };
+
+        Assert.AreEqual(1, VisionFindingVerifier.Verify(issues, ctx).Count);
+    }
+
+    [TestMethod]
     public void HiddenControls_AreNotResolvable()
     {
         var hidden = new ControlRect("a", "Panel",
@@ -219,6 +260,7 @@ public class VisionFindingVerifierTests
             MakeControl("b", "Panel", 200, 10, 50, 50));
         var issues = new List<VisualIssue> { MakeIssue("overlap", "a, b") };
 
-        Assert.AreEqual(1, VisionFindingVerifier.Verify(issues, ctx).Count);
+        // a hidden control has no pixels in the screenshot — a claim naming it is refuted
+        Assert.AreEqual(0, VisionFindingVerifier.Verify(issues, ctx).Count);
     }
 }

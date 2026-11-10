@@ -82,7 +82,8 @@ layoutguard check MyApp.dll --visual
 `--visual` is a final pass: it runs only for variants that passed the geometry rules and *adds*
 vision findings (tagged with the page, e.g. `[tab:Advanced]`). Every `overlap`/`clipping` finding
 is then checked against the measured control rectangles — claims the geometry refutes, and claims
-naming only controls that do not exist, are dropped (`[Vision] Dropped …`), so a vision model can
+naming a control no visible control matches (names resolve by Name/Text/AccessibleName and by
+shared tokens), are dropped (`[Vision] Dropped …`), so a vision model can
 never contradict the control tree. The visual layer
 is configured in
 `.layoutguard.json` under `visual` (see Configuration): `layer: "heuristic"` needs nothing else,

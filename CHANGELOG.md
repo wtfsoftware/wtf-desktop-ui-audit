@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   claims that the measured control rectangles provably refute (all named controls resolved by
   name/text/AccessibleName, rects pairwise disjoint or fully inside parent). A vision finding can
   no longer contradict the walked control tree — every local VLM reports overlaps at 70 px gaps
-  (docs/PROOF-POINTS.md), and those FPs are now rejected deterministically. A finding whose every
-  named control is absent from the tree (pure hallucination, e.g. "Button1 overlaps TextBox1" on a
-  form with only Label+Button) is dropped as well; partially resolvable names pass through.
-  Types geometry cannot judge (misalignment, contrast, accessibility) pass through untouched;
+  (docs/PROOF-POINTS.md), and those FPs are now rejected deterministically. Control names resolve
+  case-insensitively by Name/Text/AccessibleName and, as fallback, by shared tokens (camelCase
+  splits), so "the save button" finds the real control; a finding naming a participant no visible
+  control can match is dropped as a hallucination. Types geometry cannot judge (misalignment,
+  contrast, accessibility) pass through untouched;
   dropped findings are reported on stderr as `[Vision] Dropped …`
 
 ### Added
