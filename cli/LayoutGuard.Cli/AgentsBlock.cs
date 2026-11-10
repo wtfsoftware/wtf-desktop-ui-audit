@@ -54,15 +54,18 @@ internal static class AgentsBlock
     static void UpdateManagedFile(string path)
     {
         var existing = File.Exists(path) ? File.ReadAllText(path) : null;
-        if (existing is not null
+        var stray = existing is not null
             && existing.Contains(Start, StringComparison.Ordinal)
-            && !existing.Contains(End, StringComparison.Ordinal))
-            Console.Error.WriteLine($"Warning: {Path.GetFileName(path)} has a stray layoutguard start marker; appending a fresh block.");
+            && !existing.Contains(End, StringComparison.Ordinal);
+        if (stray)
+            Console.Error.WriteLine($"Warning: {Path.GetFileName(path)} has a stray layoutguard start marker (no end marker).");
 
         File.WriteAllText(path, ReplaceOrAppend(existing ?? "", Block, existing));
         Console.WriteLine(existing is null
             ? $"Created {path}"
-            : $"Updated {path} (managed block between markers replaced)");
+            : stray
+                ? $"Updated {path} (fresh block APPENDED below the stray marker - delete the dangling marker line manually)"
+                : $"Updated {path} (managed block between markers replaced)");
     }
 
     /// <summary>Replaces the marker-delimited block, or appends it when no pair exists.</summary>
