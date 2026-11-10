@@ -33,6 +33,7 @@ layoutguard check <app.dll> --form Login,Settings         # scope to changed for
 layoutguard check <app.dll> --changed                     # forms touched in git diff
 layoutguard check <app.dll> --profile layout --fail-on error   # geometry only, error gate
 layoutguard check <app.dll> --format json --output report.json # machine-readable
+layoutguard check-wpf <window.xaml> --format summary      # WPF XAML (x:Class/handlers stripped automatically)
 layoutguard diff <baseline.json> <report.json>            # exit 1 on regressions
 layoutguard fix <file.cs|dir> --dry-run                   # preview mechanical fixes
 layoutguard fix <file.cs|dir>                             # apply (show the human the diff first)
@@ -74,3 +75,6 @@ are silent but the human says "it looks wrong".
 - `--visual` runs once per form and only when every variant is error-free; it is slow.
 - Old serialized snapshots without `TabIndex` make tab-order rules (A11y001, UX001)
   silently skip — recapture the snapshot after upgrading.
+- `check-wpf` materializes inactive tabs by switching `TabItem`s (the app's
+  `SelectionChanged` handlers run during the check); pass `--no-tab-expansion` to
+  check only the active tab.

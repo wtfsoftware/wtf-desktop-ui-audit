@@ -50,10 +50,10 @@ before enabling the diff step — a missing baseline file is an error, not an em
 | Command | What it does |
 |---|---|
 | `check <dll> [--format console\|json\|html\|sarif\|junit\|github-actions\|gitlab] [--output p] [--visual]` | check every public Form in the assembly |
-| `check-wpf <xaml> [--format console\|json\|sarif]` | parse XAML (STA) and run WPF rules |
+| `check-wpf <xaml> [--format console\|summary\|json\|sarif] [--exclude-rules <ids>] [--no-tab-expansion]` | parse XAML (STA; `x:Class`/event handlers stripped automatically) and run WPF rules |
 | `diff <before> <after>` \| `diff --against <baseline> <current>` | issue-level diff, input JSON or SARIF (auto-detected by content), keyed by RuleId+ControlName (multiset) |
 | `trend [--runs N]` | history table from `.layoutguard/metrics.json` |
-| `fix <file.cs\|dir> [--dry-run]` | Roslyn CodeFix for WFL001–WFL005 on **source files** |
+| `fix <file.cs\|dir> [--dry-run]` | Roslyn CodeFix for WFL001–WFL005, UX001, A11y009 on **source files** |
 | `report <json> --output <html>` | HTML report from a saved JSON report |
 | `snapshot capture\|compare\|update <name> <dll>` | pixel baselines in `.layoutguard/baselines` |
 | `init` / `rules` / `profiles` / `doctor` / `schema` / `--version` | config, rule list, diagnostics |

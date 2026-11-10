@@ -1197,7 +1197,7 @@ class Program
     /// Checks a WPF XAML file for layout issues. The XAML is parsed and checked
     /// headlessly on an STA thread (WPF thread affinity).
     /// </summary>
-    static int CmdCheckWpf(string[] args)
+    internal static int CmdCheckWpf(string[] args)
     {
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {

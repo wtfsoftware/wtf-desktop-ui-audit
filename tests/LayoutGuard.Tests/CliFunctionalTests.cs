@@ -521,14 +521,49 @@ public class CliFunctionalTests
     }
 
     [TestMethod]
-    public void Mcp_ToolsList_ExposesFiveTools_CheckRequiresDll()
+    public void Mcp_ToolsList_ExposesSixTools_CheckRequiresDll()
     {
         var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine("""{"jsonrpc":"2.0","id":"x","method":"tools/list"}""")!);
         var tools = resp.RootElement.GetProperty("result").GetProperty("tools");
-        Assert.AreEqual(5, tools.GetArrayLength());
+        Assert.AreEqual(6, tools.GetArrayLength());
         var check = tools.EnumerateArray().First(t => t.GetProperty("name").GetString() == "check");
         Assert.IsTrue(check.GetProperty("inputSchema").GetProperty("properties").TryGetProperty("dll", out _));
         Assert.AreEqual("dll", check.GetProperty("inputSchema").GetProperty("required")[0].GetString());
+        var wpf = tools.EnumerateArray().First(t => t.GetProperty("name").GetString() == "check_wpf");
+        Assert.IsTrue(wpf.GetProperty("inputSchema").GetProperty("properties").TryGetProperty("xaml", out _));
+    }
+
+    [TestMethod]
+    public void Mcp_ToolsCall_CheckWpf_OverlappingButtons_ReturnsWpf004()
+    {
+        // Doubles as the proof that code-behind markup (x:Class + Click) parses through MCP.
+        var path = Path.Combine(Path.GetTempPath(), "lg_mcp_wpf_" + Guid.NewGuid().ToString("N") + ".xaml");
+        File.WriteAllText(path,
+            """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" """ +
+            """xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" """ +
+            """x:Class="App.MainWin" Width="300" Height="150"><Canvas>""" +
+            """<Button Canvas.Left="10" Canvas.Top="10" Width="100" Height="40" Click="A_Click"/>""" +
+            """<Button Canvas.Left="50" Canvas.Top="20" Width="100" Height="40" Click="B_Click"/>""" +
+            """</Canvas></Window>""");
+        try
+        {
+            var line = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                jsonrpc = "2.0",
+                id = 9,
+                method = "tools/call",
+                @params = new { name = "check_wpf", arguments = new { xaml = path, excludeRules = "A11y002,A11y004,A11y005" } },
+            });
+            var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(line)!);
+            var result = resp.RootElement.GetProperty("result");
+            var text = result.GetProperty("content")[0].GetProperty("text").GetString()!;
+            StringAssert.Contains(text, "WPF004");
+            Assert.IsFalse(result.GetProperty("isError").GetBoolean());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [TestMethod]

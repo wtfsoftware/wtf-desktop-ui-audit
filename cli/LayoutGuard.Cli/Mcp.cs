@@ -120,6 +120,26 @@ internal static class McpServer
         },
         new
         {
+            name = "check_wpf",
+            description = "Check a WPF XAML file (Window or framework element) headlessly for layout, " +
+                          "accessibility and WPF rules. x:Class and event-handler attributes are stripped " +
+                          "automatically, so real app markup parses without code-behind. Returns the report " +
+                          "text and the exit code (0 = clean, 1 = issues found or usage error).",
+            inputSchema = new
+            {
+                type = "object",
+                properties = new
+                {
+                    xaml = new { type = "string", description = "Path to the .xaml file" },
+                    format = new { type = "string", description = "Report format: summary (default, compact per-rule), console, json" },
+                    excludeRules = new { type = "string", description = "Comma-separated rule IDs to skip" },
+                    noTabExpansion = new { type = "boolean", description = "Check only the active tab; do not switch TabItems (their SelectionChanged handlers run during a normal check)" },
+                },
+                required = new[] { "xaml" },
+            },
+        },
+        new
+        {
             name = "fix",
             description = "Apply mechanical WFL001-WFL005 source fixes via Roslyn. dryRun defaults to " +
                           "true: show the human the diff before passing dryRun=false explicitly.",
@@ -173,6 +193,7 @@ internal static class McpServer
         string[]? argv = name switch
         {
             "check" => CheckArgs(args),
+            "check_wpf" => WpfArgs(args),
             "fix" => new[] { StrRequired(args, "path") }
                 .Concat(args.ValueKind == JsonValueKind.Object
                         && args.TryGetProperty("dryRun", out var dr) && dr.ValueKind == JsonValueKind.True
@@ -201,6 +222,7 @@ internal static class McpServer
             var exit = tool switch
             {
                 "check" => Program.CmdCheck(argv),
+                "check_wpf" => Program.CmdCheckWpf(argv),
                 "fix" => Program.CmdFix(argv),
                 "diff" => Program.CmdDiff(argv),
                 "rules" => Program.CmdRules(),
@@ -226,6 +248,18 @@ internal static class McpServer
         Opt(argv, a, "forms", "--form");
         Opt(argv, a, "dpi", "--dpi");
         Opt(argv, a, "screenshotDir", "--screenshot");
+        return argv.ToArray();
+    }
+
+    static string[] WpfArgs(JsonElement a)
+    {
+        var format = a.ValueKind == JsonValueKind.Object
+            && a.TryGetProperty("format", out var f) && f.ValueKind == JsonValueKind.String
+            ? f.GetString()! : "summary";
+        var argv = new List<string> { StrRequired(a, "xaml"), "--format", format };
+        Opt(argv, a, "excludeRules", "--exclude-rules");
+        if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("noTabExpansion", out var nt) && nt.ValueKind == JsonValueKind.True)
+            argv.Add("--no-tab-expansion");
         return argv.ToArray();
     }
 

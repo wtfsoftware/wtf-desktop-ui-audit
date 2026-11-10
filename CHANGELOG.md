@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- MCP server: `check_wpf` tool — WPF XAML checks are now reachable from MCP-connected
+  agent harnesses (`xaml`, `format`, `excludeRules`, `noTabExpansion`), code-behind
+  markup included
 - `WpfInspector.ParseXaml(xaml, baseUri)` and `check-wpf` now accept real app XAML: `x:Class`
   and event-handler attributes are stripped automatically (handlers are discovered from the
   parser's own errors one per retry), and a `baseUri` lets merged dictionaries with relative
