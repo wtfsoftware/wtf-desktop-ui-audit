@@ -103,7 +103,7 @@ class Program
             Console.WriteLine("  --format <fmt>     Output format: console, json, html, sarif, junit, github-actions, gitlab");
             Console.WriteLine("  --output <path>    Output file path");
             Console.WriteLine("  --baseline-dir <dir>  Snapshot baseline directory");
-            Console.WriteLine("  --visual           Final pass: screenshot analysis for variants with zero errors");
+            Console.WriteLine("  --visual           Final pass: screenshot analysis when all variants are error-free");
             Console.WriteLine("  --dpi 96,120,144        Render each DPI variant (font-scale emulation, dpi/96)");
             Console.WriteLine("  --font-scale 1.0,1.5    Render each font-size variant");
             Console.WriteLine("  --pseudo-locale    Inflate control texts ~40% to catch localization overflow");
@@ -211,7 +211,7 @@ class Program
                         : null);
 
         if (visual)
-            Console.Error.WriteLine("Visual analysis runs as a final pass only for variants with zero errors");
+            Console.Error.WriteLine("Visual analysis runs as a final pass once per form, only when every checked variant is error-free");
 
         // shortcut: no explicit Unload; the context is collectible and the process is short-lived
         var targetPath = Path.GetFullPath(dllPath);
@@ -250,6 +250,13 @@ class Program
                     $"Skipped {formType.Name}: no parameterless constructor and no public static Form CreateForLayoutCheck().");
                 continue;
             }
+            // --visual is a final pass on the BASE rendering (CheckWithVisual takes no render
+            // options), so it runs once per form - not once per variant - and only when every
+            // variant the geometry rules checked was error-free (it is slow and finds polish issues).
+            var formReports = new List<LayoutReport>();
+            var formElapsedMs = new List<int>();
+            var baseIdx = -1;
+            var blockedErrors = 0;
             foreach (var variant in variants)
             {
                 try
@@ -273,34 +280,58 @@ class Program
                         ? LayoutChecker.Check(form, configureRules: configureRules)
                         : LayoutChecker.Check(form, options: variant, configureRules: configureRules);
 
-                    // --visual is a final pass: screenshot analysis only for variants the
-                    // geometry rules left without errors (it is slow and finds polish issues).
-                    if (visual)
-                    {
-                        if (report.HasErrors)
-                        {
-                            Console.Error.WriteLine(
-                                $"Visual pass skipped for {formType.Name}: fix {report.ErrorCount} error(s) first.");
-                        }
-                        else
-                        {
-                            form.Dispose();
-                            form = hasParameterlessCtor
-                                ? (Form)Activator.CreateInstance(formType)!
-                                : (Form)factory!.Invoke(null, null)!;
-                            report = LayoutChecker.CheckWithVisual(form, visualConfig, configureRules: configureRules);
-                        }
-                    }
-
-                    allReports.Add(report);
+                    if (visual && report.HasErrors && blockedErrors == 0)
+                        blockedErrors = report.ErrorCount;
+                    if (variant is null)
+                        baseIdx = formReports.Count;
+                    formReports.Add(report);
+                    formElapsedMs.Add((int)swCheck.ElapsedMilliseconds);
                     form.Dispose();
-                    try { TrendReporter.RecordRun(report, formType.Name, (int)swCheck.ElapsedMilliseconds); }
-                    catch { /* trend recording must never fail a check */ }
                 }
                 catch (Exception ex)
                 {
                     Console.Error.WriteLine($"Error checking {formType.Name}: {ex}");
                 }
+            }
+
+            if (visual)
+            {
+                if (blockedErrors > 0)
+                {
+                    Console.Error.WriteLine(
+                        $"Visual pass skipped for {formType.Name}: fix {blockedErrors} error(s) first.");
+                }
+                else if (formReports.Count > 0)
+                {
+                    try
+                    {
+                        var form = hasParameterlessCtor
+                            ? (Form)Activator.CreateInstance(formType)!
+                            : (Form)factory!.Invoke(null, null)!;
+                        var swVisual = System.Diagnostics.Stopwatch.StartNew();
+                        var visualReport = LayoutChecker.CheckWithVisual(form, visualConfig, configureRules: configureRules);
+                        form.Dispose();
+                        // The visual report contains the base-rendering geometry issues, so it
+                        // replaces the base variant's report; with the matrix on there is no base
+                        // variant and it is appended as an extra report instead.
+                        if (baseIdx >= 0)
+                            formReports[baseIdx] = visualReport;
+                        else
+                            formReports.Add(visualReport);
+                        formElapsedMs.Add((int)swVisual.ElapsedMilliseconds);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"Error checking {formType.Name}: {ex}");
+                    }
+                }
+            }
+
+            for (int r = 0; r < formReports.Count; r++)
+            {
+                allReports.Add(formReports[r]);
+                try { TrendReporter.RecordRun(formReports[r], formType.Name, formElapsedMs[r]); }
+                catch { /* trend recording must never fail a check */ }
             }
         }
 

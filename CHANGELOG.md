@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile and the CLI `--profile` flag
 
 ### Fixed
+- CLI `--visual` with the render matrix (`--dpi`/`--font-scale`/`--pseudo-locale`): the visual pass
+  re-ran once per zero-error variant (duplicating every VIS finding, N× the slow OCR pass) and
+  **replaced** that variant's geometry report with the base-rendering report, so variant findings
+  vanished from the output. It now runs once per form, only when every variant was error-free, and
+  replaces just the base variant's report (or appends, with the matrix on) — variant-tagged
+  findings survive
 - `layoutguard check --profile <name>` was accepted and silently ignored. It now applies built-in
   profiles (`strict`, `relaxed`, `a11y`, `performance`, `layout-only`) and named profiles from
   `.layoutguard.json` (`severityOverride` + `includeRules`/`excludeRules`); an unknown name fails
