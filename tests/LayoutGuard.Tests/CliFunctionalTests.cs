@@ -385,6 +385,7 @@ public class CliFunctionalTests
         Assert.IsFalse(text.Contains("btn4"), "samples are capped at 3 per rule");
         // header + (rule + 3 capped samples) + (rule + 1 sample) = 7 lines
         Assert.AreEqual(7, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.IsFalse(text.Any(c => c > 127), "machine-readable framing must be ASCII");
     }
 
     [TestMethod]
@@ -444,6 +445,37 @@ public class CliFunctionalTests
         CollectionAssert.AreEqual(new[] { "GoodForm@dpi=120;fs=1.png", "GoodForm@dpi=96;fs=1.png" }, names);
     }
 
+    // --- --exclude-rules: per-run rule exclusion (id, glob, unknown id) ---
+
+    [TestMethod]
+    public void Check_ExcludeRules_RemovesRuleGroups()
+    {
+        var basePath = Path.Combine(_dir, "excl-base.txt");
+        var exclPath = Path.Combine(_dir, "excl-one.txt");
+        Assert.AreEqual(1, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm",
+            "--format", "summary", "--output", basePath));
+        Assert.AreEqual(1, MainSilenced("check", SelfDll, "--form", "A11yBrokenForm",
+            "--format", "summary", "--exclude-rules", "A11y002", "--output", exclPath));
+
+        var baseText = File.ReadAllText(basePath);
+        var exclText = File.ReadAllText(exclPath);
+        StringAssert.Contains(baseText, "A11y002 ");
+        Assert.IsFalse(exclText.Contains("A11y002 "), "excluded rule must not appear");
+        StringAssert.Contains(exclText, "A11y005 ", "other rules keep running");
+
+        // glob
+        var globPath = Path.Combine(_dir, "excl-glob.txt");
+        MainSilenced("check", SelfDll, "--form", "A11yBrokenForm",
+            "--format", "summary", "--exclude-rules", "A11y*", "--output", globPath);
+        Assert.IsFalse(File.ReadAllText(globPath).Contains("A11y"));
+
+        // unknown id: no-op, report unchanged
+        var unknownPath = Path.Combine(_dir, "excl-unknown.txt");
+        MainSilenced("check", SelfDll, "--form", "A11yBrokenForm",
+            "--format", "summary", "--exclude-rules", "NOPE999", "--output", unknownPath);
+        Assert.AreEqual(baseText, File.ReadAllText(unknownPath));
+    }
+
     // --- mcp: JSON-RPC subset over HandleLine (no pipes needed) ---
 
     [TestMethod]
@@ -480,7 +512,7 @@ public class CliFunctionalTests
     }
 
     [TestMethod]
-    public void Mcp_ToolsCall_Check_ReturnsReportAndExitCode()
+    public void Mcp_ToolsCall_Check_ReturnsSummaryAndExitCode()
     {
         var line = System.Text.Json.JsonSerializer.Serialize(new
         {
@@ -491,8 +523,24 @@ public class CliFunctionalTests
         });
         var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(line)!);
         var text = resp.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
-        StringAssert.Contains(text, "Status: FAIL");
+        StringAssert.Contains(text, "layoutguard:", "default format is summary");
         StringAssert.Contains(text, "exit code: 1");
+    }
+
+    [TestMethod]
+    public void Mcp_ToolsCall_Check_FormatJson_ReturnsParseableJson()
+    {
+        var line = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 2,
+            method = "tools/call",
+            @params = new { name = "check", arguments = new { dll = SelfDll, forms = "A11yBrokenForm", format = "json" } },
+        });
+        var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(line)!);
+        var text = resp.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+        using var doc = System.Text.Json.JsonDocument.Parse(text[..text.LastIndexOf("exit code:", StringComparison.Ordinal)]);
+        Assert.IsTrue(doc.RootElement.TryGetProperty("issues", out _));
     }
 
     [TestMethod]

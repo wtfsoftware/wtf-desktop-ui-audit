@@ -27,6 +27,11 @@ class Program
     // public: callable from tests (Program is internal, visible via InternalsVisibleTo)
     public static int Main(string[] args)
     {
+        // Redirected stdout is read as raw UTF-8 by CI and agents; the OEM code page
+        // (e.g. cp866) mangles report text. No BOM: parsers choke on it.
+        try { Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false); }
+        catch (IOException) { /* no console attached */ }
+
         if (args.Length == 0 || args[0] is "--help" or "-h" or "/?")
         {
             PrintHelp();
@@ -126,6 +131,7 @@ class Program
             Console.WriteLine("  --rtl              Render right-to-left");
             Console.WriteLine("  --form <A,B>       Only check these Form type names");
             Console.WriteLine("  --changed          Only check forms from .cs files changed in git diff (tracked files)");
+            Console.WriteLine("  --exclude-rules    Disable rule ids for this run (comma-separated, globs ok): A11y002,L00*");
             Console.WriteLine("  --screenshot <dir> Write a PNG per form (named <Form>@dpi=<d>;fs=<s>.png with a matrix) for visual review");
             return 0;
         }
@@ -149,6 +155,7 @@ class Program
         var failOn = default(string);
         var changed = false;
         var screenshotDir = default(string);
+        var excludeRules = default(string);
         var formFilter = new List<string>();
 
         for (int i = 1; i < args.Length; i++)
@@ -179,6 +186,7 @@ class Program
             else if (args[i] == "--form" && i + 1 < args.Length)
                 formFilter.AddRange(args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             else if (args[i] == "--changed") changed = true;
+            else if (args[i] == "--exclude-rules" && i + 1 < args.Length) excludeRules = args[++i];
             else if (args[i] == "--screenshot" && i + 1 < args.Length) screenshotDir = args[++i];
             else if (args[i] == "--fail-on" && i + 1 < args.Length)
             {
@@ -227,6 +235,11 @@ class Program
                 configureRules = r => LayoutChecker.ApplyProfileConfig(r, named);
             }
         }
+
+        // --exclude-rules composes with the profile: ExcludeRules filters rule ids
+        // (glob, comma-separated), the profile toggles IsEnabled — both apply in Enabled.
+        if (excludeRules is not null)
+            configureRules += r => r.ExcludeRules(excludeRules);
 
         // DPI×font-scale matrix; DPI is emulated as a font multiplier (per-process DPI is
         // not controllable in headless CI). shortcut: font emulation only; revisit if a
@@ -1160,7 +1173,7 @@ class Program
     {
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
-            Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|summary|json|sarif>] [--output <path>]");
+            Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|summary|json|sarif>] [--exclude-rules <ids>] [--output <path>]");
             return 0;
         }
 
@@ -1173,10 +1186,12 @@ class Program
 
         var format = "console";
         var output = default(string);
+        var excludeRules = default(string);
         for (int i = 1; i < args.Length; i++)
         {
             if (args[i] == "--format" && i + 1 < args.Length) format = args[++i];
             else if (args[i] == "--output" && i + 1 < args.Length) output = args[++i];
+            else if (args[i] == "--exclude-rules" && i + 1 < args.Length) excludeRules = args[++i];
         }
 
         var xaml = File.ReadAllText(xamlPath);
@@ -1211,6 +1226,14 @@ class Program
         {
             Console.Error.WriteLine($"Error: {error.Message}");
             return 1;
+        }
+
+        // WpfInspector builds its own registry, so exclusion here is a report-level
+        // filter (the WPF rule set is small; shortcut: upgrade if the suite grows).
+        if (excludeRules is not null)
+        {
+            var filter = new RuleFilter(null, excludeRules);
+            report = new LayoutReport(report!.Issues.Where(i => filter.IsIncluded(i.RuleId)).ToList(), report!.Controls);
         }
 
         switch (format)

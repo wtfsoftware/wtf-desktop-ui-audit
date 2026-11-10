@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `check`/`check-wpf --exclude-rules <ids>` — disable rules for a single run (comma-separated,
+  globs ok, composes with `--profile`); triage without editing `.layoutguard.json`
+- MCP `check` tool takes `format` (`summary` default, also `console`/`json`) — agents no longer
+  receive the full console report by default
+- CLI stdout is UTF-8 (no BOM) regardless of the console code page — redirected reports are
+  readable by CI and agents on non-UTF locales (e.g. cp866); summary framing is ASCII-only
 - `layoutguard mcp` — minimal MCP (Model Context Protocol) stdio server: JSON-RPC 2.0 subset
   (`initialize`/`ping`/`tools`) exposing `check`/`fix`/`diff`/`rules`/`doctor` as tools with the
   existing in-proc handlers behind captured stdout; `fix` defaults to `dryRun: true` (the agent

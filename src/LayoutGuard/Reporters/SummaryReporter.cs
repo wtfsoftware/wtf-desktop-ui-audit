@@ -15,7 +15,8 @@ public static class SummaryReporter
     public static string Serialize(LayoutReport report)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"layoutguard: {report.TotalCount} issue(s) — " +
+        // Machine-readable line: keep the framing ASCII-only (see P0 encoding fix).
+        sb.AppendLine($"layoutguard: {report.TotalCount} issue(s) - " +
                       $"{report.ErrorCount} error, {report.WarningCount} warning, {report.InfoCount} info");
 
         foreach (var group in report.Issues

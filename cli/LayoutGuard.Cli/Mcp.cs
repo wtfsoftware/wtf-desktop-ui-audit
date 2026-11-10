@@ -108,6 +108,7 @@ internal static class McpServer
                 properties = new
                 {
                     dll = new { type = "string", description = "Path to the target assembly (.dll)" },
+                    format = new { type = "string", description = "Report format: summary (default, compact per-rule), console, json" },
                     profile = new { type = "string", description = "strict | relaxed | a11y | performance | layout-only | ux" },
                     failOn = new { type = "string", description = "any | warning | error (default: any)" },
                     forms = new { type = "string", description = "Comma-separated Form type names to scope the check to" },
@@ -215,7 +216,11 @@ internal static class McpServer
 
     static string[] CheckArgs(JsonElement a)
     {
-        var argv = new List<string> { StrRequired(a, "dll") };
+        // Default to summary: agents get a dozen lines instead of hundreds of context.
+        var format = a.ValueKind == JsonValueKind.Object
+            && a.TryGetProperty("format", out var f) && f.ValueKind == JsonValueKind.String
+            ? f.GetString()! : "summary";
+        var argv = new List<string> { StrRequired(a, "dll"), "--format", format };
         Opt(argv, a, "profile", "--profile");
         Opt(argv, a, "failOn", "--fail-on");
         Opt(argv, a, "forms", "--form");
