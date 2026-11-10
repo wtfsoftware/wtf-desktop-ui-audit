@@ -1,6 +1,6 @@
 ---
-name: winformslint
-description: Use when checking WinForms (or WPF XAML) layouts for overlaps, clipping, gaps, accessibility and minimum-size problems with the WinFormsLayoutInspector framework or winformslint CLI — running checks in CI/CD (GitHub Actions/GitLab), gating builds on layout regressions against a baseline, using the LayoutChecker API or test framework, auto-fixing with CodeFix, capturing visual snapshots, or when commands like scan/report-file/dotnet tool install for winformslint are expected but don't exist.
+name: winforms-layout-inspector
+description: Use when checking WinForms (or WPF XAML) layouts for overlaps, clipping, gaps, accessibility and minimum-size problems with the WinFormsLayoutInspector framework or its winformslint CLI — running checks in CI/CD (GitHub Actions/GitLab), gating builds on layout regressions against a baseline, using the LayoutChecker API or test framework, auto-fixing with CodeFix, capturing visual snapshots, or when commands like scan/report-file/dotnet tool install for winformslint are expected but don't exist.
 ---
 
 # WinForms Layout Inspector (winformslint)
