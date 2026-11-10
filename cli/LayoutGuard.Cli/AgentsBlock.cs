@@ -27,27 +27,13 @@ internal static class AgentsBlock
     /// <summary>Installs both files into <paramref name="root"/>; prints a line per file.</summary>
     public static int Install(string root)
     {
-        var agentsPath = Path.Combine(root, "AGENTS.md");
-        var existing = File.Exists(agentsPath) ? File.ReadAllText(agentsPath) : null;
-        if (existing is not null
-            && existing.Contains(Start, StringComparison.Ordinal)
-            && !existing.Contains(End, StringComparison.Ordinal))
-            Console.Error.WriteLine("Warning: AGENTS.md has a stray layoutguard start marker; appending a fresh block.");
-
-        File.WriteAllText(agentsPath, ReplaceOrAppend(existing ?? "", Block, existing));
-        Console.WriteLine(existing is null
-            ? $"Created {agentsPath}"
-            : $"Updated {agentsPath} (managed block between markers replaced)");
+        UpdateManagedFile(Path.Combine(root, "AGENTS.md"));
 
         // CLAUDE.md (Claude Code's native file, read instead of AGENTS.md by older builds)
         // gets the same managed block - but only when the project already uses it.
         var claudePath = Path.Combine(root, "CLAUDE.md");
         if (File.Exists(claudePath))
-        {
-            var claude = File.ReadAllText(claudePath);
-            File.WriteAllText(claudePath, ReplaceOrAppend(claude, Block, claude));
-            Console.WriteLine($"Updated {claudePath} (managed block between markers replaced)");
-        }
+            UpdateManagedFile(claudePath);
 
         var skill = ReadSkill();
         foreach (var dir in SkillDirs)
@@ -58,6 +44,25 @@ internal static class AgentsBlock
             Console.WriteLine($"Skill file written: {skillPath}");
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Replaces the managed block in one instructions file (created when absent); a stray
+    /// start marker without its end pair is warned about - the fresh block is appended and
+    /// the broken line is left for a human to delete.
+    /// </summary>
+    static void UpdateManagedFile(string path)
+    {
+        var existing = File.Exists(path) ? File.ReadAllText(path) : null;
+        if (existing is not null
+            && existing.Contains(Start, StringComparison.Ordinal)
+            && !existing.Contains(End, StringComparison.Ordinal))
+            Console.Error.WriteLine($"Warning: {Path.GetFileName(path)} has a stray layoutguard start marker; appending a fresh block.");
+
+        File.WriteAllText(path, ReplaceOrAppend(existing ?? "", Block, existing));
+        Console.WriteLine(existing is null
+            ? $"Created {path}"
+            : $"Updated {path} (managed block between markers replaced)");
     }
 
     /// <summary>Replaces the marker-delimited block, or appends it when no pair exists.</summary>

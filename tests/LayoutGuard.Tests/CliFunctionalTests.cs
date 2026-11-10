@@ -353,6 +353,20 @@ public class CliFunctionalTests
     }
 
     [TestMethod]
+    public void InitAgents_ClaudeMdStrayStartMarker_StillInstalls()
+    {
+        // Broken file: start marker without its end pair - fresh block is appended after it.
+        File.WriteAllText(Path.Combine(_dir, "CLAUDE.md"),
+            "keep\n" + AgentsBlock.Start + "\ndangling\n");
+        Assert.AreEqual(0, MainSilenced("init", "--agents"));
+
+        var claude = File.ReadAllText(Path.Combine(_dir, "CLAUDE.md"));
+        StringAssert.Contains(claude, "keep");
+        StringAssert.Contains(claude, AgentsBlock.End);
+        StringAssert.Contains(claude, "--update-baseline");
+    }
+
+    [TestMethod]
     public void InitAgentsAndMcp_CombinedFlags_DoBoth()
     {
         Assert.AreEqual(0, MainSilenced("init", "--agents", "--mcp"));
