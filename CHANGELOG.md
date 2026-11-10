@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `WpfInspector.ParseXaml(xaml, baseUri)` and `check-wpf` now accept real app XAML: `x:Class`
+  and event-handler attributes are stripped automatically (handlers are discovered from the
+  parser's own errors one per retry), and a `baseUri` lets merged dictionaries with relative
+  `Source` resolve — previously any window with code-behind failed to parse
 - `check-wpf --no-tab-expansion` (and `expandTabs: false` on every `WpfInspector` entry point) —
   check only the active tab when the app's `SelectionChanged` handlers must not run; during a
   normal check a handler that throws leaves only its tab unchecked instead of failing the run

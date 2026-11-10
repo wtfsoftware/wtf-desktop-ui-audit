@@ -1,5 +1,8 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using System.Windows.Threading;
 using SWRect = System.Windows.Rect;
 using LayoutGuard.Headless.Rules;
@@ -108,6 +111,75 @@ public static class WpfInspector
         if (completed != op.Task)
             throw new TimeoutException($"WPF layout check exceeded {timeoutSeconds}s — the owning thread is not pumping its dispatcher.");
         return await op.Task.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Parses XAML bound to code-behind (`x:Class`, event-handler methods) that a
+    /// standalone parse cannot resolve: strips the class directive, then removes the
+    /// offending handler attributes one per failed parse as the parser reports them.
+    /// <paramref name="baseUri"/> (the source file) lets relative resources like merged
+    /// dictionaries resolve. Non-handler parse errors propagate unchanged.
+    /// </summary>
+    public static object ParseXaml(string xaml, Uri? baseUri = null)
+    {
+        if (xaml is null)
+            throw new ArgumentNullException(nameof(xaml));
+
+        ParserContext? context = baseUri is null ? null : new ParserContext { BaseUri = baseUri };
+        try
+        {
+            return XamlReader.Parse(xaml, context);
+        }
+        catch (XamlParseException)
+        {
+            // retry below without the code-behind couplings
+        }
+
+        xaml = ClassDirectiveRegex.Replace(xaml, string.Empty, 1);
+        var thread = Thread.CurrentThread;
+        var culture = thread.CurrentCulture;
+        var uiCulture = thread.CurrentUICulture;
+        // Invariant culture so the parse errors have stable English wording to match.
+        thread.CurrentCulture = thread.CurrentUICulture = CultureInfo.InvariantCulture;
+        try
+        {
+            while (true)
+            {
+                try
+                {
+                    return XamlReader.Parse(xaml, context);
+                }
+                catch (XamlParseException ex)
+                {
+                    var m = HandlerTextRegex.Match(ex.Message);
+                    if (!m.Success)
+                        throw;
+                    // Drop only the first attribute carrying the reported name: if a property
+                    // merely shares the value (Content="Go" vs Click="Go"), the next parse
+                    // still reports the handler and that attribute goes too.
+                    var next = AttributeWithValueRegex(m.Groups[1].Value).Replace(xaml, string.Empty, 1);
+                    if (next == xaml)
+                        throw;
+                    xaml = next;
+                }
+            }
+        }
+        finally
+        {
+            thread.CurrentCulture = culture;
+            thread.CurrentUICulture = uiCulture;
+        }
+    }
+
+    private static readonly Regex ClassDirectiveRegex =
+        new(@"\s*x:Class\s*=\s*(?:""[^""]*""|'[^']*')", RegexOptions.Compiled);
+    private static readonly Regex HandlerTextRegex =
+        new(@"from the text '([^']+)'", RegexOptions.Compiled);
+
+    private static Regex AttributeWithValueRegex(string value)
+    {
+        string v = Regex.Escape(value);
+        return new Regex(@"\s+[A-Za-z_][A-Za-z0-9_.:.]*\s*=\s*(?:""" + v + @"""|'" + v + @"')", RegexOptions.Compiled);
     }
 
     private static LayoutReport RunWindowCheck(Window window, int startupDelayMs, Action<RuleRegistry>? configureRules, bool expandTabs)

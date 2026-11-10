@@ -432,6 +432,37 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void ParseXaml_ClassAndEventHandlers_Stripped_AndParses()
+    {
+        RunSta(() =>
+        {
+            const string xaml =
+                "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
+                " xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"" +
+                " x:Class=\"App.MainWin\" Width=\"200\" Height=\"100\" Loaded=\"Window_Loaded\">" +
+                "<StackPanel><Button x:Name=\"go\" Content=\"Go\" Click=\"Go_Click\"/></StackPanel></Window>";
+
+            var root = WpfInspector.ParseXaml(xaml);
+
+            var window = root as Window;
+            Assert.IsNotNull(window, "x:Class, Loaded and Click are stripped so the parse succeeds");
+            Assert.IsNotNull(window!.FindName("go"), "the named button survives the strip");
+        });
+    }
+
+    [TestMethod]
+    public void ParseXaml_PlainXaml_ParsesUnchanged()
+    {
+        RunSta(() =>
+        {
+            var root = WpfInspector.ParseXaml(
+                "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Width=\"10\"/>");
+
+            Assert.IsInstanceOfType(root, typeof(Grid));
+        });
+    }
+
+    [TestMethod]
     [Timeout(15000)]
     public void CheckWindow_BlockedDispatcher_ThrowsTimeout()
     {

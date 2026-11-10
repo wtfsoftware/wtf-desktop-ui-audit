@@ -1204,7 +1204,7 @@ class Program
             Console.WriteLine("Usage: layoutguard check-wpf <xaml-file> [--format <console|summary|json|sarif>] [--exclude-rules <ids>] [--no-tab-expansion] [--output <path>]");
             Console.WriteLine("  --no-tab-expansion  Check only the active tab; do not switch TabItems");
             Console.WriteLine("                      (their SelectionChanged handlers run during a normal check)");
-            Console.WriteLine("  The XAML is parsed without code-behind: remove x:Class and event-handler attributes first.");
+            Console.WriteLine("  x:Class and event-handler attributes are stripped automatically (parsed without code-behind).");
             return 0;
         }
 
@@ -1237,7 +1237,7 @@ class Program
         {
             try
             {
-                var root = System.Windows.Markup.XamlReader.Parse(xaml);
+                var root = WpfInspector.ParseXaml(xaml, new Uri(xamlPath, UriKind.Absolute));
                 if (root is System.Windows.Window window)
                     report = WpfInspector.CheckWindow(window, startupDelayMs: 50, expandTabs: expandTabs);
                 else if (root is System.Windows.FrameworkElement element)
