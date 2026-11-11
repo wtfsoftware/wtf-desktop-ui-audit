@@ -50,7 +50,7 @@ public class LintConfigTests
     {
         var config = new LintConfig();
         Assert.IsNotNull(config.Headless);
-        Assert.AreEqual(100, config.Headless.GapThreshold);
+        Assert.AreEqual(80, config.Headless.GapThreshold); // minimum coverage percent (L003)
         Assert.AreEqual(200, config.Headless.StartupDelayMs);
         Assert.AreEqual(30, config.Headless.TimeoutSeconds);
         Assert.IsNotNull(config.Headless.Controls);
@@ -63,7 +63,7 @@ public class LintConfigTests
     {
         var config = new ControlsConfig();
         Assert.AreEqual(100, config.MaxControlCount);
-        Assert.AreEqual(12, config.MaxDepth);
+        Assert.AreEqual(8, config.MaxDepth); // matches DeepNestingRule.DefaultMaxDepth (was a dead 12)
     }
 
     [TestMethod]
@@ -247,7 +247,7 @@ public class LintConfigTests
         var loaded = LintConfig.Load(filePath);
 
         Assert.AreEqual("2.0", loaded.Version);
-        Assert.AreEqual(100, loaded.Headless!.GapThreshold);
+        Assert.AreEqual(80, loaded.Headless!.GapThreshold);
         Assert.AreEqual("console", loaded.Reporting!.Format);
     }
 

@@ -7,7 +7,11 @@ namespace LayoutGuard.Rules;
 /// </summary>
 public class DeepNestingRule : IRule
 {
-    private const int MaxDepth = 8;
+    /// <summary>Configurable via <c>headless.controls.maxDepth</c> in .layoutguard.json.</summary>
+    public const int DefaultMaxDepth = 8;
+
+    /// <summary>Nesting threshold; overridden from config by <see cref="LayoutChecker.ApplyHeadlessConfig"/>.</summary>
+    public int MaxDepth { get; set; } = DefaultMaxDepth;
 
     public string RuleId => "PERF003";
     public string RuleName => "DeepNesting";
@@ -17,15 +21,17 @@ public class DeepNestingRule : IRule
 
     public IReadOnlyList<LayoutIssue> Check(RuleContext context)
     {
-        return Check(context.Controls);
+        return Check(context.Controls, MaxDepth);
     }
 
-    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls)
+    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls) => Check(controls, DefaultMaxDepth);
+
+    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls, int maxDepth)
     {
         var issues = new List<LayoutIssue>();
 
         var deepest = controls.OrderByDescending(c => c.Depth).FirstOrDefault();
-        if (deepest != null && deepest.Depth > MaxDepth)
+        if (deepest != null && deepest.Depth > maxDepth)
         {
             issues.Add(LayoutIssue.Create(
                 ruleId: "PERF003",
@@ -33,7 +39,7 @@ public class DeepNestingRule : IRule
                 severity: Severity.Warning,
                 controlName: deepest.Name,
                 controlType: deepest.Type,
-                detail: $"{deepest.Name} is nested {deepest.Depth} levels deep (limit: {MaxDepth}). Deep nesting degrades layout performance and maintainability."));
+                detail: $"{deepest.Name} is nested {deepest.Depth} levels deep (limit: {maxDepth}). Deep nesting degrades layout performance and maintainability."));
         }
 
         return issues;

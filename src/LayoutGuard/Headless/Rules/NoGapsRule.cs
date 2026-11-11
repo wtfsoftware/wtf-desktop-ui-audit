@@ -7,7 +7,11 @@ namespace LayoutGuard.Headless.Rules;
 /// </summary>
 public class NoGapsRule : IRule
 {
-    private const double MinCoverageRatio = 0.80;
+    /// <summary>Configurable via <c>headless.gapThreshold</c> (percent) in .layoutguard.json.</summary>
+    public const double DefaultMinCoverageRatio = 0.80;
+
+    /// <summary>Minimum coverage ratio; overridden from config by <see cref="LayoutChecker.ApplyHeadlessConfig"/>.</summary>
+    public double MinCoverageRatio { get; set; } = DefaultMinCoverageRatio;
 
     public string RuleId => "L003";
     public string RuleName => "NoGaps";
@@ -17,10 +21,13 @@ public class NoGapsRule : IRule
 
     public IReadOnlyList<LayoutIssue> Check(RuleContext context)
     {
-        return Check(context.Controls, context.FormSize);
+        return Check(context.Controls, context.FormSize, MinCoverageRatio);
     }
 
     public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls, System.Drawing.Size formSize)
+        => Check(controls, formSize, DefaultMinCoverageRatio);
+
+    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls, System.Drawing.Size formSize, double minCoverageRatio)
     {
         var issues = new List<LayoutIssue>();
 
@@ -34,7 +41,7 @@ public class NoGapsRule : IRule
             ? c.Bounds.Width * c.Bounds.Height : 0);
 
         var ratio = (double)coveredArea / parentArea;
-        if (ratio < MinCoverageRatio)
+        if (ratio < minCoverageRatio)
         {
             var pct = ratio * 100;
             issues.Add(LayoutIssue.Create("L003", "NoGaps", Severity.Warning, "form", null,

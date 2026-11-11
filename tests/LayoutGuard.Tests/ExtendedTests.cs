@@ -341,7 +341,7 @@ public class ConfigurationTests
     {
         var config = new HeadlessConfig();
 
-        Assert.AreEqual(100, config.GapThreshold);
+        Assert.AreEqual(80, config.GapThreshold); // minimum coverage percent (L003)
         Assert.AreEqual(200, config.StartupDelayMs);
         Assert.AreEqual(30, config.TimeoutSeconds);
     }

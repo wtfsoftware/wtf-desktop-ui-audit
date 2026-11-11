@@ -367,4 +367,52 @@ public class AnalyzerDiagnosticTests
             """;
         Assert.IsTrue(await DiagnosticFiresAsync(new DockConflictAnalyzer(), code, "WFL003").ConfigureAwait(false));
     }
+
+    // WFL006 — self-referential Font re-assignment leaks the replaced handle
+
+    [TestMethod]
+    public async Task WFL006_Fires_OnFontReassignedFromItself()
+    {
+        var code = """
+            class C
+            {
+                void M(System.Windows.Forms.Button btn)
+                {
+                    btn.Font = new System.Drawing.Font(btn.Font, System.Drawing.FontStyle.Bold);
+                }
+            }
+            """;
+        Assert.IsTrue(await DiagnosticFiresAsync(new FontReassignLeakAnalyzer(), code, "WFL006").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL006_DoesNotFire_OnPreviousFontCapturedFirst()
+    {
+        var code = """
+            class C
+            {
+                void M(System.Windows.Forms.Button btn)
+                {
+                    var old = btn.Font;
+                    btn.Font = new System.Drawing.Font(old, System.Drawing.FontStyle.Bold);
+                }
+            }
+            """;
+        Assert.IsFalse(await DiagnosticFiresAsync(new FontReassignLeakAnalyzer(), code, "WFL006").ConfigureAwait(false));
+    }
+
+    [TestMethod]
+    public async Task WFL006_DoesNotFire_OnFreshFont()
+    {
+        var code = """
+            class C
+            {
+                void M(System.Windows.Forms.Button btn)
+                {
+                    btn.Font = new System.Drawing.Font("Segoe UI", 10f);
+                }
+            }
+            """;
+        Assert.IsFalse(await DiagnosticFiresAsync(new FontReassignLeakAnalyzer(), code, "WFL006").ConfigureAwait(false));
+    }
 }

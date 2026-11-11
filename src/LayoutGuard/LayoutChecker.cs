@@ -278,21 +278,18 @@ public static class LayoutChecker
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
+                // Variant mutations must land on the instance that actually lays out
+                // (including the one re-created below) BEFORE Visible=true: showing the
+                // form fires Load/Shown synchronously, and handlers that measure text or
+                // size the window would otherwise run at the base font and freeze the
+                // un-scaled geometry, producing bogus clipping in DPI/font variants.
                 Form activeForm;
                 if (form.IsHandleCreated)
-                {
                     activeForm = (Form)Activator.CreateInstance(form.GetType())!;
-                    activeForm.Visible = true;
-                }
                 else
-                {
                     activeForm = form;
-                    activeForm.Visible = true;
-                }
-
-                // Mutations must hit the instance that actually lays out — including
-                // the one re-created above — before CreateControl settles the layout.
                 options?.ApplyTo(activeForm);
+                activeForm.Visible = true;
 
                 activeForm.CreateControl();
                 activeForm.PerformLayout();
@@ -567,23 +564,49 @@ public static class LayoutChecker
         var config = LintConfig.Load(configPath);
         var registry = CreateDefaultRegistry();
 
+        ApplyHeadlessConfig(registry, config.Headless);
+
         // Apply profile if specified
         if (config.Profiles?.ContainsKey("default") == true)
             ApplyProfileConfig(registry, config.Profiles["default"]);
 
         // Apply per-rule severity overrides
-        if (config.RuleSeverities != null)
-        {
-            foreach (var (ruleId, severityStr) in config.RuleSeverities)
-            {
-                if (Enum.TryParse(severityStr, true, out Severity severity))
-                {
-                    registry.SetSeverity(ruleId, severity);
-                }
-            }
-        }
+        ApplyRuleSeverities(registry, config);
 
         return registry;
+    }
+
+    /// <summary>
+    /// Pushes the <c>headless</c> thresholds from .layoutguard.json onto the rules of a
+    /// registry: <c>controls.maxControlCount</c> (PERF001), <c>controls.maxDepth</c> (PERF003)
+    /// and <c>gapThreshold</c> as the minimum coverage ratio of L003.
+    /// </summary>
+    public static void ApplyHeadlessConfig(RuleRegistry registry, HeadlessConfig? headless)
+    {
+        if (headless == null) return;
+        var controls = headless.Controls;
+        foreach (var rule in registry.All)
+        {
+            if (rule is ControlCountLimitRule count) count.MaxControls = controls?.MaxControlCount ?? ControlCountLimitRule.DefaultMaxControls;
+            else if (rule is DeepNestingRule nest) nest.MaxDepth = controls?.MaxDepth ?? DeepNestingRule.DefaultMaxDepth;
+            else if (rule is NoGapsRule gaps) gaps.MinCoverageRatio = headless.GapThreshold / 100.0;
+        }
+    }
+
+    /// <summary>
+    /// Applies the per-rule <c>"rules"</c> severity overrides from .layoutguard.json.
+    /// Runs after profiles so individual rules win over a blanket override.
+    /// </summary>
+    public static void ApplyRuleSeverities(RuleRegistry registry, LintConfig config)
+    {
+        if (config.RuleSeverities == null) return;
+        foreach (var (ruleId, severityStr) in config.RuleSeverities)
+        {
+            if (Enum.TryParse(severityStr, true, out Severity severity))
+            {
+                registry.SetSeverity(ruleId, severity);
+            }
+        }
     }
 
     /// <summary>
@@ -826,7 +849,11 @@ public static class LayoutChecker
     private static async Task<Task> WaitForAny(Task t1, Task t2, int timeoutSeconds)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
-        return await Task.WhenAny(t1, t2, Task.Delay(int.MaxValue, cts.Token)).ConfigureAwait(false);
+        var completed = await Task.WhenAny(t1, t2, Task.Delay(int.MaxValue, cts.Token)).ConfigureAwait(false);
+        if (completed == t1 || completed == t2) return completed;
+        // Without this throw the callers fall through to resultTcs.Task.Result and wait
+        // forever, making timeoutSeconds a silent no-op.
+        throw new TimeoutException($"Layout check exceeded the {timeoutSeconds}s timeout (a form handler may be blocking the STA thread).");
     }
 }
 

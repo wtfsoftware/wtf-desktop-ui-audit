@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LayoutGuard.Headless.Rules;
+using LayoutGuard.Rules;
 using LayoutGuard.VisualAnalysis;
 
 namespace LayoutGuard;
@@ -100,8 +102,9 @@ public sealed class LintConfig
 /// </summary>
 public sealed class HeadlessConfig
 {
+    /// <summary>Minimum form coverage percent for L003 NoGaps (80 = the rule's historical 0.80 ratio).</summary>
     [JsonPropertyName("gapThreshold")]
-    public int GapThreshold { get; set; } = 100;
+    public int GapThreshold { get; set; } = (int)(NoGapsRule.DefaultMinCoverageRatio * 100);
 
     [JsonPropertyName("startupDelayMs")]
     public int StartupDelayMs { get; set; } = 200;
@@ -128,7 +131,7 @@ public sealed class ControlsConfig
     public int MaxControlCount { get; set; } = 100;
 
     [JsonPropertyName("maxDepth")]
-    public int MaxDepth { get; set; } = 12;
+    public int MaxDepth { get; set; } = DeepNestingRule.DefaultMaxDepth;
 }
 
 /// <summary>

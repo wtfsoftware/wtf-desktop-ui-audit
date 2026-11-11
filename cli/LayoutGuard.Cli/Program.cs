@@ -206,13 +206,12 @@ class Program
             }
         }
 
+        // Project config (.layoutguard.json) loaded once: baseline key, headless settings,
+        // severities and check params all read from this instance.
+        var projectConfigPath = LintConfig.Discover(Directory.GetCurrentDirectory());
+        LintConfig? projectConfig = projectConfigPath != null ? LintConfig.Load(projectConfigPath) : null;
         // Baseline gating (jest pattern): --baseline path, else "baseline" key in .layoutguard.json.
-        var baselinePath = baselineOpt;
-        if (baselinePath is null)
-        {
-            var blCfgPath = LintConfig.Discover(Directory.GetCurrentDirectory());
-            baselinePath = blCfgPath != null ? LintConfig.Load(blCfgPath).Baseline : null;
-        }
+        var baselinePath = baselineOpt ?? projectConfig?.Baseline;
         // A scoped retake would silently drop unchecked forms' issues from the baseline.
         if (updateBaseline && (changed || formFilter.Count > 0))
         {
@@ -262,6 +261,20 @@ class Program
         if (excludeRules is not null)
             configureRules += r => r.ExcludeRules(excludeRules);
 
+        // "headless" thresholds and per-rule "rules" severities (.layoutguard.json) apply to
+        // every CLI check, not just library users of CreateConfiguredRegistry. Severities are
+        // chained after profile/exclude so individual rules win, as on the library path.
+        if (projectConfig != null)
+        {
+            configureRules += r => LayoutChecker.ApplyHeadlessConfig(r, projectConfig.Headless);
+            configureRules += r => LayoutChecker.ApplyRuleSeverities(r, projectConfig);
+        }
+
+        // "headless.startupDelayMs"/"timeoutSeconds" drive the render wait and per-form
+        // timeout of every check (defaults equal the checker's own, so verdicts don't shift).
+        var checkStartupDelayMs = projectConfig?.Headless?.StartupDelayMs;
+        var checkTimeoutSeconds = projectConfig?.Headless?.TimeoutSeconds;
+
         // Config suppressions (.layoutguard.json "suppress"): filtered before reporters,
         // diff and exit-code, so baselines never see suppressed issues.
         var suppressions = LoadSuppressions();
@@ -297,8 +310,7 @@ class Program
         VisualAnalysisConfig? visualConfig = null;
         if (visual)
         {
-            var cfgPath = LintConfig.Discover(Directory.GetCurrentDirectory());
-            visualConfig = cfgPath != null ? LintConfig.Load(cfgPath).Visual : null;
+            visualConfig = projectConfig?.Visual;
             if (visualConfig?.Enabled != true)
                 Console.Error.WriteLine("Warning: --visual set but no enabled \"visual\" section found in .layoutguard.json");
         }
@@ -372,8 +384,8 @@ class Program
 
                     var swCheck = System.Diagnostics.Stopwatch.StartNew();
                     var report = variant is null
-                        ? LayoutChecker.Check(form, configureRules: configureRules)
-                        : LayoutChecker.Check(form, options: variant, configureRules: configureRules);
+                        ? LayoutChecker.Check(form, startupDelayMs: checkStartupDelayMs, timeoutSeconds: checkTimeoutSeconds, configureRules: configureRules)
+                        : LayoutChecker.Check(form, startupDelayMs: checkStartupDelayMs, timeoutSeconds: checkTimeoutSeconds, options: variant, configureRules: configureRules);
 
                     if (visual && report.HasErrors && blockedErrors == 0)
                         blockedErrors = report.ErrorCount;
@@ -404,7 +416,7 @@ class Program
                             ? (Form)Activator.CreateInstance(formType)!
                             : (Form)factory!.Invoke(null, null)!;
                         var swVisual = System.Diagnostics.Stopwatch.StartNew();
-                        var visualReport = LayoutChecker.CheckWithVisual(form, visualConfig, configureRules: configureRules);
+                        var visualReport = LayoutChecker.CheckWithVisual(form, visualConfig, startupDelayMs: checkStartupDelayMs, timeoutSeconds: checkTimeoutSeconds, configureRules: configureRules);
                         form.Dispose();
                         // The visual report contains the base-rendering geometry issues, so it
                         // replaces the base variant's report; with the matrix on there is no base

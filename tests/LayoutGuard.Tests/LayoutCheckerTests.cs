@@ -180,6 +180,43 @@ public class LayoutCheckerTests
         Assert.IsNotNull(report);
     }
 
+    private sealed class FontProbeForm : Form
+    {
+        public float BaseSize { get; private set; }
+        public float SizeAtLoad { get; private set; } = -1f;
+        public FontProbeForm()
+        {
+            BaseSize = Font.SizeInPoints;
+            Load += (s, e) => SizeAtLoad = Font.SizeInPoints;
+        }
+    }
+
+    [TestMethod]
+    public void Check_RenderVariantIsAppliedBeforeLoad()
+    {
+        // Visible=true fires Load synchronously: the variant must be applied BEFORE,
+        // otherwise Load handlers measure at the base font and freeze un-scaled
+        // geometry (bogus clipping in DPI/font-scale variants).
+        using var form = new FontProbeForm();
+        var report = LayoutChecker.Check(form, startupDelayMs: 20, options: new RenderOptions { FontScale = 1.5f });
+        Assert.IsNotNull(report);
+        Assert.AreEqual(form.BaseSize * 1.5f, form.SizeAtLoad, 0.01f);
+    }
+
+    [TestMethod]
+    public void Check_SlowForm_ThrowsTimeout()
+    {
+        // A form whose Shown handler blocks must raise TimeoutException instead of
+        // the caller waiting forever on the unfinished result (WPF-side precedent).
+        Assert.ThrowsException<TimeoutException>(() =>
+            LayoutChecker.Check<SlowForm>(startupDelayMs: 10, timeoutSeconds: 1));
+    }
+
+    private sealed class SlowForm : Form
+    {
+        public SlowForm() => Shown += (s, e) => System.Threading.Thread.Sleep(3000);
+    }
+
     [TestMethod]
     public void CheckWithRulesT_OnlyErrorRule()
     {

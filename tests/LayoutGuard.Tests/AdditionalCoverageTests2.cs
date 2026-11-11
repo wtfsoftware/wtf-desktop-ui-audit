@@ -67,6 +67,31 @@ public class AdditionalCoverageTests2
     }
 
     [TestMethod]
+    public void CreateConfiguredRegistry_AppliesHeadlessConfigAndRuleSeverities()
+    {
+        // "headless" thresholds and "rules" severities must reach the rules (they used to be dead).
+        var tempFile = Path.Combine(Path.GetTempPath(), $"lintconfig_{Guid.NewGuid()}.json");
+        try
+        {
+            var config = new LintConfig();
+            config.Headless!.Controls = new ControlsConfig { MaxControlCount = 200, MaxDepth = 20 };
+            config.Headless.GapThreshold = 50;
+            config.RuleSeverities = new Dictionary<string, string> { ["L001"] = "error" };
+            config.Save(tempFile);
+
+            var registry = LayoutChecker.CreateConfiguredRegistry(tempFile);
+            Assert.AreEqual(200, registry.All.OfType<ControlCountLimitRule>().Single().MaxControls);
+            Assert.AreEqual(20, registry.All.OfType<DeepNestingRule>().Single().MaxDepth);
+            Assert.AreEqual(0.5, registry.All.OfType<NoGapsRule>().Single().MinCoverageRatio, 1e-9);
+            Assert.AreEqual(Severity.Error, registry.All.Single(r => r.RuleId == "L001").OverrideSeverity);
+        }
+        finally
+        {
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    [TestMethod]
     public void CreateConfiguredRegistry_WithProfileSeverityOverride()
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"lintconfig_{Guid.NewGuid()}.json");
@@ -820,6 +845,20 @@ public class AdditionalCoverageTests2
 
         var issues = NoGapsRule.Check(controls, new Size(400, 300));
         Assert.AreEqual(0, issues.Count, "Non-root controls should not count");
+    }
+
+    [TestMethod]
+    public void NoGaps_Check_CustomRatio_OverridesDefault()
+    {
+        // 60% coverage: fails the default 80% threshold, passes a relaxed 50%.
+        var controls = new List<ControlRect>
+        {
+            new("panel1", "Panel", new Rectangle(0, 0, 400, 180), Point.Empty, new Size(400, 180),
+                DockStyle.Fill, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "form1", "Form", 0)
+        };
+
+        Assert.IsTrue(NoGapsRule.Check(controls, new Size(400, 300)).Count > 0, "60% < default 80% should trigger");
+        Assert.AreEqual(0, NoGapsRule.Check(controls, new Size(400, 300), 0.5).Count, "60% > configured 50% should not trigger");
     }
 
     #endregion

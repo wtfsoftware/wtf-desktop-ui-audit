@@ -7,7 +7,11 @@ namespace LayoutGuard.Rules;
 /// </summary>
 public class ControlCountLimitRule : IRule
 {
-    private const int MaxControls = 100;
+    /// <summary>Configurable via <c>headless.controls.maxControlCount</c> in .layoutguard.json.</summary>
+    public const int DefaultMaxControls = 100;
+
+    /// <summary>Control-count threshold; overridden from config by <see cref="LayoutChecker.ApplyHeadlessConfig"/>.</summary>
+    public int MaxControls { get; set; } = DefaultMaxControls;
 
     public string RuleId => "PERF001";
     public string RuleName => "ControlCountLimit";
@@ -17,14 +21,16 @@ public class ControlCountLimitRule : IRule
 
     public IReadOnlyList<LayoutIssue> Check(RuleContext context)
     {
-        return Check(context.Controls);
+        return Check(context.Controls, MaxControls);
     }
 
-    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls)
+    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls) => Check(controls, DefaultMaxControls);
+
+    public static List<LayoutIssue> Check(IReadOnlyList<ControlRect> controls, int maxControls)
     {
         var issues = new List<LayoutIssue>();
 
-        if (controls.Count > MaxControls)
+        if (controls.Count > maxControls)
         {
             issues.Add(LayoutIssue.Create(
                 ruleId: "PERF001",
@@ -32,7 +38,7 @@ public class ControlCountLimitRule : IRule
                 severity: Severity.Warning,
                 controlName: "form",
                 controlType: "Form",
-                detail: $"Form has {controls.Count} controls (limit: {MaxControls}). Consider using virtualization or splitting into multiple forms."));
+                detail: $"Form has {controls.Count} controls (limit: {maxControls}). Consider using virtualization or splitting into multiple forms."));
         }
 
         return issues;

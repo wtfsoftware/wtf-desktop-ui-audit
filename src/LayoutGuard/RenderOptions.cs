@@ -26,7 +26,8 @@ public sealed class RenderOptions
     public bool IsIdentity => FontScale != 1f || PseudoLocale || RightToLeft || ContextLabel != null;
 
     /// <summary>
-    /// Apply the variant to a freshly created form BEFORE CreateControl so layout reacts.
+    /// Apply the variant to a freshly created form BEFORE it is first shown (Load/Shown
+    /// fire on Visible=true and must observe the scaled fonts), so layout reacts.
     /// Fonts are two-pass: effective fonts are captured first, then assigned scaled,
     /// so controls inheriting their parent's font are never scaled twice.
     /// </summary>

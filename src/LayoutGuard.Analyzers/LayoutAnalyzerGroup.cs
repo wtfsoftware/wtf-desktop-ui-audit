@@ -6,7 +6,7 @@ using LayoutGuard.Analyzers.Static.Rules;
 namespace LayoutGuard.Analyzers;
 
 /// <summary>
-/// Aggregates all layout analyzer rules (WFL001–WFL005) into a single DiagnosticAnalyzer entry point.
+/// Aggregates all layout analyzer rules (WFL001–WFL006) into a single DiagnosticAnalyzer entry point.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public class LayoutAnalyzerGroup : DiagnosticAnalyzer
@@ -19,6 +19,7 @@ public class LayoutAnalyzerGroup : DiagnosticAnalyzer
         new DockConflictAnalyzer(),
         new FixedSizeInFlowAnalyzer(),
         new ManualLocationInFlowAnalyzer(),
+        new FontReassignLeakAnalyzer(),
     };
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
@@ -27,7 +28,8 @@ public class LayoutAnalyzerGroup : DiagnosticAnalyzer
             AutoSizeConflictAnalyzer.Rule,
             DockConflictAnalyzer.Rule,
             FixedSizeInFlowAnalyzer.Rule,
-            ManualLocationInFlowAnalyzer.Rule
+            ManualLocationInFlowAnalyzer.Rule,
+            FontReassignLeakAnalyzer.Rule
         );
 
     public override void Initialize(AnalysisContext context)
