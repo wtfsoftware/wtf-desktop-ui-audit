@@ -86,12 +86,19 @@ Fixed directly in this repo, with red tests first (see `docs` git-diff, uncommit
 Verification: full suite green (1477 + 42 + 15); repro above now silent; a clean 5-file MVVM app
 went L001 177→21, L002 246→1, WPF002 3→0.
 
-### Known remaining noise (separate design question, not identity)
+### Remaining noise class — also fixed (same day)
 
-The 21 remaining L001 on that app are all *inside third-party control templates* — WPF-UI
-`ToggleSwitch` (ToggleRectangle/ActiveToggleRectangle/Arc, stacked state layers), `ProgressRing`,
-`DataGrid` (PART_LeftHeaderGripper vs header content). They are named template parts, which the
-walker records by design, and WPF Z-layer stacking (equal/contained rects) is a platform feature,
-not an overlap bug. Suppression needs a "user content vs chrome" rule — `FrameworkElement.TemplatedParent`
-is the obvious signal but DataTemplate-generated user content is non-null too, so it needs care;
-left as a deliberate follow-up.
+The 21 residual L001 were all *inside third-party control templates* — WPF-UI `ToggleSwitch`
+(ToggleRectangle/ActiveToggleRectangle/Arc, stacked state layers), `ProgressRing`, `DataGrid`
+(PART_LeftHeaderGripper vs header content): named template parts, recorded by design, with
+Z-layer stacking that is a platform feature, not an overlap bug.
+
+Resolved by a `IsTemplateChrome` flag: recorded elements instantiated by a template
+(`TemplatedParent` set) inherit chrome below a chrome ancestor (covers style-setter content with
+no `TemplatedParent`, e.g. the DataGrid select-all button's inner Grid), and `NoOverlapsRule`/
+`NoClippingRule` skip chrome. Tests: `CheckUserControl_ControlTemplateChrome_NoPhantomOverlap`
+(red first, with an assertion that parts stay recorded so it cannot pass vacuously) +
+`CheckUserControl_UserSiblingsStillChecked_AroundChromeSuppression` (guard: app-authored overlap
+is still found). On the same MVVM app: **L001 21→0, L002 1→0, zero Errors left.**
+Known limit, documented in code: content generated from user `DataTemplate`s carries
+`TemplatedParent` too and pauses from L001/L002.
