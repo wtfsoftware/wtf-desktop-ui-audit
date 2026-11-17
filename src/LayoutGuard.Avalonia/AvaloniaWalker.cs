@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using AvaloniaRect = global::Avalonia.Rect;
@@ -12,52 +13,23 @@ namespace LayoutGuard;
 /// </summary>
 public static class AvaloniaWalker
 {
-    private static readonly System.Reflection.PropertyInfo? _fontSizeProp;
-    private static readonly System.Reflection.PropertyInfo? _paddingProp;
-    private static readonly System.Reflection.PropertyInfo? _toolTipProp;
-    private static readonly System.Reflection.MethodInfo? _measureMethod;
-    private static readonly System.Reflection.PropertyInfo? _desiredSizeProp;
-    private static readonly System.Reflection.MethodInfo? _arrangeMethod;
-
-    static AvaloniaWalker()
-    {
-        var controlType = typeof(Control);
-        _fontSizeProp = controlType.GetProperty("FontSize", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        _paddingProp = controlType.GetProperty("Padding", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        _toolTipProp = controlType.GetProperty("ToolTip", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-
-        var styledType = typeof(StyledElement);
-        _measureMethod = styledType.GetMethod("Measure", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        _desiredSizeProp = styledType.GetProperty("DesiredSize", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        _arrangeMethod = styledType.GetMethod("Arrange", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-    }
-
     public static List<AvaloniaControlRect> Walk(Visual root)
     {
         var results = new List<AvaloniaControlRect>();
         if (root is null)
             return results;
 
-        try
+        // Lay the root out itself. The old reflection targeted StyledElement, which has no
+        // Measure (it lives on Layoutable), so it silently no-opped and unprepared callers
+        // got empty reports. Re-measuring a prepared root at its DesiredSize is idempotent.
+        if (root is Layoutable layoutable)
         {
-            if (root is StyledElement styled)
-            {
-                if (_measureMethod != null)
-                {
-                    var desiredSize = _desiredSizeProp?.GetValue(styled);
-                    var sizeParam = desiredSize ?? Avalonia.Size.Infinity;
-                    _measureMethod.Invoke(styled, new object[] { sizeParam });
-                }
-
-                if (_desiredSizeProp != null && _arrangeMethod != null)
-                {
-                    var ds = _desiredSizeProp.GetValue(styled);
-                    _arrangeMethod.Invoke(styled, new object[] { new AvaloniaRect(ds is Avalonia.Size s ? s : new Avalonia.Size(0, 0)) });
-                }
-            }
-        }
-        catch
-        {
+            var desired = layoutable.DesiredSize;
+            var constraint = desired.Width > 0 && desired.Height > 0
+                ? desired
+                : new Size(double.PositiveInfinity, double.PositiveInfinity);
+            layoutable.Measure(constraint);
+            layoutable.Arrange(new AvaloniaRect(0, 0, layoutable.DesiredSize.Width, layoutable.DesiredSize.Height));
         }
 
         AvaloniaRect rootRect = GetBounds(root);
@@ -126,12 +98,14 @@ public static class AvaloniaWalker
                 bounds.Width,
                 bounds.Height);
 
-            double fontSize = 12.0;
-            try { fontSize = (_fontSizeProp?.GetValue(childControl) as double?) ?? 12.0; } catch { }
+            // FontSize/Padding live on TemplatedControl (the old reflection on Control found
+            // nothing and always yielded the defaults); plain Controls have neither.
+            TemplatedControl? templated = childControl as TemplatedControl;
+            double fontSize = templated?.FontSize ?? 12.0;
 
             string? accessibleName = GetAvaAccessibleName(childControl);
-            string? toolTip = null;
-            try { toolTip = (_toolTipProp?.GetValue(childControl) as object)?.ToString(); } catch { }
+            // Tip is the ToolTip.Tip attached property; there is no plain "ToolTip" property.
+            string? toolTip = ToolTip.GetTip(childControl)?.ToString();
 
             double opacity = childControl.Opacity;
             bool isEnabled = childControl.IsEnabled;
@@ -171,8 +145,7 @@ public static class AvaloniaWalker
             }
 
             Thickness margin = childControl.Margin;
-            Thickness padding = new Thickness();
-            try { padding = (_paddingProp?.GetValue(childControl) as Thickness?) ?? new Thickness(); } catch { }
+            Thickness padding = templated?.Padding ?? new Thickness();
 
             results.Add(new AvaloniaControlRect(
                 name,
@@ -214,20 +187,17 @@ public static class AvaloniaWalker
             var parent = element.GetVisualParent();
             if (parent is not null)
             {
-                var transformMethod = element.GetType().GetMethod("TransformToVisual", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-                if (transformMethod != null)
+                // TransformToVisual is an extension method (type-bound reflection never
+                // finds it) and may return null or throw for unrooted trees.
+                if (element.TransformToVisual(parent) is { } matrix)
                 {
-                    var result = transformMethod.Invoke(element, new object[] { parent });
-                    if (result is Avalonia.Matrix matrix)
-                    {
-                        AvaloniaRect bounds = new AvaloniaRect(
-                            matrix.M31,
-                            matrix.M32,
-                            element.Bounds.Width,
-                            element.Bounds.Height);
-                        if (bounds.Width > 0 && bounds.Height > 0)
-                            return bounds;
-                    }
+                    var bounds = new AvaloniaRect(
+                        matrix.M31,
+                        matrix.M32,
+                        element.Bounds.Width,
+                        element.Bounds.Height);
+                    if (bounds.Width > 0 && bounds.Height > 0)
+                        return bounds;
                 }
             }
         }

@@ -141,6 +141,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keys (`WalkScope`/`KeyFor`), accumulates root-absolute `AbsoluteBounds`, and marks template
   chrome via `TemplatedParent` (red tests in `AvaloniaWalkerTests`, behavior proven on the
   pre-fix walker)
+- **Avalonia walker: dead reflection replaced with typed calls.** All six reflected lookups
+  were no-ops: `Measure`/`DesiredSize`/`Arrange` were sought on `StyledElement` (they live on
+  `Layoutable`), `FontSize`/`Padding` on `Control` (they live on `TemplatedControl`), `ToolTip`
+  doesn't exist as a plain property (it is `ToolTip.Tip` attached), and `TransformToVisual` is
+  an extension method that type-bound reflection can never find. Net effect: `Walk` never laid
+  unprepared trees out (silent empty reports), fonts always recorded as 12.0, tooltips were
+  always lost. Red tests: unmeasured tree now walks, `ToolTip.Tip` and a real `FontSize` are
+  recorded (proven on the pre-fix walker). Pins: two end-to-end `CheckControl` tests (real
+  overlap found; chrome excluded from rules but kept in `report.Controls`)
 
 ### Added
 - **Vision findings are now geometry-verified**: `VisionFindingVerifier` drops `overlap`/`clipping`

@@ -87,4 +87,38 @@ public class AvaloniaWalkerTests
         Assert.AreEqual(110, recorded.AbsoluteBounds.X, 1);
         Assert.AreEqual(120, recorded.AbsoluteBounds.Y, 1);
     }
+
+    [TestMethod]
+    public void Walk_UnmeasuredTree_LaysOutBeforeWalking()
+    {
+        // Walk()'s layout reflection targeted StyledElement, which has no Measure — the
+        // reflection silently no-opped, so a caller that forgot to pre-layout got an empty
+        // report with no error. Walk must lay the root out itself.
+        var root = new StackPanel();
+        root.Children.Add(new Border { Width = 20, Height = 10 });
+
+        var rects = AvaloniaWalker.Walk(root);
+
+        Assert.AreEqual(1, rects.Count, "an unmeasured tree is laid out by Walk itself");
+    }
+
+    [TestMethod]
+    public void Walk_ToolTipTipAndFontSize_AreRecorded()
+    {
+        // Control has no plain "ToolTip" property (Tip is ToolTip.Tip attached), and
+        // FontSize lives on TemplatedControl — both reflection lookups on Control returned
+        // null, so every ToolTip was lost and every font size reported the 12.0 fallback.
+        var root = new StackPanel();
+        var b = new Button { Width = 20, Height = 10, FontSize = 20 };
+        ToolTip.SetTip(b, "hover info");
+        root.Children.Add(b);
+        root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        root.Arrange(new AvaRect(0, 0, 100, 100));
+
+        var rects = AvaloniaWalker.Walk(root);
+
+        var recorded = rects.Single(r => r.Type == "Button");
+        Assert.AreEqual("hover info", recorded.ToolTip);
+        Assert.AreEqual(20.0, recorded.FontSize);
+    }
 }
