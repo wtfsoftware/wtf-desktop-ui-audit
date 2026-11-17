@@ -129,6 +129,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inherited below a chrome ancestor to cover style-setter content), and sibling-overlap/clipping
   rules skip those. Limit: content generated from user `DataTemplate`s carries `TemplatedParent`
   too and pauses from L001/L002; app-authored markup stays checked (guard test)
+- **WPF/Avalonia: template chrome is excluded from every rule input, not just L001/L002.**
+  Chrome naming/size/contrast hints were still noise (a real app: 173 A11y002 + 36 L007 +
+  20 WPF001 …). `CheckWindow`/`CheckUserControl`/`CheckWithRules` now hand rules the chrome-free
+  list while `report.Controls` keeps everything for inspection (red test: two unnamed template
+  buttons produced 2 WPF005 findings before the filter)
+- **Avalonia walker: same fixes as the WPF walker.** Unnamed containers shared the type-name
+  fallback as `ParentName`, merging unrelated subtrees into phantom L001 sibling groups; recorded
+  bounds dropped the position-within-parent offset (L002 compared mixed coordinate spaces and
+  the fallback collapsed everything to the origin). `AvaloniaWalker` now assigns per-instance
+  keys (`WalkScope`/`KeyFor`), accumulates root-absolute `AbsoluteBounds`, and marks template
+  chrome via `TemplatedParent` (red tests in `AvaloniaWalkerTests`, behavior proven on the
+  pre-fix walker)
 
 ### Added
 - **Vision findings are now geometry-verified**: `VisionFindingVerifier` drops `overlap`/`clipping`

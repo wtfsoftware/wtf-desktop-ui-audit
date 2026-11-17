@@ -102,3 +102,10 @@ no `TemplatedParent`, e.g. the DataGrid select-all button's inner Grid), and `No
 is still found). On the same MVVM app: **L001 21→0, L002 1→0, zero Errors left.**
 Known limit, documented in code: content generated from user `DataTemplate`s carries
 `TemplatedParent` too and pauses from L001/L002.
+
+Follow-up (same day): chrome is now excluded from **all** rule inputs at the inspector
+conversion point (`WpfInspector`/`AvaloniaInspector` hand rules a chrome-free list;
+`report.Controls` keeps everything), removing the residual chrome A11y002/L007/WPF001/WPF005
+noise. The same identity-key/chrome/absolute-bounds fixes were ported to `AvaloniaWalker`
+(red tests in `AvaloniaWalkerTests`). The checked app now reports zero Errors and only
+user-markup advisories.
