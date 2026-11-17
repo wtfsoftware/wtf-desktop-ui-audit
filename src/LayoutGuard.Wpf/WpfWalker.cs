@@ -12,7 +12,7 @@ namespace LayoutGuard;
 /// </summary>
 public static class WpfWalker
 {
-    public static List<WpfControlRect> Walk(UIElement root, bool expandTabs = true)
+    public static List<WpfControlRect> Walk(UIElement root, bool expandTabs = true, Size? constraint = null)
     {
         var results = new List<WpfControlRect>();
         if (root is null)
@@ -20,7 +20,10 @@ public static class WpfWalker
 
         try
         {
-            root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // An unbounded measure lets wrapping content report its full natural width;
+            // a declared constraint (e.g. the window size) keeps layout realistic.
+            Size available = constraint ?? new Size(double.PositiveInfinity, double.PositiveInfinity);
+            root.Measure(available);
             root.Arrange(new SWRect(root.DesiredSize));
         }
         catch
@@ -28,10 +31,11 @@ public static class WpfWalker
             // Ignored if element is not yet measured
         }
 
+        var scope = new WalkScope();
         SWRect rootRect = GetBounds(root, root);
-        WalkRecursive(root, results, 0, rootRect, root);
+        WalkRecursive(root, results, 0, rootRect, root, scope, KeyFor(root, scope), root.GetType().Name);
         if (expandTabs)
-            ExpandUnselectedTabs(root, results);
+            ExpandUnselectedTabs(root, results, scope);
         return results;
     }
 
@@ -40,7 +44,7 @@ public static class WpfWalker
     // laid out under the control's PART_SelectedContentHost), walk that subtree, then
     // restore the selection. Side effect: the app's SelectionChanged handlers run during
     // the check — a handler that throws leaves only that tab unchecked.
-    private static void ExpandUnselectedTabs(UIElement root, List<WpfControlRect> results)
+    private static void ExpandUnselectedTabs(UIElement root, List<WpfControlRect> results, WalkScope scope)
     {
         var processed = new HashSet<TabControl>();
         var pending = new List<TabControl>();
@@ -73,7 +77,7 @@ public static class WpfWalker
                     // parent with the tab index — otherwise sibling overlap rules would
                     // compare controls from different tabs that share the host's rectangle.
                     WalkRecursive(host, results, depth, GetBounds(host, root), root,
-                        parentNameOverride: host.Name + "[" + i + "]");
+                        scope, KeyFor(tc, scope) + "[" + i + "]", "TabControl");
                     CollectTabControllers(host, pending);
                 }
                 catch
@@ -114,13 +118,35 @@ public static class WpfWalker
         return depth;
     }
 
-    public static List<WpfControlRect> Walk(FrameworkElement root, bool expandTabs = true)
+    public static List<WpfControlRect> Walk(FrameworkElement root, bool expandTabs = true, Size? constraint = null)
     {
-        return Walk(root as UIElement, expandTabs);
+        return Walk(root as UIElement, expandTabs, constraint);
+    }
+
+    /// <summary>Per-walk identity scope: one unique key per element instance (x:Name or
+    /// type name; duplicates get "#2", "#3", ...). Mirrors ControlWalker.NameScope —
+    /// rules group siblings by ParentName, so per-instance keys keep unnamed containers
+    /// in unrelated subtrees from merging into phantom sibling groups.</summary>
+    private sealed class WalkScope
+    {
+        internal readonly Dictionary<DependencyObject, string> Assigned = new();
+        internal readonly HashSet<string> Used = new();
+    }
+
+    private static string KeyFor(DependencyObject obj, WalkScope scope)
+    {
+        if (scope.Assigned.TryGetValue(obj, out var existing))
+            return existing;
+        string baseName = GetElementName(obj);
+        string name = baseName;
+        for (int i = 2; !scope.Used.Add(name); i++)
+            name = baseName + "#" + i;
+        scope.Assigned[obj] = name;
+        return name;
     }
 
     private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds, UIElement root,
-        string? parentNameOverride = null)
+        WalkScope scope, string parentKey, string parentType)
     {
         int childCount = VisualTreeHelper.GetChildrenCount(parent);
         for (int i = 0; i < childCount; i++)
@@ -143,16 +169,18 @@ public static class WpfWalker
 
             if (!record)
             {
-                WalkRecursive(child, results, depth + 1, bounds, root);
+                // Template plumbing is descended but not recorded: the nearest recorded
+                // ancestor's key must survive the pass-through, or descendants would be
+                // grouped as siblings of unrelated subtrees behind a wrapper type name.
+                WalkRecursive(child, results, depth + 1, bounds, root, scope, parentKey, parentType);
                 continue;
             }
 
             FrameworkElement? fe = child as FrameworkElement;
-            // GetElementName falls back to the type name when x:Name is unset, so unnamed
-            // controls are still identifiable in reports instead of showing an empty name.
-            string name = GetElementName(child);
-            string parentName = parentNameOverride ?? GetElementName(parent);
-            string parentType = parent.GetType().Name;
+            // KeyFor keeps the type-name fallback for readability but guarantees one
+            // unique key per instance, so sibling grouping is per real container.
+            string name = KeyFor(child, scope);
+            string parentName = parentKey;
             string type = child.GetType().Name;
 
             double fontSize = fe is not null ? TextElement.GetFontSize(fe) : 12.0;
@@ -234,7 +262,7 @@ public static class WpfWalker
                 dock,
                 fe?.HorizontalAlignment));
 
-            WalkRecursive(child, results, depth + 1, bounds, root);
+            WalkRecursive(child, results, depth + 1, bounds, root, scope, name, type);
         }
     }
 

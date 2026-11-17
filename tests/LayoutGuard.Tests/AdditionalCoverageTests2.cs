@@ -666,6 +666,27 @@ public class AdditionalCoverageTests2
     }
 
     [TestMethod]
+    public void NoClipping_Check_OnePixelExceed_IsTruncationNoise()
+    {
+        // Edges are truncated to int independently, so a fractional layout can report a
+        // 1px exceed that does not exist. Only >=2px overflow is a real clip.
+        var controls = new List<ControlRect>
+        {
+            new("parent", "Panel", new Rectangle(0, 0, 100, 100), Point.Empty, new Size(100, 100),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, null, null, 0),
+            new("child1", "Button", new Rectangle(0, 0, 101, 30), Point.Empty, new Size(101, 30),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "parent", "Panel", 1),
+            new("child2", "Button", new Rectangle(0, 40, 102, 30), Point.Empty, new Size(102, 30),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "parent", "Panel", 1)
+        };
+
+        var issues = NoClippingRule.Check(controls);
+
+        Assert.AreEqual(1, issues.Count, "only the 2px overflow is reported");
+        Assert.AreEqual("child2", issues[0].ControlName);
+    }
+
+    [TestMethod]
     public void NoClipping_Check_RightExceed_ReturnsIssue()
     {
         var controls = new List<ControlRect>

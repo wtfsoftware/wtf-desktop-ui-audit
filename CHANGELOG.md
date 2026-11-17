@@ -109,6 +109,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profiles (`strict`, `relaxed`, `a11y`, `performance`, `layout-only`) and named profiles from
   `.layoutguard.json` (`severityOverride` + `includeRules`/`excludeRules`); an unknown name fails
   with exit 1 instead of doing nothing
+- **WPF walker: parent identity was a type-name string**, so every recorded element under any
+  `ContentPresenter`/unnamed `Grid` shared one parent name and sibling-overlap/clipping rules
+  (L001/L002/WPF004) compared controls from unrelated subtrees — a real MVVM app reported
+  hundreds of phantom overlaps (a `UserControl` "overlapped" its own content). Recorded nodes now
+  get per-instance keys like WinForms `ControlWalker.NameScope` (type-name fallback, `#2` dedup),
+  and the nearest *recorded* ancestor's key propagates through non-recorded template plumbing
+- **L002 compared a child's absolute right against the parent's width** — mixed coordinate spaces
+  on WPF (bounds are root-absolute) and false `clipped (452 > 67)` noise from name collisions. It
+  now compares child vs parent edges in `AbsoluteBounds` space, with 1px tolerance because edges
+  truncate to `int` independently and fractional layouts manufacture 1px clips
+- `check-wpf`/`CheckWindow` measured the window content unbounded, so wrapped text reported its
+  full natural width and WPF002 flagged content `1471px vs 520px` on fixed-size windows. The walk
+  now measures/arranges at the window size (`WpfWalker.Walk` gained an optional `constraint`)
 
 ### Added
 - **Vision findings are now geometry-verified**: `VisionFindingVerifier` drops `overlap`/`clipping`

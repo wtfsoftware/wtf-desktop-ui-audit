@@ -493,5 +493,103 @@ public class WpfInspectorTests
             thread.Join(TimeSpan.FromSeconds(5));
         }
     }
+
+    [TestMethod]
+    public void CheckUserControl_ControlWithOwnContent_NoPhantomOverlap()
+    {
+        // The walk used to key every element's parent by the type name of its immediate
+        // visual parent, so a control and the content it hosts both landed in the
+        // "ContentPresenter" sibling group and L001 reported them as overlapping.
+        RunSta(() =>
+        {
+            var content = new Grid { Width = 100, Height = 100 };
+            var view = new UserControl { Content = content };
+
+            var report = WpfInspector.CheckUserControl(
+                new ContentControl { Content = view, Width = 200, Height = 120 }, startupDelayMs: 10);
+
+            Assert.AreEqual(0, report.Issues.Count(i => i.RuleId == "L001"),
+                "a control and the content it hosts are not overlapping siblings");
+        });
+    }
+
+    [TestMethod]
+    public void Walk_ChildrenOfDifferentUnnamedContainers_GetDistinctParentKeys()
+    {
+        // Two Grids without x:Name are different containers: their children must not
+        // share a parent key, or overlap rules compare controls from unrelated subtrees.
+        RunSta(() =>
+        {
+            var root = new StackPanel();
+            var gridA = new Grid();
+            gridA.Children.Add(new Button { Content = "a", Width = 40, Height = 20 });
+            var gridB = new Grid();
+            gridB.Children.Add(new Button { Content = "b", Width = 40, Height = 20 });
+            root.Children.Add(gridA);
+            root.Children.Add(gridB);
+
+            var rects = WpfWalker.Walk(root);
+
+            var parentA = rects.Single(r => r.Type == "Button" && r.AccessibleName == "a").ParentName;
+            var parentB = rects.Single(r => r.Type == "Button" && r.AccessibleName == "b").ParentName;
+            Assert.AreNotEqual(parentA, parentB, "each unnamed container needs its own key");
+        });
+    }
+
+    [TestMethod]
+    public void Walk_ExplicitWidth_MeasuresConstrained()
+    {
+        // An unbounded measure makes wrapped content report its full natural width;
+        // the root's declared Width/Height must constrain headless measure/arrange.
+        RunSta(() =>
+        {
+            var panel = new StackPanel { Width = 300, Height = 100 };
+            panel.Children.Add(new TextBox
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = new string('W', 120),
+            });
+
+            var textBox = WpfWalker.Walk(panel).Single(r => r.Type == "TextBox");
+
+            Assert.IsTrue(textBox.Bounds.Width <= 300,
+                $"wrapped text must be measured against the declared width, got {textBox.Bounds.Width}");
+        });
+    }
+
+    [TestMethod]
+    public void CheckWindow_LongWrappedText_MeasuredAtWindowSize()
+    {
+        // The window check walks the (sizeless) content; measuring it unbounded lets
+        // wrapped text report beyond the window edge and WPF002 fires on real layouts.
+        RunSta(() =>
+        {
+            var text = new TextBox { TextWrapping = TextWrapping.Wrap, Text = new string('W', 120) };
+            var window = new Window { Content = text, Width = 300, Height = 150 };
+
+            var report = WpfInspector.CheckWindow(window, startupDelayMs: 10);
+
+            Assert.AreEqual(0, report.Issues.Count(i => i.RuleId == "WPF002"),
+                "content must be measured at the window's declared size");
+        });
+    }
+
+    [TestMethod]
+    public void CheckUserControl_ChildWithinOffsetParent_NotReportedClipped()
+    {
+        // WPF bounds are root-absolute: clipping must compare child vs parent edges,
+        // not child's absolute right against the parent's width.
+        RunSta(() =>
+        {
+            var panel = new StackPanel { Margin = new Thickness(16, 16, 0, 0) };
+            panel.Children.Add(new Button { Content = "ok", Width = 60, Height = 20 });
+
+            var report = WpfInspector.CheckUserControl(
+                new ContentControl { Content = panel, Width = 300, Height = 120 }, startupDelayMs: 10);
+
+            Assert.AreEqual(0, report.Issues.Count(i => i.RuleId == "L002"),
+                "the button sits inside the offset panel — nothing is clipped");
+        });
+    }
 }
 

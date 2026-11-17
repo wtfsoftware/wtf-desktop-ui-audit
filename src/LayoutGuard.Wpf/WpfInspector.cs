@@ -190,12 +190,15 @@ public static class WpfInspector
 
         // An unshown Window never lays out its template; walk its content element directly.
         UIElement root = window.Content as UIElement ?? window;
-        List<WpfControlRect> wpfRects = WpfWalker.Walk(root, expandTabs);
+        var formSize = GetWindowSize(window);
+        // Measure at the window size: an unbounded pass lets wrapped text report past the
+        // window edge and boundary rules compare that inflated width against the window.
+        List<WpfControlRect> wpfRects = WpfWalker.Walk(root, expandTabs, new Size(formSize.Width, formSize.Height));
         var controls = ConvertToControlRects(wpfRects);
         var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
         var registry = CreateRegistry(configureRules);
-        var context = new RuleContext(controls, GetWindowSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        var context = new RuleContext(controls, formSize, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
         return new LayoutReport(registry.Execute(context), controls);
     }
 
@@ -264,7 +267,10 @@ public static class WpfInspector
                 fontSize: (float)wpf.FontSize,
                 accessibleName: wpf.AccessibleName,
                 accessibleDescription: wpf.ToolTip,
-                tabStop: wpf.IsEnabled));
+                tabStop: wpf.IsEnabled,
+                // WPF bounds are already root-absolute; keep AbsoluteBounds in that same
+                // space so edge comparisons (L002) never mix coordinate systems.
+                absoluteBounds: rect));
         }
         return results;
     }

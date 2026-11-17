@@ -36,15 +36,19 @@ public class NoClippingRule : IRule
 
             if (string.IsNullOrEmpty(c.ParentName) || !byName.TryGetValue(c.ParentName, out var parent)) continue;
 
-            var rightExceed = (c.Bounds.X + c.Bounds.Width) - parent.Bounds.Width;
-            var bottomExceed = (c.Bounds.Y + c.Bounds.Height) - parent.Bounds.Height;
+            // Compare edges in absolute space: WPF bounds are root-absolute (child X is not
+            // relative to this parent), and WinForms absolute bounds keep the same difference
+            // as parent-relative ones. 1px tolerance: fractional layouts truncate each edge
+            // to int independently and manufacture clips that do not exist.
+            var rightExceed = c.AbsoluteBounds.Right - parent.AbsoluteBounds.Right;
+            var bottomExceed = c.AbsoluteBounds.Bottom - parent.AbsoluteBounds.Bottom;
 
-            if (rightExceed > 0)
+            if (rightExceed > 1)
                 issues.Add(LayoutIssue.Create("L002", "NoClipping", Severity.Error, c.Name, c.Type,
-                    $"{c.Name} clipped right ({c.Bounds.X + c.Bounds.Width} > {parent.Bounds.Width})"));
-            if (bottomExceed > 0)
+                    $"{c.Name} clipped right ({c.AbsoluteBounds.Right} > {parent.AbsoluteBounds.Right})"));
+            if (bottomExceed > 1)
                 issues.Add(LayoutIssue.Create("L002", "NoClipping", Severity.Error, c.Name, c.Type,
-                    $"{c.Name} clipped bottom ({c.Bounds.Y + c.Bounds.Height} > {parent.Bounds.Height})"));
+                    $"{c.Name} clipped bottom ({c.AbsoluteBounds.Bottom} > {parent.AbsoluteBounds.Bottom})"));
         }
 
         return issues;
