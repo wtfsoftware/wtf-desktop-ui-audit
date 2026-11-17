@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Media;
 using LayoutGuard;
 using AvaRect = global::Avalonia.Rect;
 
@@ -120,5 +121,26 @@ public class AvaloniaWalkerTests
         var recorded = rects.Single(r => r.Type == "Button");
         Assert.AreEqual("hover info", recorded.ToolTip);
         Assert.AreEqual(20.0, recorded.FontSize);
+    }
+
+    [TestMethod]
+    public void Walk_RenderTransform_RecordedBoundsFollowVisualPosition()
+    {
+        // The typed TransformToVisual is live now (the old reflection never found the
+        // extension method): recorded bounds include RenderTransform, matching WpfWalker's
+        // visual-space semantics, and work on an unrooted tree. Pinned: layout x=10 plus
+        // TranslateTransform(50) records 60, not the raw layout 10.
+        var root = new Canvas { Width = 400, Height = 400 };
+        var leaf = new Border { Width = 20, Height = 10, RenderTransform = new TranslateTransform(50, 0) };
+        Canvas.SetLeft(leaf, 10);
+        root.Children.Add(leaf);
+        root.Measure(new Size(400, 400));
+        root.Arrange(new AvaRect(0, 0, 400, 400));
+
+        var rects = AvaloniaWalker.Walk(root);
+
+        var r = rects.Single();
+        Assert.AreEqual(60, r.Bounds.X, 1);
+        Assert.AreEqual(60, r.AbsoluteBounds.X, 1);
     }
 }
