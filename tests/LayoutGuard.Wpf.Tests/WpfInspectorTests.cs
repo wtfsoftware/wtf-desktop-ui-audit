@@ -645,5 +645,38 @@ public class WpfInspectorTests
                 "the button sits inside the offset panel — nothing is clipped");
         });
     }
+
+    [TestMethod]
+    public void CheckUserControl_TemplateChrome_ExcludedFromAllRuleInputs()
+    {
+        // Chrome suppression started as an L001/L002-only patch, so every other rule kept
+        // judging template internals (a11y naming, minimum sizes, fixed-size hints): one
+        // templated control produced a stack of WPF005 findings for its unnamed parts.
+        // Policy: rules never see chrome; report.Controls keeps it for inspection.
+        RunSta(() =>
+        {
+            var template = (System.Windows.Controls.ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Control'>" +
+                "<Canvas>" +
+                "<Button x:Name='PART_On' Width='40' Height='20' Canvas.Left='0' Canvas.Top='0'/>" +
+                "<Button x:Name='PART_Off' Width='40' Height='20' Canvas.Left='60' Canvas.Top='0'/>" +
+                "</Canvas></ControlTemplate>");
+            var host = new System.Windows.Controls.Control
+            {
+                Template = template,
+                Width = 120,
+                Height = 40,
+            };
+
+            var report = WpfInspector.CheckUserControl(
+                new ContentControl { Content = host, Width = 300, Height = 150 }, startupDelayMs: 10);
+
+            Assert.IsTrue(report.Controls.Any(c => c.Name == "PART_On" && c.IsTemplateChrome),
+                "chrome stays recorded in the report");
+            Assert.AreEqual(0, report.Issues.Count(i => i.RuleId == "WPF005"),
+                "unnamed template buttons are library internals, not app a11y findings");
+        });
+    }
 }
 

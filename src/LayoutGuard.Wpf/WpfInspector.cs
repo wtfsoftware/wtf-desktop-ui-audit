@@ -198,7 +198,10 @@ public static class WpfInspector
         var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
         var registry = CreateRegistry(configureRules);
-        var context = new RuleContext(controls, formSize, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        // Rules judge the app, not third-party template internals: chrome is dropped from
+        // rule input (naming/size/contrast findings on toggle tracks are noise) and kept
+        // in report.Controls for inspection.
+        var context = new RuleContext(WithoutChrome(controls), formSize, DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
         return new LayoutReport(registry.Execute(context), controls);
     }
 
@@ -216,9 +219,15 @@ public static class WpfInspector
         var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
         var registry = CreateRegistry(configureRules);
-        var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
         return new LayoutReport(registry.Execute(context), controls);
     }
+
+    // See RunWindowCheck: template chrome never feeds rules. Non-chrome controls can never
+    // have a chrome parent (the flag propagates to every recorded descendant), so dropping
+    // chrome keeps every remaining control's ParentName resolvable inside the rule input.
+    private static IReadOnlyList<ControlRect> WithoutChrome(IReadOnlyList<ControlRect> controls)
+        => controls.Where(c => !c.IsTemplateChrome).ToList();
 
     private static RuleRegistry CreateRegistry(Action<RuleRegistry>? configureRules)
     {
