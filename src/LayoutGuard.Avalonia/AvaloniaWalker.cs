@@ -61,7 +61,8 @@ public static class AvaloniaWalker
         }
 
         AvaloniaRect rootRect = GetBounds(root);
-        WalkRecursive(root, results, 0, rootRect);
+        var scope = new WalkScope();
+        WalkRecursive(root, results, 0, rootRect, KeyFor(root, scope), root.GetType().Name, false, scope);
         return results;
     }
 
@@ -70,7 +71,30 @@ public static class AvaloniaWalker
         return Walk(root as Visual);
     }
 
-    private static void WalkRecursive(Visual parent, List<AvaloniaControlRect> results, int depth, AvaloniaRect? parentBounds)
+    /// <summary>Per-walk identity scope: one unique key per element instance (Name or
+    /// type name; duplicates get "#2", "#3", ...). Mirrors WpfWalker/ControlWalker —
+    /// rules group siblings by ParentName, so per-instance keys keep unnamed containers
+    /// in unrelated subtrees from merging into phantom sibling groups.</summary>
+    private sealed class WalkScope
+    {
+        internal readonly Dictionary<Visual, string> Assigned = new();
+        internal readonly HashSet<string> Used = new();
+    }
+
+    private static string KeyFor(Visual obj, WalkScope scope)
+    {
+        if (scope.Assigned.TryGetValue(obj, out var existing))
+            return existing;
+        string baseName = GetElementName(obj);
+        string name = baseName;
+        for (int i = 2; !scope.Used.Add(name); i++)
+            name = baseName + "#" + i;
+        scope.Assigned[obj] = name;
+        return name;
+    }
+
+    private static void WalkRecursive(Visual parent, List<AvaloniaControlRect> results, int depth, AvaloniaRect parentAbsolute,
+        string parentKey, string parentType, bool parentChrome, WalkScope scope)
     {
         var children = parent.GetVisualChildren().ToList();
         foreach (var child in children)
@@ -85,12 +109,22 @@ public static class AvaloniaWalker
             if (bounds.Width < 0.5 || bounds.Height < 0.5)
                 continue;
 
-            string name = !string.IsNullOrEmpty(childControl.Name)
-                ? childControl.Name
-                : childControl.GetType().Name;
-            string parentName = GetElementName(parent);
-            string parentType = parent.GetType().Name;
+            // KeyFor keeps the type-name fallback for readability but guarantees one
+            // unique key per instance, so sibling grouping is per real container.
+            string name = KeyFor(childControl, scope);
+            string parentName = parentKey;
             string type = childControl.GetType().Name;
+            // Chrome (template internals) never feeds sibling rules: template-generated
+            // controls carry TemplatedParent, and the flag is inherited below a chrome
+            // ancestor. Same policy as WpfWalker.
+            bool isTemplateChrome = parentChrome || childControl.TemplatedParent is not null;
+            // Recorded Bounds stay parent-relative (AVAL003 reads child-at-origin);
+            // AbsoluteBounds accumulates parent offsets into root space for L002 edges.
+            var absolute = new AvaloniaRect(
+                parentAbsolute.X + bounds.X,
+                parentAbsolute.Y + bounds.Y,
+                bounds.Width,
+                bounds.Height);
 
             double fontSize = 12.0;
             try { fontSize = (_fontSizeProp?.GetValue(childControl) as double?) ?? 12.0; } catch { }
@@ -165,9 +199,11 @@ public static class AvaloniaWalker
                 gridRow,
                 gridColumn,
                 stackOrientation,
-                dock));
+                dock,
+                absoluteBounds: absolute,
+                isTemplateChrome: isTemplateChrome));
 
-            WalkRecursive(child, results, depth + 1, bounds);
+            WalkRecursive(child, results, depth + 1, absolute, name, type, isTemplateChrome, scope);
         }
     }
 
@@ -199,7 +235,9 @@ public static class AvaloniaWalker
         {
         }
 
-        return new AvaloniaRect(0, 0, element.Bounds.Width, element.Bounds.Height);
+        // Fallback keeps Bounds.X/Y: that is the control's position within its parent,
+        // dropping it would collapse every untransformed subtree to the origin.
+        return new AvaloniaRect(element.Bounds.X, element.Bounds.Y, element.Bounds.Width, element.Bounds.Height);
     }
 
     private static AvaloniaRect GetBounds(Visual element)

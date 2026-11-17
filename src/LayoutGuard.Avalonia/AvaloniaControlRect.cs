@@ -41,6 +41,14 @@ public sealed class AvaloniaControlRect
     public StackPanelOrientation? StackPanelOrientation { get; }
     public Dock? Dock { get; }
 
+    /// <summary>Bounds in root coordinate space (parent offsets accumulated); equals
+    /// Bounds for direct root children. Used by edge comparisons (L002).</summary>
+    public AvaloniaRect AbsoluteBounds { get; }
+
+    /// <summary>True for controls instantiated by a control template (chrome); see
+    /// <see cref="ControlRect.IsTemplateChrome"/>.</summary>
+    public bool IsTemplateChrome { get; }
+
     public AvaloniaControlRect(
         string name,
         string type,
@@ -66,7 +74,9 @@ public sealed class AvaloniaControlRect
         GridLength? gridRow,
         GridLength? gridColumn,
         StackPanelOrientation? stackPanelOrientation,
-        Dock? dock)
+        Dock? dock,
+        AvaloniaRect? absoluteBounds = null,
+        bool isTemplateChrome = false)
     {
         Name = name;
         Type = type;
@@ -93,6 +103,8 @@ public sealed class AvaloniaControlRect
         GridColumn = gridColumn;
         StackPanelOrientation = stackPanelOrientation;
         Dock = dock;
+        AbsoluteBounds = absoluteBounds ?? bounds;
+        IsTemplateChrome = isTemplateChrome;
     }
 }
 

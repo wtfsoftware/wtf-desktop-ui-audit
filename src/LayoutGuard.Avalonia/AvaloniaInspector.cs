@@ -61,7 +61,7 @@ public static class AvaloniaInspector
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
-                var context = new RuleContext(controls, GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                var context = new RuleContext(WithoutChrome(controls), GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
                 var issues = registry.Execute(context);
 
                 resultTcs.SetResult(new LayoutReport(issues, controls));
@@ -110,7 +110,7 @@ public static class AvaloniaInspector
                 var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
                 var registry = CreateDefaultRegistry();
-                var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
                 var issues = registry.Execute(context);
 
                 resultTcs.SetResult(new LayoutReport(issues, controls));
@@ -164,7 +164,7 @@ public static class AvaloniaInspector
 
                 var registry = new RuleRegistry();
                 configureRules(registry);
-                var context = new RuleContext(controls, GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+                var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
                 var issues = registry.Execute(context);
 
                 resultTcs.SetResult(new LayoutReport(issues, controls));
@@ -183,6 +183,11 @@ public static class AvaloniaInspector
         return resultTcs.Task.Result!;
     }
 
+    // Rules judge the app, not third-party template internals: chrome is dropped from
+    // rule input and kept in report.Controls for inspection (mirrors WpfInspector).
+    private static IReadOnlyList<ControlRect> WithoutChrome(IReadOnlyList<ControlRect> controls)
+        => controls.Where(c => !c.IsTemplateChrome).ToList();
+
     private static IReadOnlyList<ControlRect> ConvertToControlRects(List<AvaloniaControlRect> avaloniaRects)
     {
         var results = new List<ControlRect>();
@@ -195,6 +200,11 @@ public static class AvaloniaInspector
                 (int)avalonia.Bounds.Height);
             var size = new System.Drawing.Size((int)avalonia.Width, (int)avalonia.Height);
             var location = new System.Drawing.Point((int)avalonia.Bounds.X, (int)avalonia.Bounds.Y);
+            var absolute = new System.Drawing.Rectangle(
+                (int)avalonia.AbsoluteBounds.X,
+                (int)avalonia.AbsoluteBounds.Y,
+                (int)avalonia.AbsoluteBounds.Width,
+                (int)avalonia.AbsoluteBounds.Height);
 
             results.Add(new ControlRect(
                 avalonia.Name,
@@ -219,7 +229,9 @@ public static class AvaloniaInspector
                 fontSize: (float)avalonia.FontSize,
                 accessibleName: avalonia.AccessibleName,
                 accessibleDescription: avalonia.ToolTip,
-                tabStop: avalonia.IsEnabled));
+                tabStop: avalonia.IsEnabled,
+                absoluteBounds: absolute,
+                isTemplateChrome: avalonia.IsTemplateChrome));
         }
         return results;
     }
