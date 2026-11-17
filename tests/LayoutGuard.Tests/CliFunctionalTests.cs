@@ -645,6 +645,37 @@ public class CliFunctionalTests
     }
 
     [TestMethod]
+    public void Mcp_ToolsCall_CheckWpf_UnloadableXaml_ReturnsErrorText()
+    {
+        // The command handlers report failures on stderr (Console.Error); RunCaptured only
+        // swapped Console.Out, so a check that could not even load its XAML reached the MCP
+        // client as empty output plus an exit code, with no reason anywhere.
+        var path = Path.Combine(Path.GetTempPath(), "lg_mcp_badxaml_" + Guid.NewGuid().ToString("N") + ".xaml");
+        File.WriteAllText(path,
+            """<uc:Thing xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" """ +
+            """xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" """ +
+            """xmlns:uc="clr-namespace:NoSuch;assembly=NoSuchAssembly" Width="10" Height="10"/>""");
+        try
+        {
+            var line = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                jsonrpc = "2.0",
+                id = 11,
+                method = "tools/call",
+                @params = new { name = "check_wpf", arguments = new { xaml = path } },
+            });
+            var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(line)!);
+            var text = resp.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+            StringAssert.Contains(text, "Error:");
+            StringAssert.Contains(text, "exit code: 1");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void Mcp_ToolsCall_Rules_ReturnsRuleTableText()
     {
         var resp = System.Text.Json.JsonDocument.Parse(McpServer.HandleLine(

@@ -211,12 +211,16 @@ internal static class McpServer
         return Text($"{output}\nexit code: {exit}", isError: false);
     }
 
-    /// <summary>Runs a command handler with stdout captured so protocol frames stay intact.</summary>
+    /// <summary>Runs a command handler with stdout and stderr captured so protocol frames stay intact.</summary>
     static (string Output, int Exit) RunCaptured(string tool, string[] argv)
     {
         var origOut = Console.Out;
+        var origErr = Console.Error;
+        // One writer for both streams: handlers report failures on stderr, and dropping it
+        // made a check that could not load its input reach the client as empty output.
         var capture = new StringWriter();
         Console.SetOut(capture);
+        Console.SetError(capture);
         try
         {
             var exit = tool switch
@@ -233,6 +237,7 @@ internal static class McpServer
         finally
         {
             Console.SetOut(origOut);
+            Console.SetError(origErr);
         }
     }
 

@@ -87,6 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile and the CLI `--profile` flag
 
 ### Fixed
+- MCP `tools/call` no longer swallows handler failures: handlers report errors on stderr and
+  `RunCaptured` swapped only stdout, so a check that failed to load its input reached the
+  client as empty output plus an exit code, with the reason lost (red test: unloadable XAML
+  now surfaces the parse error)
 - `init --agents --mcp` ran only the first flag (each branch returned early); both installs
   now run when combined
 - WPF `check-wpf`/`WpfInspector.Check*` now run WPF001–WPF005 in the default rule set — they
