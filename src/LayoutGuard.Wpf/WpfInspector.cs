@@ -270,7 +270,8 @@ public static class WpfInspector
                 tabStop: wpf.IsEnabled,
                 // WPF bounds are already root-absolute; keep AbsoluteBounds in that same
                 // space so edge comparisons (L002) never mix coordinate systems.
-                absoluteBounds: rect));
+                absoluteBounds: rect,
+                isTemplateChrome: wpf.IsTemplateChrome));
         }
         return results;
     }

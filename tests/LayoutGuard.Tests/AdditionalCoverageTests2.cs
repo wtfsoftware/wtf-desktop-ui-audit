@@ -687,6 +687,38 @@ public class AdditionalCoverageTests2
     }
 
     [TestMethod]
+    public void NoClipping_Check_TemplateChromeChild_IsSkipped()
+    {
+        // Clipping inside a WPF control template is the library's design, not user layout.
+        var controls = new List<ControlRect>
+        {
+            new("parent", "Panel", new Rectangle(0, 0, 100, 100), Point.Empty, new Size(100, 100),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, null, null, 0),
+            new("chrome", "Rectangle", new Rectangle(80, 10, 50, 30), Point.Empty, new Size(50, 30),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "parent", "Panel", 1,
+                isTemplateChrome: true)
+        };
+
+        Assert.AreEqual(0, NoClippingRule.Check(controls).Count);
+    }
+
+    [TestMethod]
+    public void NoOverlaps_Check_TemplateChromeSiblings_IsSkipped()
+    {
+        var controls = new List<ControlRect>
+        {
+            new("track", "Rectangle", new Rectangle(0, 0, 40, 20), Point.Empty, new Size(40, 20),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "host", "ToggleSwitch", 1,
+                isTemplateChrome: true),
+            new("knob", "Rectangle", new Rectangle(14, 4, 12, 12), Point.Empty, new Size(12, 12),
+                DockStyle.None, AnchorStyles.None, true, Padding.Empty, 0, 0, 0, 0, true, true, "host", "ToggleSwitch", 1,
+                isTemplateChrome: true)
+        };
+
+        Assert.AreEqual(0, NoOverlapsRule.Check(controls).Count);
+    }
+
+    [TestMethod]
     public void NoClipping_Check_RightExceed_ReturnsIssue()
     {
         var controls = new List<ControlRect>

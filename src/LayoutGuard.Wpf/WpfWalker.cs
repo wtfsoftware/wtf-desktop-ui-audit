@@ -146,7 +146,7 @@ public static class WpfWalker
     }
 
     private static void WalkRecursive(DependencyObject parent, List<WpfControlRect> results, int depth, SWRect? parentBounds, UIElement root,
-        WalkScope scope, string parentKey, string parentType)
+        WalkScope scope, string parentKey, string parentType, bool parentChrome = false)
     {
         int childCount = VisualTreeHelper.GetChildrenCount(parent);
         for (int i = 0; i < childCount; i++)
@@ -172,7 +172,7 @@ public static class WpfWalker
                 // Template plumbing is descended but not recorded: the nearest recorded
                 // ancestor's key must survive the pass-through, or descendants would be
                 // grouped as siblings of unrelated subtrees behind a wrapper type name.
-                WalkRecursive(child, results, depth + 1, bounds, root, scope, parentKey, parentType);
+                WalkRecursive(child, results, depth + 1, bounds, root, scope, parentKey, parentType, parentChrome);
                 continue;
             }
 
@@ -182,6 +182,13 @@ public static class WpfWalker
             string name = KeyFor(child, scope);
             string parentName = parentKey;
             string type = child.GetType().Name;
+            // Chrome (library template internals) never feeds sibling rules: elements
+            // instantiated by a template carry TemplatedParent, and content injected by
+            // style setters below a chrome ancestor (no TemplatedParent of its own)
+            // inherits it. Limit: content generated from user DataTemplates also carries
+            // TemplatedParent, so items inside lists/grids pause from L001/L002;
+            // app-authored markup stays checked (walked containers propagate chrome).
+            bool isTemplateChrome = parentChrome || fe?.TemplatedParent is not null;
 
             double fontSize = fe is not null ? TextElement.GetFontSize(fe) : 12.0;
             string? accessibleName = fe is not null ? System.Windows.Automation.AutomationProperties.GetName(fe) : null;
@@ -260,9 +267,10 @@ public static class WpfWalker
                 gridColumn,
                 stackOrientation,
                 dock,
-                fe?.HorizontalAlignment));
+                fe?.HorizontalAlignment,
+                isTemplateChrome));
 
-            WalkRecursive(child, results, depth + 1, bounds, root, scope, name, type);
+            WalkRecursive(child, results, depth + 1, bounds, root, scope, name, type, isTemplateChrome);
         }
     }
 

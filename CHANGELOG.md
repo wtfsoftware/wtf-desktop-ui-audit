@@ -122,6 +122,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `check-wpf`/`CheckWindow` measured the window content unbounded, so wrapped text reported its
   full natural width and WPF002 flagged content `1471px vs 520px` on fixed-size windows. The walk
   now measures/arranges at the window size (`WpfWalker.Walk` gained an optional `constraint`)
+- **WPF: template chrome no longer feeds L001/L002.** Named template parts (`PART_*`, toggle
+  tracks, scrollbars, column grippers) are recorded for reporting, and their state layers stack
+  at identical rectangles by design — a real app produced 21 phantom L001 overlaps and 2 chrome
+  clips through them. Recorded elements now carry `IsTemplateChrome` (set by `TemplatedParent`,
+  inherited below a chrome ancestor to cover style-setter content), and sibling-overlap/clipping
+  rules skip those. Limit: content generated from user `DataTemplate`s carries `TemplatedParent`
+  too and pauses from L001/L002; app-authored markup stays checked (guard test)
 
 ### Added
 - **Vision findings are now geometry-verified**: `VisionFindingVerifier` drops `overlap`/`clipping`

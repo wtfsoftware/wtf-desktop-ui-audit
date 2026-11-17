@@ -31,6 +31,7 @@ public class NoClippingRule : IRule
         foreach (var c in controls)
         {
             if (c.Depth == 0) continue;
+            if (c.IsTemplateChrome) continue; // clipping inside a library template is the library's design
             if (c.Bounds.Width <= 0 || c.Bounds.Height <= 0) continue;
             if (c.Dock == DockStyle.Fill) continue;
 

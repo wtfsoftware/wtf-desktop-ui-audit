@@ -41,8 +41,9 @@ public class NoOverlapsRule : IRule
         foreach (var group in byParent.Values)
         {
             // Only check controls that have no docking at all (Dock=None)
-            // Docked controls (Fill, Top, Bottom, Left, Right) are expected to overlap
-            var siblings = group.Where(c => c.Dock == DockStyle.None && c.Bounds.Width > 0 && c.Bounds.Height > 0).ToList();
+            // Docked controls (Fill, Top, Bottom, Left, Right) are expected to overlap.
+            // Template chrome (WPF) is excluded: its state layers stack by design.
+            var siblings = group.Where(c => c.Dock == DockStyle.None && !c.IsTemplateChrome && c.Bounds.Width > 0 && c.Bounds.Height > 0).ToList();
 
             for (int i = 0; i < siblings.Count; i++)
             {

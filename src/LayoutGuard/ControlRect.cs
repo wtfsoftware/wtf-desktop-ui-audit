@@ -44,6 +44,11 @@ public sealed class ControlRect
     /// CaptureForm screenshots and OCR regions. Equals Bounds for direct form children.</summary>
     public Rectangle AbsoluteBounds { get; }
 
+    /// <summary>True for elements instantiated by a WPF control's own template (chrome).
+    /// Their internal stacking/clipping is the library's design, not user layout, so
+    /// sibling-overlap and clipping rules skip them. Always false for WinForms.</summary>
+    public bool IsTemplateChrome { get; }
+
     public ControlRect(string name, string type, Rectangle bounds, Point location,
         Size size, DockStyle dock, AnchorStyles anchor, bool autoSize,
         Padding padding, int marginLeft, int marginTop, int marginRight, int marginBottom,
@@ -51,7 +56,8 @@ public sealed class ControlRect
         string? text = null, float fontSize = 0f, string? accessibleName = null,
         string? accessibleDescription = null, bool tabStop = true,
         Color? foreColor = null, Color? backColor = null,
-        Rectangle? absoluteBounds = null, int tabIndex = -1, string? fontFamily = null)
+        Rectangle? absoluteBounds = null, int tabIndex = -1, string? fontFamily = null,
+        bool isTemplateChrome = false)
     {
         Name = name;
         Type = type;
@@ -79,6 +85,7 @@ public sealed class ControlRect
         ForeColor = foreColor;
         BackColor = backColor;
         AbsoluteBounds = absoluteBounds ?? bounds;
+        IsTemplateChrome = isTemplateChrome;
         TabIndex = tabIndex;
         FontFamily = fontFamily;
     }

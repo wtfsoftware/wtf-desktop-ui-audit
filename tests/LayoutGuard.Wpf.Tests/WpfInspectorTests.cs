@@ -575,6 +575,60 @@ public class WpfInspectorTests
     }
 
     [TestMethod]
+    public void CheckUserControl_ControlTemplateChrome_NoPhantomOverlap()
+    {
+        // Real-world shape of the noise: a WPF-UI ToggleSwitch reports its own template
+        // parts (ToggleRectangle vs ActiveToggleRectangle...) as overlapping siblings.
+        // Parts instantiated by a ControlTemplate are library chrome and must not feed
+        // L001 — but they must still be recorded (asserted below, so the test cannot
+        // pass vacuously).
+        RunSta(() =>
+        {
+            var template = (System.Windows.Controls.ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Control'>" +
+                "<Grid>" +
+                "<Rectangle x:Name='PART_Track' Width='40' Height='20' Fill='Gray'/>" +
+                "<Rectangle x:Name='PART_Knob' Width='12' Height='12' Fill='White'/>" +
+                "</Grid></ControlTemplate>");
+            var toggle = new System.Windows.Controls.Control
+            {
+                Template = template,
+                Width = 44,
+                Height = 24,
+            };
+
+            var report = WpfInspector.CheckUserControl(
+                new ContentControl { Content = toggle, Width = 300, Height = 150 }, startupDelayMs: 10);
+
+            Assert.IsTrue(report.Controls.Any(c => c.Name == "PART_Track"),
+                "named template parts stay recorded");
+            Assert.AreEqual(0, report.Issues.Count(i => i.RuleId == "L001"),
+                "template parts stacked by design are not overlap findings");
+        });
+    }
+
+    [TestMethod]
+    public void CheckUserControl_UserSiblingsStillChecked_AroundChromeSuppression()
+    {
+        // Guard against over-suppression: authored markup overlapping inside a plain
+        // host must stay an L001 finding no matter how chrome is classified.
+        RunSta(() =>
+        {
+            var grid = new Grid();
+            grid.Children.Add(new Button { Content = "a", Width = 80, Height = 30, HorizontalAlignment = HorizontalAlignment.Left });
+            var b = new Button { Content = "b", Width = 80, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(40, 10, 0, 0) };
+            grid.Children.Add(b);
+
+            var report = WpfInspector.CheckUserControl(
+                new ContentControl { Content = grid, Width = 300, Height = 150 }, startupDelayMs: 10);
+
+            Assert.AreEqual(1, report.Issues.Count(i => i.RuleId == "L001"),
+                "user-authored overlapping siblings must still be reported");
+        });
+    }
+
+    [TestMethod]
     public void CheckUserControl_ChildWithinOffsetParent_NotReportedClipped()
     {
         // WPF bounds are root-absolute: clipping must compare child vs parent edges,

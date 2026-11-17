@@ -40,6 +40,10 @@ public sealed class WpfControlRect
     public Dock? Dock { get; }
     public HorizontalAlignment? WrapPanelAlignment { get; }
 
+    /// <summary>True when the element was instantiated by a control's template (chrome);
+    /// see <see cref="ControlRect.IsTemplateChrome"/>.</summary>
+    public bool IsTemplateChrome { get; }
+
     public WpfControlRect(
         string name,
         string type,
@@ -68,7 +72,8 @@ public sealed class WpfControlRect
         GridLength? gridColumn,
         StackPanelOrientation? stackPanelOrientation,
         Dock? dock,
-        HorizontalAlignment? wrapPanelAlignment)
+        HorizontalAlignment? wrapPanelAlignment,
+        bool isTemplateChrome = false)
     {
         Name = name;
         Type = type;
@@ -98,6 +103,7 @@ public sealed class WpfControlRect
         StackPanelOrientation = stackPanelOrientation;
         Dock = dock;
         WrapPanelAlignment = wrapPanelAlignment;
+        IsTemplateChrome = isTemplateChrome;
     }
 }
 
