@@ -16,7 +16,7 @@ found while doing other work.
 
 | Source | Item | Estimate |
 |--------|------|----------|
-| Rename task | Publish: repo has no remote — create `wtfsoftware/wtf-desktop-ui-audit`, push `master`, annotated tag `v2.0.0` + action major tag `v2` (README `action.yml` sample references `@v2`), GitHub Release with the `wtf-desktop-ui-audit-2.0.0-win-x64.zip` bundle | S |
+| Rename task | Publish: repo has no remote — create `wtfsoftware/wtf-desktop-ui-audit`, push `master`, annotated tag `v2.0.0`; the `release-cli` workflow builds and attaches the win-x64 zip itself. Action sample pins `@v2.0.0`: a mutable `@v2` major tag would need hand-moving every major and would re-trigger the tag workflow into a duplicate release | S |
 | Rename task | Global MCP wiring: `~/.config/opencode/opencode.json` mcp key `layoutguard` -> `wtf-desktop-ui-audit`, command path -> `cli\Wtf.DesktopUiAudit.Cli\bin\Release\net8.0-windows\Wtf.DesktopUiAudit.Cli.exe` (needs the Release build) | XS |
 | Rename task | PATH shim `~/.local/bin/layoutguard.cmd` -> `wtf-desktop-ui-audit.cmd` pointing at the new Release exe; delete the old shim | XS |
 | Rename task | Regenerate the repo-local agent skill after the Release build (`wtf-desktop-ui-audit init --agents`) and delete the stale gitignored `.opencode/skills/layoutguard/` (its content still documents the old command) | XS |

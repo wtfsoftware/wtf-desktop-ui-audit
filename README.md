@@ -293,7 +293,7 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - uses: wtfsoftware/wtf-desktop-ui-audit@v2      # this repository
+      - uses: wtfsoftware/wtf-desktop-ui-audit@v2.0.0  # this repository
         with:
           target: ./bin/Release/net8.0-windows/MyApp.dll
           build-command: dotnet build -c Release
