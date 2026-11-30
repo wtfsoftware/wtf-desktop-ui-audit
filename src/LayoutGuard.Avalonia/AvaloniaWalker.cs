@@ -34,7 +34,7 @@ public static class AvaloniaWalker
 
         AvaloniaRect rootRect = GetBounds(root);
         var scope = new WalkScope();
-        WalkRecursive(root, results, 0, rootRect, KeyFor(root, scope), root.GetType().Name, false, scope);
+        WalkRecursive(root, results, 0, rootRect, KeyFor(root, scope), root.GetType().Name, scope);
         return results;
     }
 
@@ -66,7 +66,7 @@ public static class AvaloniaWalker
     }
 
     private static void WalkRecursive(Visual parent, List<AvaloniaControlRect> results, int depth, AvaloniaRect parentAbsolute,
-        string parentKey, string parentType, bool parentChrome, WalkScope scope)
+        string parentKey, string parentType, WalkScope scope)
     {
         var children = parent.GetVisualChildren().ToList();
         foreach (var child in children)
@@ -86,10 +86,12 @@ public static class AvaloniaWalker
             string name = KeyFor(childControl, scope);
             string parentName = parentKey;
             string type = childControl.GetType().Name;
-            // Chrome (template internals) never feeds sibling rules: template-generated
-            // controls carry TemplatedParent, and the flag is inherited below a chrome
-            // ancestor. Same policy as WpfWalker.
-            bool isTemplateChrome = parentChrome || childControl.TemplatedParent is not null;
+            // Chrome (template internals) never feeds sibling rules: in Avalonia a
+            // template-generated control is exactly one with TemplatedParent set. The flag
+            // must NOT be inherited down the visual tree - app content is routed THROUGH
+            // template parts (PART_ContentPresenter), so inheritance marked whole views
+            // as chrome and emptied rule input (red pin: AppContentUnderTemplatedPresenter).
+            bool isTemplateChrome = childControl.TemplatedParent is not null;
             // Recorded Bounds stay parent-relative (AVAL003 reads child-at-origin);
             // AbsoluteBounds accumulates parent offsets into root space for L002 edges.
             var absolute = new AvaloniaRect(
@@ -176,7 +178,7 @@ public static class AvaloniaWalker
                 absoluteBounds: absolute,
                 isTemplateChrome: isTemplateChrome));
 
-            WalkRecursive(child, results, depth + 1, absolute, name, type, isTemplateChrome, scope);
+            WalkRecursive(child, results, depth + 1, absolute, name, type, scope);
         }
     }
 
@@ -238,6 +240,14 @@ public static class AvaloniaWalker
         catch
         {
         }
+
+        // Display text is a screen-reader name by itself (WPF parity: Control.Text);
+        // without it every TextBlock label trips A11y002. Pinned in the cidpistart headless
+        // harness, not unit tests: shortcut: bare-test processes have no IFontManagerImpl,
+        // so text measurement (and this mapping) cannot run without booting a platform,
+        // which would break every CheckControl thread-affinity test in the assembly.
+        if (control is TextBlock text && !string.IsNullOrEmpty(text.Text))
+            return text.Text;
 
         return null;
     }

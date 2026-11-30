@@ -50,4 +50,29 @@ public class AvaloniaInspectorTests
         Assert.AreEqual(0, report.Issues.Count(i => i.RuleId == "L001"),
             "stacked template layers are not app overlaps");
     }
+
+    [TestMethod]
+    public void CheckControl_AppContentUnderTemplatedPresenter_IsNotChrome()
+    {
+        // Avalonia's visual tree routes app content THROUGH template parts
+        // (PART_ContentPresenter): a chrome flag inherited down the visual tree marks the
+        // app's own controls as chrome and empties rule input on real windows. The precise
+        // Avalonia chrome criterion is TemplatedParent != null, never inherited.
+        var host = new ContentControl { Width = 200, Height = 60 };
+        // A Canvas created BY a template is chrome; an app control added into it is not
+        // (TemplatedParent stays null) - exactly the window-content situation, without
+        // needing a theme for a ContentPresenter to realize its content.
+        var canvasInTemplate = new Canvas();
+        host.Template = new FuncControlTemplate<ContentControl>((_, _) => canvasInTemplate);
+        host.ApplyTemplate();
+        canvasInTemplate.Children.Add(new Button { Content = "press", Width = 100, Height = 30 });
+
+        var report = AvaloniaInspector.CheckControl(host, startupDelayMs: 10);
+
+        var button = report.Controls.SingleOrDefault(c => c.Type == "Button");
+        Assert.IsNotNull(button, "the app button appears in the walk: [" +
+            string.Join(", ", report.Controls.Select(c => $"{c.Type}(chrome={c.IsTemplateChrome})")) + "]");
+        Assert.IsFalse(button.IsTemplateChrome,
+            "app content presented by a chrome ContentPresenter is not chrome itself");
+    }
 }
