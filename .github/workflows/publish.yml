@@ -9,10 +9,9 @@ permissions:
 
 jobs:
   publish:
-    # distribution default is the GitHub Release zip (see release-cli.yml); this job
-    # activates per repo once a NUGET_API_KEY secret exists, without failing tag runs
-    if: ${{ secrets.NUGET_API_KEY != '' }}
     runs-on: windows-latest
+    env:
+      NUGET_KEY: ${{ secrets.NUGET_API_KEY }}
 
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +40,9 @@ jobs:
           dotnet pack src/Wtf.DesktopUiAudit.Avalonia/Wtf.DesktopUiAudit.Avalonia.csproj -c Release -o ./nupkg --no-build
 
       - name: Push to NuGet
+        # distribution default is the GitHub Release zip (release-cli.yml); this step
+        # arms itself per repo once a NUGET_API_KEY secret exists, without failing tag runs
+        if: ${{ env.NUGET_KEY != '' }}
         run: dotnet nuget push "./nupkg/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Upload packages
