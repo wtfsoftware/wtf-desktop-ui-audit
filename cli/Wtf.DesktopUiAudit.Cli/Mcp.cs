@@ -101,7 +101,8 @@ internal static class McpServer
             name = "check",
             description = "Check a compiled WinForms assembly headlessly for layout, accessibility, " +
                           "UX and performance issues. Returns the report text and the exit code " +
-                          "(0 = clean or gate passed, 1 = issues found or usage error).",
+                          "(0 = clean or gate passed, 1 = issues found or usage error). " +
+                          "format=json adds the agent-contract v1 block (stable finding keys, nextActions).",
             inputSchema = new
             {
                 type = "object",
@@ -114,6 +115,9 @@ internal static class McpServer
                     forms = new { type = "string", description = "Comma-separated Form type names to scope the check to" },
                     dpi = new { type = "string", description = "Comma-separated DPIs to render as variants, e.g. 96,120" },
                     screenshotDir = new { type = "string", description = "Write a PNG per form into this directory for visual review" },
+                    baseline = new { type = "string", description = "Gate on issues ADDED versus this stored baseline report (first run captures it)" },
+                    updateBaseline = new { type = "boolean", description = "Re-take the baseline (requires note)" },
+                    note = new { type = "string", description = "Why this baseline change is legitimate. Mandatory with updateBaseline; journaled to baseline.log" },
                 },
                 required = new[] { "dll" },
             },
@@ -141,15 +145,15 @@ internal static class McpServer
         new
         {
             name = "fix",
-            description = "Apply mechanical WFL001-WFL005 source fixes via Roslyn. dryRun defaults to " +
-                          "true: show the human the diff before passing dryRun=false explicitly.",
+            description = "Mechanical WFL001-WFL005/UX001/A11y009 source fixes via Roslyn. Shows a " +
+                          "unified diff and does NOT write unless apply=true: show the human the diff first.",
             inputSchema = new
             {
                 type = "object",
                 properties = new
                 {
                     path = new { type = "string", description = "A .cs file or a directory to scan" },
-                    dryRun = new { type = "boolean", description = "Preview only (default: true)" },
+                    apply = new { type = "boolean", description = "Write the fixes (default: false, diff only)" },
                 },
                 required = new[] { "path" },
             },
@@ -194,10 +198,10 @@ internal static class McpServer
         {
             "check" => CheckArgs(args),
             "check_wpf" => WpfArgs(args),
-            "fix" => new[] { StrRequired(args, "path") }
+            "fix" => new[] { StrRequired(args, "path"), "--diff" }
                 .Concat(args.ValueKind == JsonValueKind.Object
-                        && args.TryGetProperty("dryRun", out var dr) && dr.ValueKind == JsonValueKind.True
-                        ? new[] { "--dry-run" } : Array.Empty<string>()).ToArray(),
+                        && args.TryGetProperty("apply", out var ap) && ap.ValueKind == JsonValueKind.True
+                        ? new[] { "--apply" } : Array.Empty<string>()).ToArray(),
             "diff" => new[] { StrRequired(args, "before"), StrRequired(args, "after") },
             "rules" => Array.Empty<string>(),
             "doctor" => Array.Empty<string>(),
@@ -253,6 +257,15 @@ internal static class McpServer
         Opt(argv, a, "forms", "--form");
         Opt(argv, a, "dpi", "--dpi");
         Opt(argv, a, "screenshotDir", "--screenshot");
+        Opt(argv, a, "baseline", "--baseline");
+        if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("updateBaseline", out var ub) && ub.ValueKind == JsonValueKind.True)
+        {
+            // Same policy as the web sibling: an agent re-taking the ratchet must justify it; the note lands in baseline.log.
+            if (!a.TryGetProperty("note", out var nt) || nt.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(nt.GetString()))
+                throw new ArgumentException("updateBaseline needs note: state why this baseline change is legitimate");
+            argv.Add("--update-baseline");
+        }
+        Opt(argv, a, "note", "--note");
         return argv.ToArray();
     }
 

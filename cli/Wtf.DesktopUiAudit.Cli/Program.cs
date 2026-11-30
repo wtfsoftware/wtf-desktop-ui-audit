@@ -6,11 +6,14 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Wtf.DesktopUiAudit;
 using Wtf.DesktopUiAudit.CodeFix;
+using Wtf.DesktopUiAudit.Contract;
 using Wtf.DesktopUiAudit.Reporters;
 using Wtf.DesktopUiAudit.Rules;
 using Wtf.DesktopUiAudit.Snapshot;
@@ -136,6 +139,7 @@ class Program
             Console.WriteLine("  --baseline <path>  Gate on issues ADDED vs a stored baseline report (first run captures it).");
             Console.WriteLine("                     Default: \"baseline\" key in .layoutguard.json. Exit 1 only on regressions.");
             Console.WriteLine("  --update-baseline  Accept current results as the new baseline (full-assembly runs only)");
+            Console.WriteLine("  --note <text>      Why this baseline change is intentional (journaled in baseline.log next to it)");
             return 0;
         }
 
@@ -161,6 +165,7 @@ class Program
         var excludeRules = default(string);
         var baselineOpt = default(string);
         var updateBaseline = false;
+        var note = default(string);
         var formFilter = new List<string>();
 
         for (int i = 1; i < args.Length; i++)
@@ -195,6 +200,7 @@ class Program
             else if (args[i] == "--screenshot" && i + 1 < args.Length) screenshotDir = args[++i];
             else if (args[i] == "--baseline" && i + 1 < args.Length) baselineOpt = args[++i];
             else if (args[i] == "--update-baseline") updateBaseline = true;
+            else if (args[i] == "--note" && i + 1 < args.Length) note = args[++i];
             else if (args[i] == "--fail-on" && i + 1 < args.Length)
             {
                 failOn = args[++i].ToLowerInvariant();
@@ -466,9 +472,9 @@ class Program
             }
             case "json":
                 if (output != null)
-                    JsonReporter.Save(merged, output);
+                    JsonReporter.Save(merged, output, baselinePath: baselinePath);
                 else
-                    Console.WriteLine(JsonReporter.Serialize(merged));
+                    Console.WriteLine(JsonReporter.Serialize(merged, baselinePath: baselinePath));
                 break;
             case "html":
                 HtmlReporter.Save(merged, output ?? Path.ChangeExtension(dllPath, ".html"));
@@ -500,6 +506,7 @@ class Program
             Console.WriteLine($"suppressed: {suppressedCount} issue(s) by \"suppress\" in .layoutguard.json");
 
         // Baseline is the verdict: pre-existing issues are tolerated, added ones are not.
+        int verdict;
         if (baselinePath is not null)
         {
             if (!File.Exists(baselinePath))
@@ -508,35 +515,80 @@ class Program
                 if (blDir.Length > 0) Directory.CreateDirectory(blDir);
                 JsonReporter.Save(merged, baselinePath);
                 Console.WriteLine($"Baseline created: {baselinePath}");
-                return 0;
+                JournalBaselineUpdate(baselinePath, note);
+                verdict = 0;
             }
-            LayoutReport baselineReport;
-            try { baselineReport = LoadReport(baselinePath); }
-            catch (Exception ex) { Console.Error.WriteLine($"Error parsing baseline: {ex.Message}"); return 1; }
-            var (added, removed, unchangedCount) = ReportDiff.Compare(baselineReport, merged);
-            Console.WriteLine($"Baseline {baselinePath}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
-            foreach (var issue in added)
-                Console.WriteLine($"  + [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
-            if (updateBaseline)
+            else
             {
-                JsonReporter.Save(merged, baselinePath);
-                Console.WriteLine($"Baseline updated: {baselinePath}");
-                return 0;
+                var baselineReport = default(LayoutReport);
+                try { baselineReport = LoadReport(baselinePath); }
+                catch (Exception ex) { Console.Error.WriteLine($"Error parsing baseline: {ex.Message}"); }
+                if (baselineReport is null) verdict = 1;
+                else
+                {
+                    var (added, removed, unchangedCount) = ReportDiff.Compare(baselineReport, merged);
+                    Console.WriteLine($"Baseline {baselinePath}: +{added.Count} added, -{removed.Count} removed, {unchangedCount} unchanged");
+                    foreach (var issue in added)
+                        Console.WriteLine($"  + [{issue.RuleId}] {issue.RuleName} @ {issue.ControlName}: {issue.Detail}");
+                    if (updateBaseline)
+                    {
+                        JsonReporter.Save(merged, baselinePath);
+                        Console.WriteLine($"Baseline updated: {baselinePath}");
+                        JournalBaselineUpdate(baselinePath, note);
+                        verdict = 0;
+                    }
+                    else if (added.Count > 0)
+                    {
+                        Console.WriteLine($"Regressions vs baseline. Fix them, or re-take: wtf-desktop-ui-audit check <dll> --baseline {baselinePath} --update-baseline --note \"<why this baseline change is intentional>\"");
+                        verdict = 1;
+                    }
+                    else verdict = 0;
+                }
             }
-            if (added.Count > 0)
-            {
-                Console.WriteLine($"Regressions vs baseline. Fix them, or re-take: wtf-desktop-ui-audit check <dll> --baseline {baselinePath} --update-baseline");
-                return 1;
-            }
-            return 0;
         }
-
-        return failOn switch
+        else verdict = failOn switch
         {
             "error" => merged.Issues.Any(i => i.Severity == Severity.Error) ? 1 : 0,
             "warning" => merged.Issues.Any(i => i.Severity is Severity.Error or Severity.Warning) ? 1 : 0,
             _ => merged.Issues.Count > 0 ? 1 : 0,
         };
+
+        TryAppendStepSummary(merged, baselinePath);
+        return verdict;
+    }
+
+    /// <summary>
+    /// Every deliberate move of the ratchet (baseline created or re-taken) is journaled as a
+    /// JSONL line in baseline.log next to the file: the new baseline's sha256 and the --note
+    /// that justifies it ("&lt;none&gt;" when re-taken silently). Reviewers watch this log in PR diffs.
+    /// </summary>
+    static void JournalBaselineUpdate(string baselinePath, string? note)
+    {
+        var entry = new JsonObject
+        {
+            ["at"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
+            ["type"] = "baseline-update",
+            ["variant"] = null,
+            ["note"] = string.IsNullOrWhiteSpace(note) ? "<none>" : note.Trim(),
+            ["sha256"] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(baselinePath))).ToLowerInvariant(),
+        };
+        var logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(baselinePath))!, "baseline.log");
+        try { File.AppendAllText(logPath, entry.ToJsonString() + "\n"); }
+        catch (Exception ex) { Console.Error.WriteLine($"Warning: baseline journal not written: {ex.Message}"); }
+    }
+
+    /// <summary>Adds the contract table + compact JSON to the GitHub Actions job summary
+    /// when the runner provides $GITHUB_STEP_SUMMARY; a summary failure never flips the gate.</summary>
+    static void TryAppendStepSummary(LayoutReport merged, string? baselinePath)
+    {
+        var summaryPath = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
+        if (string.IsNullOrEmpty(summaryPath)) return;
+        try
+        {
+            File.AppendAllText(summaryPath,
+                AgentContract.StepSummary(AgentContract.Build(merged, merged.IsPass ? "pass" : "fail", baselinePath)) + "\n");
+        }
+        catch (Exception ex) { Console.Error.WriteLine($"Warning: step summary not written: {ex.Message}"); }
     }
 
     /// <summary>Reads the "suppress" section of .layoutguard.json when one is discoverable.</summary>
@@ -557,14 +609,17 @@ class Program
 
     /// <summary>
     /// Applies pattern-based code fixes (WFL001-WFL005, UX001, A11y009) directly to .cs source files.
-    /// Writes are atomic (temp file + move); use --dry-run to preview without touching files.
+    /// Writes are atomic (temp file + move). Modes: --diff prints a unified diff and never writes;
+    /// --apply prints the diff and writes; --dry-run keeps the legacy text preview; no flags = apply.
     /// </summary>
     internal static int CmdFix(string[] args)
     {
-        Console.WriteLine("Usage: wtf-desktop-ui-audit fix <file.cs|directory> [--dry-run]");
+        Console.WriteLine("Usage: wtf-desktop-ui-audit fix <file.cs|directory> [--diff | --apply | --dry-run]");
         if (args.Length == 0 || args[0] is "--help" or "-h") return 0;
 
         var dryRun = args.Contains("--dry-run");
+        var showDiff = args.Contains("--diff") || args.Contains("--apply");
+        var write = !dryRun && (!args.Contains("--diff") || args.Contains("--apply"));
         var path = args[0];
         List<string> files;
         if (Directory.Exists(path))
@@ -581,19 +636,21 @@ class Program
         var fixedCount = 0;
         foreach (var file in files)
         {
-            var result = CodeFixEngine.FixAll(File.ReadAllText(file));
+            var original = File.ReadAllText(file);
+            var result = CodeFixEngine.FixAll(original);
             if (!result.Applied || result.NewSource == null) continue;
 
             fixedCount++;
-            Console.WriteLine($"{(dryRun ? "[dry-run] would fix" : "fixed")}: {file} ({result.Description})");
-            if (!dryRun)
+            Console.WriteLine($"{(write ? "fixed" : dryRun ? "[dry-run] would fix" : "[diff] would fix")}: {file} ({result.Description})");
+            if (showDiff) Console.WriteLine(UnifiedDiff.Text(file, original, result.NewSource));
+            if (write)
             {
                 var temp = file + ".wflint.tmp";
                 File.WriteAllText(temp, result.NewSource);
                 File.Move(temp, file, overwrite: true);
             }
         }
-        Console.WriteLine($"{fixedCount} file(s) {(dryRun ? "would be fixed" : "fixed")} out of {files.Count} scanned.");
+        Console.WriteLine($"{fixedCount} file(s) {(write ? "fixed" : "would be fixed")} out of {files.Count} scanned.");
         return 0;
     }
 
