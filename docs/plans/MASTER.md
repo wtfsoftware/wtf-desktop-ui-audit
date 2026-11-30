@@ -8,6 +8,9 @@ found while doing other work.
 
 | Source | Item | Ref |
 |--------|------|-----|
+| Publish | Repo `wtfsoftware/wtf-desktop-ui-audit` public; `master` pushed; annotated tag `v2.0.0`; GitHub Release with `wtf-desktop-ui-audit-v2.0.0-win-x64.zip` built by the release-cli workflow (green) | `068944e..1996634` |
+| Global surfaces | MCP key `layoutguard` -> `wtf-desktop-ui-audit` (server live under new name); PATH shim `wtf-desktop-ui-audit.cmd` added, `layoutguard.cmd` kept forwarding until consumers update; repo skill regenerated via `init --agents`, stale `.opencode/skills/layoutguard` deleted | 2026-11-30 |
+| CI hygiene | `publish.yml`: NuGet push step guarded by `env.NUGET_KEY` so a tag run without the secret is green (zip is the default distribution); a job-level `if: secrets...` does NOT skip - the job still scheduled and failed | `1996634` |
 | Avalonia spike | Chrome criterion made precise (`TemplatedParent != null`), `TextBlock` text maps to a name (A11y002 FPs) | `eb85a76` |
 | Rename task | LayoutGuard -> wtf-desktop-ui-audit: namespaces/projects/packages, CLI command, MCP name, AGENTS markers (legacy `layoutguard:*` markers still recognised and replaced in place), report identity kebab; config `.layoutguard.json`, state dir `.layoutguard/`, rule IDs and public type names kept | `b14279e` |
 | Style task | Report identity stamped everywhere from one source (`Reporters.ToolInfo`): `tool`/`toolVersion` in report.json, SARIF `driver.name/version/informationUri`, GitLab `tools`; versions 1.2.0 -> 2.0.0; README restructured in the web-sibling style (reports/exit codes, versioning, cross-link); CHANGELOG 2.0.0 | this commit |
@@ -16,11 +19,8 @@ found while doing other work.
 
 | Source | Item | Estimate |
 |--------|------|----------|
-| Rename task | Publish: repo has no remote — create `wtfsoftware/wtf-desktop-ui-audit`, push `master`, annotated tag `v2.0.0`; the `release-cli` workflow builds and attaches the win-x64 zip itself. Action sample pins `@v2.0.0`: a mutable `@v2` major tag would need hand-moving every major and would re-trigger the tag workflow into a duplicate release | S |
-| Rename task | Global MCP wiring: `~/.config/opencode/opencode.json` mcp key `layoutguard` -> `wtf-desktop-ui-audit`, command path -> `cli\Wtf.DesktopUiAudit.Cli\bin\Release\net8.0-windows\Wtf.DesktopUiAudit.Cli.exe` (needs the Release build) | XS |
-| Rename task | PATH shim `~/.local/bin/layoutguard.cmd` -> `wtf-desktop-ui-audit.cmd` pointing at the new Release exe; delete the old shim | XS |
-| Rename task | Regenerate the repo-local agent skill after the Release build (`wtf-desktop-ui-audit init --agents`) and delete the stale gitignored `.opencode/skills/layoutguard/` (its content still documents the old command) | XS |
+| Publish | Tag-registration race at first publish: pushing a tag in the same breath as the repo's first branch push triggers no tag workflow, and tag workflows stay unregistered until a default-branch push re-parses them. Fixed by re-pushing the tag after `master` carried the guard commit; `v2.0.0` release is green. Validation-push runs of `publish.yml` on `master` (event=push, not a tag) fire on workflow-file changes — expected noise | — |
 | Rename task | External consumers still naming `layoutguard`/`LayoutGuard`: `dynamic` repo (`.github/workflows/ci.yml`, Makefile, AGENTS.md), `DrumTech/AGENTS.md`, `cidpistart` harness `C:\TEMP\opencode\lg-harness` (`ProjectReference` to `LayoutGuard.Wpf` -> `Wtf.DesktopUiAudit.Wpf`). Record the row in each repo's own plan too | S |
 | Rename task | Rename the checkout folder `WinFormsLayoutInspector` -> `wtf-desktop-ui-audit` and rebuild the GitNexus index (index already named `wtf-desktop-ui-audit`). If a locked folder blocks the rename (MCP child holds cwd), the verified workaround: re-materialize from origin at the target path | S |
 | Style task | Report-contract alignment with the web sibling (per consult verdict: do NOT merge rule code families, only align contract). Done: kebab tool identity, `toolVersion`, SARIF `informationUri`. Decided against: web's exit 2 (usage) / 130 (cancel) — desktop merges usage errors into 1; changing that is a breaking shift with no consumer need | — |
-| Style task | Web sibling README action sample says `uses: wtfsoftware/wtf-ui-audit@v1` — no `v1` tag existed before the rename work; verify against the web repo tags and fix the sample or create the major tag (row lives in the web MASTER) | XS |
+| Style task | Web sibling README action sample reference to a nonexistent `@v1` — disproven: the sample uses `@main` with a "pin a release tag" note; nothing to fix | — |
