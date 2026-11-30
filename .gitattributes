@@ -1,0 +1,3 @@
+# Vendored agent-contract files are sha256-pinned by tests against the web
+# canon (wtfsoftware/wtf-web-ui-audit); their bytes must be identical everywhere.
+contract/** text eol=lf

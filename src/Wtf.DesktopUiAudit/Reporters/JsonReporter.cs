@@ -15,7 +15,7 @@ public static class JsonReporter
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public static string Serialize(LayoutReport report, string formName = "")
+    public static string Serialize(LayoutReport report, string formName = "", string? baselinePath = null)
     {
         var dto = new ReportDto
         {
@@ -109,12 +109,16 @@ public static class JsonReporter
             };
         }
 
+        // Additive agent-contract v1 block (contract/agent-contract-v1.schema.json): one
+        // normalized finding shape across both wtfsoftware gates; native fields stay above.
+        dto.Contract = Contract.AgentContract.Build(report, report.IsPass ? "pass" : "fail", baselinePath);
+
         return JsonSerializer.Serialize(dto, Options);
     }
 
-    public static void Save(LayoutReport report, string filePath, string formName = "")
+    public static void Save(LayoutReport report, string filePath, string formName = "", string? baselinePath = null)
     {
-        var json = Serialize(report, formName);
+        var json = Serialize(report, formName, baselinePath);
         File.WriteAllText(filePath, json);
     }
 
@@ -180,6 +184,8 @@ public static class JsonReporter
         public List<ControlDto> Controls { get; set; } = new();
         [JsonPropertyName("visualAnalysis")]
         public VisualAnalysisDto? VisualAnalysis { get; set; }
+        [JsonPropertyName("contract")]
+        public System.Text.Json.Nodes.JsonNode? Contract { get; set; }
     }
 
     private sealed class IssueDto

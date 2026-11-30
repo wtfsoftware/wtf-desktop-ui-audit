@@ -26,6 +26,10 @@ public static class CodeFixEngine
     private static readonly List<ICodeFixProvider> _providers = new();
     private static void Register<T>() where T : ICodeFixProvider, new() => _providers.Add(new T());
 
+    /// <summary>Rule ids that have a registered fix recipe (agent-contract fixable/fixId,
+    /// derived from the provider list so the two can never drift).</summary>
+    public static IReadOnlyList<string> FixableRuleIds => _providers.Select(p => p.FixId).ToList();
+
     /// <summary>
     /// Apply all applicable fixes to source code using Roslyn AST manipulation.
     /// </summary>
