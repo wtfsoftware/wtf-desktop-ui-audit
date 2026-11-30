@@ -147,12 +147,16 @@ This project is indexed by GitNexus as **wtf-desktop-ui-audit** (4495 symbols, 1
 After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:
 
 1. Rebuild the target app (`dotnet build`).
-2. `wtf-desktop-ui-audit check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
-3. Mechanical fixes: `wtf-desktop-ui-audit fix <file-or-dir> --dry-run` first; show the human the diff before applying.
+2. `wtf-desktop-ui-audit check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`;
+   `--format json` carries the agent-contract block (stable finding keys, counts, nextActions).
+3. Mechanical fixes: `wtf-desktop-ui-audit fix <file-or-dir> --diff` first - it prints a unified diff
+   and writes nothing until `--apply`; show the human the diff before applying.
 4. Before committing: `wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json`
    - exit 1 only on issues ADDED vs the baseline (first run captures it). With the
    `"baseline"` key in `.layoutguard.json`, a plain `check` gates automatically.
-   After fixing errors, show the human the printed diff, then re-take with `--update-baseline`.
+   After fixing errors, show the human the printed diff, then re-take with
+   `--update-baseline --note "<why this baseline change is intentional>"` (every re-take is
+   journaled with its sha256 to `baseline.log` next to the baseline).
 
 Notes: `--fail-on error` gates only on errors (default fails on any issue);
 `wtf-desktop-ui-audit rules` maps every rule ID to its prescription; `wtf-desktop-ui-audit doctor`

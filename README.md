@@ -53,7 +53,7 @@ wtf-desktop-ui-audit check MyApp.dll --format sarif --output results.sarif
 ### Auto-Fix Layout Issues (source files)
 
 ```bash
-wtf-desktop-ui-audit fix ./src --dry-run
+wtf-desktop-ui-audit fix ./src --diff
 wtf-desktop-ui-audit fix Form1.cs
 ```
 
@@ -146,9 +146,10 @@ wtf-desktop-ui-audit init --agents
   support (Cursor, Codex) still read the AGENTS.md block — it is the universal layer.
 
 The block teaches the loop: build → `check --format summary` (scope with `--form` /
-`--changed`) → `fix --dry-run` → `fix` → `diff` against the baseline report. Everything
+`--changed`) → `fix --diff` → `fix --apply` → `diff` against the baseline report. Everything
 an agent consumes is machine-readable: exit codes gated by `--fail-on any|warning|error`,
-`--format json|sarif|summary`, `rules` for per-rule prescriptions, `--screenshot`
+`--format json|sarif|summary` (json carries the agent-contract v1 block: stable finding
+keys, counts, nextActions), `rules` for per-rule prescriptions, `--screenshot`
 PNGs for multimodal review.
 
 ### MCP server
@@ -159,7 +160,9 @@ wtf-desktop-ui-audit init --mcp # register it in .mcp.json (Claude Code standard
                        # command for OpenCode/Hermes configs)
 ```
 
-The `fix` tool defaults to `dryRun: true` — an agent previews the diff before applying.
+The `fix` tool shows a unified diff and writes nothing unless `apply: true` (the same diff
+gate the CLI enforces with `fix --diff`). `check` carries the agent-contract block in
+`format: "json"`, and `updateBaseline` requires a `note` — journaled to `baseline.log`.
 
 ## Configuration
 

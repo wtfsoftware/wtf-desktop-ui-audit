@@ -39,7 +39,7 @@ juggling needed; the baseline tolerates pre-existing issues and only regressions
 ```
 
 A `"baseline"` key in `.layoutguard.json` makes a plain `check` gate the same way.
-After fixing errors, review the printed diff, then re-take with `--update-baseline`
+After fixing errors, review the printed diff, then re-take with `--update-baseline --note "<why>"` (journaled to `baseline.log`)
 (full-assembly runs only). `check` exits 1 with 1 instead of gating when you want a
 raw run; use `diff <before> <after>` for standalone two-file comparisons (SARIF
 uploads still work: `--format sarif --output x.sarif` + codeql action).
@@ -49,11 +49,11 @@ Requires a `windows-latest` runner (real controls, WPF/WinForms).
 
 | Command | What it does |
 |---|---|
-| `check <dll> [--format console\|json\|html\|sarif\|junit\|github-actions\|gitlab] [--output p] [--visual] [--baseline p] [--update-baseline]` | check every public Form in the assembly; `--baseline` gates on ADDED issues |
+| `check <dll> [--format console\|json\|html\|sarif\|junit\|github-actions\|gitlab] [--output p] [--visual] [--baseline p] [--update-baseline] [--note t]` | check every public Form in the assembly; `--baseline` gates on ADDED issues; `json` carries the agent-contract v1 block |
 | `check-wpf <xaml> [--format console\|summary\|json\|sarif] [--exclude-rules <ids>] [--no-tab-expansion]` | parse XAML (STA; `x:Class`/event handlers stripped automatically) and run WPF rules |
 | `diff <before> <after>` \| `diff --against <baseline> <current>` | issue-level diff, input JSON or SARIF (auto-detected by content), keyed by RuleId+ControlName (multiset) |
 | `trend [--runs N]` | history table from `.layoutguard/metrics.json` |
-| `fix <file.cs\|dir> [--dry-run]` | Roslyn CodeFix for WFL001–WFL005, UX001, A11y009 on **source files** |
+| `fix <file.cs\|dir> [--diff\|--apply\|--dry-run]` | Roslyn CodeFix for WFL001–WFL005, UX001, A11y009 on **source files**; `--diff` previews a unified diff and never writes, `--apply` writes |
 | `report <json> --output <html>` | HTML report from a saved JSON report |
 | `snapshot capture\|compare\|update <name> <dll>` | pixel baselines in `.layoutguard/baselines` |
 | `init` / `rules` / `profiles` / `doctor` / `schema` / `--version` | config, rule list, diagnostics |
@@ -90,7 +90,7 @@ Discovered upward from cwd. Analyzers ship as a NuGet package
 - Suggesting `dotnet tool install` or `scan` — neither exists.
 - Using `--report-file` — the flag is `--output`.
 - Hand-rolling check + `continue-on-error` + `diff` for a baseline gate — `check --baseline`
-  is the gate; `--update-baseline` re-takes it after fixes.
+  is the gate; `--update-baseline --note "<why>"` re-takes it after fixes.
 - Diffing SARIF produced by another tool — `SarifReporter.Parse` round-trips *this*
   tool's SARIF; other producers may not map annotations back to control names.
 - Reading WPF control state from a foreign thread — thread affinity; the inspectors

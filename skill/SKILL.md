@@ -35,9 +35,9 @@ wtf-desktop-ui-audit check <app.dll> --profile layout --fail-on error   # geomet
 wtf-desktop-ui-audit check <app.dll> --format json --output report.json # machine-readable
 wtf-desktop-ui-audit check-wpf <window.xaml> --format summary      # WPF XAML (x:Class/handlers stripped automatically)
 wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json  # gate: exit 1 only on ADDED issues (first run captures)
-wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json --update-baseline # re-take after fixes; show the diff first
+wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json --update-baseline --note "<why>" # re-take after fixes; show the diff first
 wtf-desktop-ui-audit diff <baseline.json> <report.json>            # standalone two-file diff (exit 1 on regressions)
-wtf-desktop-ui-audit fix <file.cs|dir> --dry-run                   # preview mechanical fixes
+wtf-desktop-ui-audit fix <file.cs|dir> --diff                       # unified diff preview; --apply writes
 wtf-desktop-ui-audit fix <file.cs|dir>                             # apply (show the human the diff first)
 ```
 
@@ -64,7 +64,7 @@ are silent but the human says "it looks wrong".
 ## Fixing issues
 
 1. Read the issue's `ruleId` + `FIX:` suggestion in the report.
-2. Mechanical patterns (fixed widths in flow panels, manual Location in TLP) — `fix --dry-run`
+2. Mechanical patterns (fixed widths in flow panels, manual Location in TLP) — `fix --diff`
    then `fix`. The fixer rewrites real source via Roslyn; still show the diff.
 3. Anything else — edit by hand per the rule's prescription, then re-run `check`.
 4. Never mark an issue as ignored by deleting a rule from the config without the human's OK.

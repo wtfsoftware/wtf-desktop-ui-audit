@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-01
+
+### Added
+- **agent-contract v1** (shared with the web sibling `wtfsoftware/wtf-web-ui-audit`; design:
+  web repo `docs/plans/2026-12-01-agent-contract-design.md`). `--format json` reports now carry
+  a `contract` block: every finding gets a stable `findingKey` (sha256 of
+  `rule|locIdentity|stabilized-message`, cross-language vector pinned in both suites),
+  normalized severity, `fixable` flag from `CodeFixEngine.FixableRuleIds`, per-file
+  `nextActions`, and an overall `outcome`. Additive: existing report fields are untouched.
+  The same block lands in `$GITHUB_STEP_SUMMARY` as a markdown table + fenced JSON
+  (capped at 50 table rows, full list stays in report.json).
+- `fix --diff` — unified diff preview that never writes; `fix --apply` writes after showing
+  the same diff. Legacy no-flag apply and `--dry-run` text preview keep working.
+- Every baseline create/re-take is journaled as a JSONL line (timestamp, note, sha256 of the
+  baseline bytes) to `baseline.log` next to the baseline file; `--update-baseline` accepts
+  `--note "<why>"` (absent note records `<none>`).
+
+### Changed
+- MCP `fix` tool: the documented-but-broken `dryRun` option (an omitted flag actually applied)
+  is replaced by `apply` (default `false`) — a call now previews a unified diff and writes
+  only on explicit `apply: true`. MCP `check` gained `baseline`, `updateBaseline` and `note`;
+  `updateBaseline` without `note` is rejected server-side.
+
+### Vendored
+- `contract/` — the agent-contract JSON schema (pinned by sha256 test) and cross-repo example
+  fixtures from the web repo; `contract/examples/desktop-contract-example.json` is authored
+  here with real computed keys and mirrored upstream.
+
 ## [2.0.0] - 2026-11-30
 
 ### Changed

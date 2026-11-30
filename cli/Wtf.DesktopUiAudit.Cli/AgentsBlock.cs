@@ -100,12 +100,16 @@ internal static class AgentsBlock
         "After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:\n" +
         "\n" +
         "1. Rebuild the target app (`dotnet build`).\n" +
-        "2. `wtf-desktop-ui-audit check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.\n" +
-        "3. Mechanical fixes: `wtf-desktop-ui-audit fix <file-or-dir> --dry-run` first; show the human the diff before applying.\n" +
+        "2. `wtf-desktop-ui-audit check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`;\n" +
+        "   `--format json` carries the agent-contract block (stable finding keys, counts, nextActions).\n" +
+        "3. Mechanical fixes: `wtf-desktop-ui-audit fix <file-or-dir> --diff` first - it prints a unified diff\n" +
+        "   and writes nothing until `--apply`; show the human the diff before applying.\n" +
         "4. Before committing: `wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json`\n" +
         "   - exit 1 only on issues ADDED vs the baseline (first run captures it). With the\n" +
         "   `\"baseline\"` key in `.layoutguard.json`, a plain `check` gates automatically.\n" +
-        "   After fixing errors, show the human the printed diff, then re-take with `--update-baseline`.\n" +
+        "   After fixing errors, show the human the printed diff, then re-take with\n" +
+        "   `--update-baseline --note \"<why this baseline change is intentional>\"` (every re-take is\n" +
+        "   journaled with its sha256 to `baseline.log` next to the baseline).\n" +
         "\n" +
         "Notes: `--fail-on error` gates only on errors (default fails on any issue);\n" +
         "`wtf-desktop-ui-audit rules` maps every rule ID to its prescription; `wtf-desktop-ui-audit doctor`\n" +
