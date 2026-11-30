@@ -9,6 +9,9 @@ permissions:
 
 jobs:
   publish:
+    # distribution default is the GitHub Release zip (see release-cli.yml); this job
+    # activates per repo once a NUGET_API_KEY secret exists, without failing tag runs
+    if: ${{ secrets.NUGET_API_KEY != '' }}
     runs-on: windows-latest
 
     steps:
