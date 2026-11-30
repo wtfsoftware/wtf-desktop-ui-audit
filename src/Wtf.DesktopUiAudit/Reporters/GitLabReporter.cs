@@ -15,8 +15,10 @@ public static class GitLabReporter
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public static string Serialize(LayoutReport report, string toolName = "wtf-desktop-ui-audit", string version = "2.0.0")
+    public static string Serialize(LayoutReport report, string? toolName = null, string? version = null)
     {
+        toolName ??= ToolInfo.Name;
+        version ??= ToolInfo.Version;
         var issues = new List<GitLabIssueDto>();
 
         foreach (var issue in report.Issues)
@@ -64,7 +66,7 @@ public static class GitLabReporter
         return JsonSerializer.Serialize(result, Options);
     }
 
-    public static void Save(LayoutReport report, string filePath, string toolName = "wtf-desktop-ui-audit", string version = "2.0.0")
+    public static void Save(LayoutReport report, string filePath, string? toolName = null, string? version = null)
     {
         var json = Serialize(report, toolName, version);
         File.WriteAllText(filePath, json);
@@ -72,7 +74,7 @@ public static class GitLabReporter
 
     public static void Report(LayoutReport report, string formName = "Form")
     {
-        Console.WriteLine(Serialize(report, "wtf-desktop-ui-audit", "2.0.0"));
+        Console.WriteLine(Serialize(report));
     }
 
     private static string MapSeverity(Severity severity)
@@ -103,7 +105,7 @@ public static class GitLabReporter
         public string Name { get; set; } = "";
 
         [JsonPropertyName("url")]
-        public string? Url { get; set; } = "https://github.com/wtfsoftware/wtf-desktop-ui-audit";
+        public string? Url { get; set; } = ToolInfo.Url;
 
         [JsonPropertyName("version")]
         public string Version { get; set; } = "";

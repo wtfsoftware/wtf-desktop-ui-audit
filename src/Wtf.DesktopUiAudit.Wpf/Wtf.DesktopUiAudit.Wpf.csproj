@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Wtf.DesktopUiAudit</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>2.0.0</Version>
     <PackageId>Wtf.DesktopUiAudit.Wpf</PackageId>
     <Title>Wtf.DesktopUiAudit - WPF</Title>
     <Description>WPF inspector and layout rules for the Wtf.DesktopUiAudit headless UI testing framework. Extends layout validation to WPF applications.</Description>

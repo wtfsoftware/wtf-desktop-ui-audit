@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-30
+
+### Changed
+- **Renamed: LayoutGuard -> wtf-desktop-ui-audit**, one line with the web sibling
+  `wtfsoftware/wtf-web-ui-audit`. Namespaces/projects/packages `LayoutGuard*` ->
+  `Wtf.DesktopUiAudit*`; CLI command `layoutguard` -> `wtf-desktop-ui-audit`; MCP server
+  name and `.mcp.json` key renamed; report identity (SARIF driver, GitLab tool, JUnit
+  classname, console/HTML titles) is the kebab brand.
+- Every machine-readable report now stamps the tool identity: `tool` + `toolVersion` in
+  `report.json`, `tool.driver.name`/`version`/`informationUri` in SARIF, version in the
+  GitLab `tools` object — all from one source (`Reporters.ToolInfo`), the version taken
+  from the assembly that wrote the report.
+- `init --agents` also recognises legacy `<!-- layoutguard:start/end -->` markers and
+  replaces such a block in place instead of appending a second one.
+
+### Kept for consumers
+- Config file `.layoutguard.json`, state dir `.layoutguard/` (baselines, metrics.json),
+  OCR cache `%LOCALAPPDATA%\LayoutGuard\tessdata`, every rule ID
+  (L00x/WFL00x/WPF00x/AVAL00x/A11y00x/PERF00x/VIS00x/UX00x) and the public type names
+  (`LayoutChecker`, `LayoutIssue`, `LayoutReport`, `ControlRect`).
+
 ### Added
 - MCP server: `check_wpf` tool — WPF XAML checks are now reachable from MCP-connected
   agent harnesses (`xaml`, `format`, `excludeRules`, `noTabExpansion`), code-behind

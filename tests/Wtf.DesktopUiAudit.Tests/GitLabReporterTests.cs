@@ -28,7 +28,7 @@ public class GitLabReporterTests
         Assert.AreEqual("1.0", root!["version"]!.GetValue<string>());
         Assert.IsNotNull(root["tools"]);
         Assert.AreEqual("wtf-desktop-ui-audit", root["tools"]!["name"]!.GetValue<string>());
-        Assert.AreEqual("2.0.0", root["tools"]!["version"]!.GetValue<string>());
+        Assert.AreEqual(ToolInfo.Version, root["tools"]!["version"]!.GetValue<string>());
         Assert.AreEqual(0, root["issues"]!.AsArray().Count);
     }
 
@@ -240,7 +240,7 @@ public class GitLabReporterTests
 
         var root = JsonNode.Parse(json);
         Assert.AreEqual("wtf-desktop-ui-audit", root!["tools"]!["name"]!.GetValue<string>());
-        Assert.AreEqual("2.0.0", root["tools"]!["version"]!.GetValue<string>());
+        Assert.AreEqual(ToolInfo.Version, root["tools"]!["version"]!.GetValue<string>());
     }
 
     [TestMethod]

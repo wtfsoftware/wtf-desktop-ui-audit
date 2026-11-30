@@ -222,7 +222,9 @@ public class SarifReporterTests
         var doc = JsonDocument.Parse(json);
         var driver = doc.RootElement.GetProperty("runs")[0].GetProperty("tool").GetProperty("driver");
         Assert.AreEqual("wtf-desktop-ui-audit", driver.GetProperty("name").GetString());
-        Assert.AreEqual("2.0.0", driver.GetProperty("version").GetString());
+        Assert.AreEqual(ToolInfo.Version, driver.GetProperty("version").GetString());
+        Assert.AreEqual("https://github.com/wtfsoftware/wtf-desktop-ui-audit",
+            driver.GetProperty("informationUri").GetString());
     }
 
     [TestMethod]

@@ -34,6 +34,24 @@ public class JsonReporterTests
         Assert.IsTrue(root["isPass"]!.GetValue<bool>());
     }
 
+    /// <summary>
+    /// report.json carries the tool identity: brand plus the version of the assembly that
+    /// wrote it, so a stored report can always be traced back to the build that gated on it.
+    /// </summary>
+    [TestMethod]
+    public void Serialize_StampsToolIdentity()
+    {
+        var report = new LayoutReport(Enumerable.Empty<LayoutIssue>(), Array.Empty<ControlRect>());
+
+        var root = JsonNode.Parse(JsonReporter.Serialize(report, "MyForm"));
+
+        Assert.AreEqual("wtf-desktop-ui-audit", root!["tool"]!.GetValue<string>());
+        var version = root["toolVersion"]!.GetValue<string>();
+        Assert.AreEqual(ToolInfo.Version, version);
+        Assert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(version, @"^\d+\.\d+\.\d+$"),
+            $"toolVersion must be Major.Minor.Build, got '{version}'");
+    }
+
     [TestMethod]
     public void Serialize_WithIssues_IncludesIssueDetails()
     {

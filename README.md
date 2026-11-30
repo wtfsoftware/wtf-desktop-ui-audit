@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-Universal headless UI testing framework for .NET that validates layout correctness, accessibility, visual regression, and performance — starting with WinForms, extending to WPF and Avalonia.
+Universal headless UI testing framework for .NET that validates layout correctness, accessibility, visual regression, and performance — starting with WinForms, extending to WPF and Avalonia. Web UIs are gated by its sibling [wtf-web-ui-audit](https://github.com/wtfsoftware/wtf-web-ui-audit); both report the same way, for the same kind of gate.
 
 ## Features
 
@@ -17,8 +17,8 @@ Universal headless UI testing framework for .NET that validates layout correctne
 - **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density) + `--visual` vision QA: a local VLM (llama.cpp / Ollama) reviews a screenshot of every tab
 - **Render matrix** — `--dpi 96,120,144 --font-scale 1.0,1.5` re-renders each form per variant; `--pseudo-locale` / `--rtl` surface localization overflow
 - **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
-- **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters.
-- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`.
+- **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters, version-stamped reports.
+- **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`, `mcp`.
 - **Configuration** — `.layoutguard.json` v2 with profiles, ignores, severity overrides.
 - **Plugin system** — Register custom rules via `RegisterFromAssembly`.
 
@@ -104,7 +104,7 @@ llama.cpp `http://127.0.0.1:12345/v1/chat/completions` or Ollama `http://127.0.0
 ## Programmatic API
 
 ```csharp
-using wtf-desktop-ui-audit;
+using Wtf.DesktopUiAudit;
 
 var report = await LayoutChecker.CheckAsync<MyForm>();
 
@@ -293,7 +293,7 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - uses: your-org/wtf-desktop-ui-audit@v1        # this repository
+      - uses: wtfsoftware/wtf-desktop-ui-audit@v2      # this repository
         with:
           target: ./bin/Release/net8.0-windows/MyApp.dll
           build-command: dotnet build -c Release
@@ -318,6 +318,18 @@ jobs:
 `--format github-actions` prints `::error::`/`::warning::` annotations inline instead (write them to
 `$GITHUB_STEP_SUMMARY` with `--output`); `--format gitlab` writes a `gl-code-quality-report.json`.
 
+### Reports and exit codes
+
+Exit codes: `0` — no issues at the gating severity; `1` — issues found, or the command could not
+run. `--fail-on any|warning|error` picks the gate (default `any`); `diff` exits `1` only for issues
+added against the baseline.
+
+Formats: `console`, `summary`, `json`, `html`, `sarif`, `junit`, `github-actions`, `gitlab`.
+Machine-readable reports carry the identity of the tool that wrote them — `tool` and `toolVersion`
+in `report.json`, `tool.driver.name` / `version` / `informationUri` in SARIF, and the tool name in
+the GitLab and JUnit outputs — so a stored report can always be traced back to the build that
+gated on it.
+
 > AI-assistant users: an agent skill for this framework ships at
 > [`skills/wtf-desktop-ui-audit/SKILL.md`](skills/wtf-desktop-ui-audit/SKILL.md) — copy it
 > into your agent's skills directory (`~/.claude/skills/`, `~/.opencode/skills/`, …).
@@ -339,6 +351,12 @@ dotnet test --collect:"XPlat Code Coverage"
 ```
 
 Coverage reports are generated in `tests/Wtf.DesktopUiAudit.Tests/coverage/`.
+
+## Versioning and updates
+
+The tool follows semantic versioning: the version is in every project's `<Version>`, in `wtf-desktop-ui-audit --version`, and in every report it writes (see Reports and exit codes). Releases are tagged `vX.Y.Z` on `master` with a GitHub Release carrying the `wtf-desktop-ui-audit-<version>-win-x64.zip` bundle.
+
+Rule sets follow the same rule: a rule added or changed in a minor version can make a previously green project fail — that is the gate working; pin the version if you need reproducibility. Baseline files (`.layoutguard/baselines`, `.layoutguard/baseline.*`) survive upgrades; if a release changes snapshot encoding, the release notes say so.
 
 ## License
 

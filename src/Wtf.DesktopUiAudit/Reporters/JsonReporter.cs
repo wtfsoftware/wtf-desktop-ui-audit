@@ -156,6 +156,10 @@ public static class JsonReporter
 
     private sealed class ReportDto
     {
+        [JsonPropertyName("tool")]
+        public string Tool { get; set; } = ToolInfo.Name;
+        [JsonPropertyName("toolVersion")]
+        public string ToolVersion { get; set; } = ToolInfo.Version;
         [JsonPropertyName("formName")]
         public string? FormName { get; set; }
         [JsonPropertyName("totalCount")]

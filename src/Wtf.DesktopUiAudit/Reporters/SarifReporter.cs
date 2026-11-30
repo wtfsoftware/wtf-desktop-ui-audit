@@ -15,8 +15,10 @@ public static class SarifReporter
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public static string Serialize(LayoutReport report, string toolName = "wtf-desktop-ui-audit", string version = "2.0.0")
+    public static string Serialize(LayoutReport report, string? toolName = null, string? version = null)
     {
+        toolName ??= ToolInfo.Name;
+        version ??= ToolInfo.Version;
         var allRules = report.Issues.Select(i => new RuleDto
         {
             Id = i.RuleId,
@@ -91,7 +93,7 @@ public static class SarifReporter
         return JsonSerializer.Serialize(sarif, Options);
     }
 
-    public static void Save(LayoutReport report, string filePath, string toolName = "wtf-desktop-ui-audit", string version = "2.0.0")
+    public static void Save(LayoutReport report, string filePath, string? toolName = null, string? version = null)
     {
         var json = Serialize(report, toolName, version);
         File.WriteAllText(filePath, json);
@@ -194,6 +196,8 @@ public static class SarifReporter
         public string Name { get; set; } = "";
         [JsonPropertyName("version")]
         public string Version { get; set; } = "";
+        [JsonPropertyName("informationUri")]
+        public string InformationUri { get; set; } = ToolInfo.Url;
         [JsonPropertyName("rules")]
         public List<RuleDto> Rules { get; set; } = new();
     }

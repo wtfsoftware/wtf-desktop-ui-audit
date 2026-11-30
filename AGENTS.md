@@ -12,7 +12,7 @@
 | `src/Wtf.DesktopUiAudit.Wpf/` | `net8.0-windows` | `Wtf.DesktopUiAudit.Wpf` | WPF inspector, walker, rules (WPF001–WPF005) |
 | `src/Wtf.DesktopUiAudit.Avalonia/` | `net8.0-windows` | `Wtf.DesktopUiAudit.Avalonia` | Avalonia inspector and rules (AVAL00x) |
 | `cli/Wtf.DesktopUiAudit.Cli/` | `net8.0-windows` | `Wtf.DesktopUiAudit.Cli` | Command `wtf-desktop-ui-audit`; not packable as dotnet tool (NETSDK1146) — distribute via GitHub Releases |
-| `tests/Wtf.DesktopUiAudit.Tests/` | `net8.0-windows` | — | MSTest — 1476 tests, ~90s |
+| `tests/Wtf.DesktopUiAudit.Tests/` | `net8.0-windows` | — | MSTest — 1482 tests, ~90s |
 | `tests/Wtf.DesktopUiAudit.Wpf.Tests/` | `net8.0-windows` | — | MSTest — 37 tests |
 | `tests/Wtf.DesktopUiAudit.Avalonia.Tests/` | `net8.0-windows` | — | MSTest — 15 tests |
 
@@ -80,7 +80,7 @@ LayoutChecker.Check<Form>()          ← public entry point
 4. **`Reporters.JsonReporter.Save()` and `HtmlReporter.Save()` write to disk; `ConsoleReporter.Report()` writes to stdout.** Do not confuse the three.
 5. **`LayoutChecker.Check<T>()` uses `Activator.CreateInstance` and expects a parameterless public constructor.** Generic type parameter must be a concrete `Form` subclass.
 6. **`LayoutChecker.CheckAsync` prevents STA hangs.** If the form is already created (`IsHandleCreated`), it spawns a fresh STA thread and instantiates a new form via `Activator.CreateInstance`. All generic `CheckAsync<T>()` variants set `form.Visible = true` before `CreateControl()`.
-7. **1476 MSTest tests exist and pass** (main suite; plus 37 WPF + 15 Avalonia). Layer 1 (heuristic) tests use real PNG images via System.Drawing; Layer 2 (vision backend) tests mock HTTP responses via HttpMessageHandler.
+7. **1482 MSTest tests exist and pass** (main suite; plus 37 WPF + 15 Avalonia). Layer 1 (heuristic) tests use real PNG images via System.Drawing; Layer 2 (vision backend) tests mock HTTP responses via HttpMessageHandler.
 8. **`BrokenDemoForm.cs` and `UxBrokenForm.cs` in `samples/DemoApp/` are deliberately broken** — test fixtures that should trigger the detected rules (layout and UX families respectively).
 9. **OCR runs on real Tesseract 5** (`TesseractOcr`). `eng.traineddata` auto-downloads once to `%LOCALAPPDATA%\LayoutGuard\tessdata`; offline the methods degrade to empty results. The netstandard Tesseract build has no `Pix.FromImage` — bitmaps round-trip through PNG. A fresh page iterator is already at the first element (do-while, not while-Next).
 10. **`WpfInspector` checks run on the object's own dispatcher thread** (WPF thread affinity — walking from a foreign thread always throws). WPF trees must be created on an STA thread; layout (Measure/Arrange) does not work on MTA. The walker temporarily selects every `TabItem` to check inactive tab content (`SelectionChanged` handlers run during the check; selection is restored, a throwing handler skips only its tab) — opt out with `expandTabs: false` / `check-wpf --no-tab-expansion`. Tabs built via `ItemsSource`+`ItemTemplate` realize only their headers headless (WPF behavior: the content host needs explicit `TabItem.Content` or an implicit DataType template).
@@ -94,7 +94,7 @@ LayoutChecker.Check<Form>()          ← public entry point
 
 ## Planning
 
-See `PLAN.md` for the full phase plan, severity classifications, and usage examples. It is the authoritative roadmap — follow it when implementing new rules, CLI commands, or autofixers.
+See `PLAN.md` for the full phase plan, severity classifications, and usage examples. It is the authoritative roadmap — follow it when implementing new rules, CLI commands, or autofixers. Session findings, deferred fixes and disproven claims go to `docs/plans/MASTER.md`.
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
