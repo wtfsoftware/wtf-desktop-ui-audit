@@ -3,6 +3,6 @@
 .git/
 .github/
 *.sln
-!LayoutGuard.slnx
+!Wtf.DesktopUiAudit.slnx
 samples/
-tests/LayoutGuard.Tests/
+tests/Wtf.DesktopUiAudit.Tests/

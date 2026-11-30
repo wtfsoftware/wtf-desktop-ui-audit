@@ -1,7 +1,7 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols, 11353 relationships, 238 execution flows).
+This project is indexed by GitNexus as **wtf-desktop-ui-audit** (3916 symbols, 11353 relationships, 238 execution flows).
 
 > Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
@@ -25,10 +25,10 @@ This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols
 
 | Resource | Use for |
 | --- | --- |
-| `gitnexus://repo/WinFormsLayoutInspector/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/WinFormsLayoutInspector/clusters` | All functional areas |
-| `gitnexus://repo/WinFormsLayoutInspector/processes` | All execution flows |
-| `gitnexus://repo/WinFormsLayoutInspector/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/wtf-desktop-ui-audit/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/wtf-desktop-ui-audit/clusters` | All functional areas |
+| `gitnexus://repo/wtf-desktop-ui-audit/processes` | All execution flows |
+| `gitnexus://repo/wtf-desktop-ui-audit/process/{name}` | Step-by-step execution trace |
 
 ## CLI
 
@@ -43,21 +43,21 @@ This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols
 
 <!-- gitnexus:end -->
 
-<!-- layoutguard:start -->
-## LayoutGuard - layout verification loop
+<!-- wtf-desktop-ui-audit:start -->
+## wtf-desktop-ui-audit - layout verification loop
 
 After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:
 
 1. Rebuild the target app (`dotnet build`).
-2. `layoutguard check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
-3. Mechanical fixes: `layoutguard fix <file-or-dir> --dry-run` first; show the human the diff before applying.
-4. Before committing: `layoutguard check <app.dll> --baseline .layoutguard/baseline.json`
+2. `wtf-desktop-ui-audit check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
+3. Mechanical fixes: `wtf-desktop-ui-audit fix <file-or-dir> --dry-run` first; show the human the diff before applying.
+4. Before committing: `wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json`
    - exit 1 only on issues ADDED vs the baseline (first run captures it). With the
    `"baseline"` key in `.layoutguard.json`, a plain `check` gates automatically.
    After fixing errors, show the human the printed diff, then re-take with `--update-baseline`.
 
 Notes: `--fail-on error` gates only on errors (default fails on any issue);
-`layoutguard rules` maps every rule ID to its prescription; `layoutguard doctor`
-diagnoses environment problems. If `.layoutguard.json` exists here, `layoutguard
+`wtf-desktop-ui-audit rules` maps every rule ID to its prescription; `wtf-desktop-ui-audit doctor`
+diagnoses environment problems. If `.layoutguard.json` exists here, `wtf-desktop-ui-audit
 check` is this repository's check command (it overrides stack defaults).
-<!-- layoutguard:end -->
+<!-- wtf-desktop-ui-audit:end -->

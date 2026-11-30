@@ -1,41 +1,41 @@
-# LayoutGuard — Agent Instructions
+# wtf-desktop-ui-audit — Agent Instructions
 
 ## Project identity
 - .NET 8 tool that validates WinForms layout correctness (overlaps, clipping, gaps, etc.)
-- `LayoutGuard.slnx` contains all 6 projects; build via `dotnet build LayoutGuard.slnx`
+- `Wtf.DesktopUiAudit.slnx` contains all 6 projects; build via `dotnet build Wtf.DesktopUiAudit.slnx`
 - Six projects:
 
 | Project | Target | Package ID | What it is |
 |---------|--------|------------|------------|
-| `src/LayoutGuard/` | `net8.0-windows` | `LayoutGuard` | Headless checker, models, reporters, CodeFix engine |
-| `src/LayoutGuard.Analyzers/` | `netstandard2.0` | `LayoutGuard.Analyzers` | Roslyn analyzers (WFL001–WFL006) |
-| `src/LayoutGuard.Wpf/` | `net8.0-windows` | `LayoutGuard.Wpf` | WPF inspector, walker, rules (WPF001–WPF005) |
-| `src/LayoutGuard.Avalonia/` | `net8.0-windows` | `LayoutGuard.Avalonia` | Avalonia inspector and rules (AVAL00x) |
-| `cli/LayoutGuard.Cli/` | `net8.0-windows` | `LayoutGuard.Cli` | Command `layoutguard`; not packable as dotnet tool (NETSDK1146) — distribute via GitHub Releases |
-| `tests/LayoutGuard.Tests/` | `net8.0-windows` | — | MSTest — 1476 tests, ~90s |
-| `tests/LayoutGuard.Wpf.Tests/` | `net8.0-windows` | — | MSTest — 37 tests |
-| `tests/LayoutGuard.Avalonia.Tests/` | `net8.0-windows` | — | MSTest — 15 tests |
+| `src/Wtf.DesktopUiAudit/` | `net8.0-windows` | `wtf-desktop-ui-audit` | Headless checker, models, reporters, CodeFix engine |
+| `src/Wtf.DesktopUiAudit.Analyzers/` | `netstandard2.0` | `Wtf.DesktopUiAudit.Analyzers` | Roslyn analyzers (WFL001–WFL006) |
+| `src/Wtf.DesktopUiAudit.Wpf/` | `net8.0-windows` | `Wtf.DesktopUiAudit.Wpf` | WPF inspector, walker, rules (WPF001–WPF005) |
+| `src/Wtf.DesktopUiAudit.Avalonia/` | `net8.0-windows` | `Wtf.DesktopUiAudit.Avalonia` | Avalonia inspector and rules (AVAL00x) |
+| `cli/Wtf.DesktopUiAudit.Cli/` | `net8.0-windows` | `Wtf.DesktopUiAudit.Cli` | Command `wtf-desktop-ui-audit`; not packable as dotnet tool (NETSDK1146) — distribute via GitHub Releases |
+| `tests/Wtf.DesktopUiAudit.Tests/` | `net8.0-windows` | — | MSTest — 1476 tests, ~90s |
+| `tests/Wtf.DesktopUiAudit.Wpf.Tests/` | `net8.0-windows` | — | MSTest — 37 tests |
+| `tests/Wtf.DesktopUiAudit.Avalonia.Tests/` | `net8.0-windows` | — | MSTest — 15 tests |
 
 ## Commands
 
 ```bash
 # Build via solution
-dotnet build LayoutGuard.slnx
+dotnet build Wtf.DesktopUiAudit.slnx
 
 # Build individual projects
-dotnet build src/LayoutGuard/LayoutGuard.csproj
-dotnet build src/LayoutGuard.Analyzers/LayoutGuard.Analyzers.csproj
-dotnet build cli/LayoutGuard.Cli/LayoutGuard.Cli.csproj
+dotnet build src/Wtf.DesktopUiAudit/Wtf.DesktopUiAudit.csproj
+dotnet build src/Wtf.DesktopUiAudit.Analyzers/Wtf.DesktopUiAudit.Analyzers.csproj
+dotnet build cli/Wtf.DesktopUiAudit.Cli/Wtf.DesktopUiAudit.Cli.csproj
 
 # Pack (produces .nupkg in project output dir)
-dotnet pack src/LayoutGuard/LayoutGuard.csproj -c Release
-dotnet pack src/LayoutGuard.Analyzers/LayoutGuard.Analyzers.csproj -c Release
+dotnet pack src/Wtf.DesktopUiAudit/Wtf.DesktopUiAudit.csproj -c Release
+dotnet pack src/Wtf.DesktopUiAudit.Analyzers/Wtf.DesktopUiAudit.Analyzers.csproj -c Release
 
 # CLI tool install (from pack output)
-dotnet tool install -g --add-source ./src/LayoutGuard/bin/Release ./src/LayoutGuard/bin/Release/LayoutGuard.1.0.0.nupkg
+dotnet tool install -g --add-source ./src/Wtf.DesktopUiAudit/bin/Release ./src/Wtf.DesktopUiAudit/bin/Release/Wtf.DesktopUiAudit.1.0.0.nupkg
 
 # Run tests
-dotnet test tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj
+dotnet test tests/Wtf.DesktopUiAudit.Tests/Wtf.DesktopUiAudit.Tests.csproj
 ```
 
 The repo relies on `dotnet build` only — no separate lint/typecheck/formatter config.
@@ -63,14 +63,14 @@ LayoutChecker.Check<Form>()          ← public entry point
 ### Key files
 | File | Purpose |
 |------|---------|
-| `src/LayoutGuard/LayoutChecker.cs` | STA thread, timeout, public API |
-| `src/LayoutGuard/ControlWalker.cs` | Recursive control tree → `ControlRect` list |
-| `src/LayoutGuard/Headless/Rules/*.cs` | 7 runtime rules |
-| `src/LayoutGuard/CodeFix/*.cs` | Roslyn-based source code fixers (AST manipulation) |
-| `src/LayoutGuard/Reporters/*.cs` | Console/Summary/Json/Html/Sarif/JUnit/GitHub-Actions/GitLab output |
-| `src/LayoutGuard.Analyzers/Static/Rules/*.cs` | 6 Roslyn `DiagnosticAnalyzer` implementations |
-| `cli/LayoutGuard.Cli/Program.cs` | CLI commands: `check`, `fix`, `report`, `init` (incl. `--agents`, `--mcp`), `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`, `mcp` |
-| `cli/LayoutGuard.Cli/Mcp.cs` | MCP stdio server (JSON-RPC subset) + `.mcp.json` registration |
+| `src/Wtf.DesktopUiAudit/LayoutChecker.cs` | STA thread, timeout, public API |
+| `src/Wtf.DesktopUiAudit/ControlWalker.cs` | Recursive control tree → `ControlRect` list |
+| `src/Wtf.DesktopUiAudit/Headless/Rules/*.cs` | 7 runtime rules |
+| `src/Wtf.DesktopUiAudit/CodeFix/*.cs` | Roslyn-based source code fixers (AST manipulation) |
+| `src/Wtf.DesktopUiAudit/Reporters/*.cs` | Console/Summary/Json/Html/Sarif/JUnit/GitHub-Actions/GitLab output |
+| `src/Wtf.DesktopUiAudit.Analyzers/Static/Rules/*.cs` | 6 Roslyn `DiagnosticAnalyzer` implementations |
+| `cli/Wtf.DesktopUiAudit.Cli/Program.cs` | CLI commands: `check`, `fix`, `report`, `init` (incl. `--agents`, `--mcp`), `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`, `mcp` |
+| `cli/Wtf.DesktopUiAudit.Cli/Mcp.cs` | MCP stdio server (JSON-RPC subset) + `.mcp.json` registration |
 
 ## Gotchas
 
@@ -85,6 +85,13 @@ LayoutChecker.Check<Form>()          ← public entry point
 9. **OCR runs on real Tesseract 5** (`TesseractOcr`). `eng.traineddata` auto-downloads once to `%LOCALAPPDATA%\LayoutGuard\tessdata`; offline the methods degrade to empty results. The netstandard Tesseract build has no `Pix.FromImage` — bitmaps round-trip through PNG. A fresh page iterator is already at the first element (do-while, not while-Next).
 10. **`WpfInspector` checks run on the object's own dispatcher thread** (WPF thread affinity — walking from a foreign thread always throws). WPF trees must be created on an STA thread; layout (Measure/Arrange) does not work on MTA. The walker temporarily selects every `TabItem` to check inactive tab content (`SelectionChanged` handlers run during the check; selection is restored, a throwing handler skips only its tab) — opt out with `expandTabs: false` / `check-wpf --no-tab-expansion`. Tabs built via `ItemsSource`+`ItemTemplate` realize only their headers headless (WPF behavior: the content host needs explicit `TabItem.Content` or an implicit DataType template).
 
+11. **Avalonia chrome is `TemplatedParent != null`, never inheritance.** Avalonia routes app content
+    THROUGH template parts (`PART_ContentPresenter`), so inheritance-based chrome detection marks whole
+    views as chrome and empties rule input. Display text is a screen-reader name by itself (WPF parity:
+    `Control.Text`) — without it every `TextBlock` label trips A11y002. Text measurement needs the headless
+    harness: bare unit-test processes have no `IFontManagerImpl`, so anything touching text layout must
+    boot the platform first.
+
 ## Planning
 
 See `PLAN.md` for the full phase plan, severity classifications, and usage examples. It is the authoritative roadmap — follow it when implementing new rules, CLI commands, or autofixers.
@@ -92,7 +99,7 @@ See `PLAN.md` for the full phase plan, severity classifications, and usage examp
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols, 11353 relationships, 238 execution flows).
+This project is indexed by GitNexus as **wtf-desktop-ui-audit** (3916 symbols, 11353 relationships, 238 execution flows).
 
 > Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
@@ -116,10 +123,10 @@ This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols
 
 | Resource | Use for |
 | --- | --- |
-| `gitnexus://repo/WinFormsLayoutInspector/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/WinFormsLayoutInspector/clusters` | All functional areas |
-| `gitnexus://repo/WinFormsLayoutInspector/processes` | All execution flows |
-| `gitnexus://repo/WinFormsLayoutInspector/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/wtf-desktop-ui-audit/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/wtf-desktop-ui-audit/clusters` | All functional areas |
+| `gitnexus://repo/wtf-desktop-ui-audit/processes` | All execution flows |
+| `gitnexus://repo/wtf-desktop-ui-audit/process/{name}` | Step-by-step execution trace |
 
 ## CLI
 
@@ -134,21 +141,21 @@ This project is indexed by GitNexus as **WinFormsLayoutInspector** (3916 symbols
 
 <!-- gitnexus:end -->
 
-<!-- layoutguard:start -->
-## LayoutGuard - layout verification loop
+<!-- wtf-desktop-ui-audit:start -->
+## wtf-desktop-ui-audit - layout verification loop
 
 After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in this app:
 
 1. Rebuild the target app (`dotnet build`).
-2. `layoutguard check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
-3. Mechanical fixes: `layoutguard fix <file-or-dir> --dry-run` first; show the human the diff before applying.
-4. Before committing: `layoutguard check <app.dll> --baseline .layoutguard/baseline.json`
+2. `wtf-desktop-ui-audit check <app.dll> --format summary` - scope with `--form Foo,Bar` or `--changed`.
+3. Mechanical fixes: `wtf-desktop-ui-audit fix <file-or-dir> --dry-run` first; show the human the diff before applying.
+4. Before committing: `wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json`
    - exit 1 only on issues ADDED vs the baseline (first run captures it). With the
    `"baseline"` key in `.layoutguard.json`, a plain `check` gates automatically.
    After fixing errors, show the human the printed diff, then re-take with `--update-baseline`.
 
 Notes: `--fail-on error` gates only on errors (default fails on any issue);
-`layoutguard rules` maps every rule ID to its prescription; `layoutguard doctor`
-diagnoses environment problems. If `.layoutguard.json` exists here, `layoutguard
+`wtf-desktop-ui-audit rules` maps every rule ID to its prescription; `wtf-desktop-ui-audit doctor`
+diagnoses environment problems. If `.layoutguard.json` exists here, `wtf-desktop-ui-audit
 check` is this repository's check command (it overrides stack defaults).
-<!-- layoutguard:end -->
+<!-- wtf-desktop-ui-audit:end -->

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/cli/">
+    <Project Path="cli/Wtf.DesktopUiAudit.Cli/Wtf.DesktopUiAudit.Cli.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Wtf.DesktopUiAudit.Analyzers/Wtf.DesktopUiAudit.Analyzers.csproj" />
+    <Project Path="src/Wtf.DesktopUiAudit.Avalonia/Wtf.DesktopUiAudit.Avalonia.csproj" />
+    <Project Path="src/Wtf.DesktopUiAudit.Wpf/Wtf.DesktopUiAudit.Wpf.csproj" />
+    <Project Path="src/Wtf.DesktopUiAudit/Wtf.DesktopUiAudit.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Wtf.DesktopUiAudit.Tests/Wtf.DesktopUiAudit.Tests.csproj" />
+    <Project Path="tests/Wtf.DesktopUiAudit.Wpf.Tests/Wtf.DesktopUiAudit.Wpf.Tests.csproj" />
+    <Project Path="tests/Wtf.DesktopUiAudit.Avalonia.Tests/Wtf.DesktopUiAudit.Avalonia.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,6 +1,6 @@
 // Uno Skia headless spike (PLAN.md roadmap v3): can we walk the visual tree and
 // read REAL layout bounds without a display, then run an overlap rule?
-// VERDICT 2026-11-10: PASS. Deliberately NOT in LayoutGuard.slnx — needs Uno 7.x
+// VERDICT 2026-11-10: PASS. Deliberately NOT in Wtf.DesktopUiAudit.slnx — needs Uno 7.x
 // preview SDK and net10.0; module build waits for user demand (see PLAN.md Decision Log).
 using System;
 using Uno.UI.Hosting;

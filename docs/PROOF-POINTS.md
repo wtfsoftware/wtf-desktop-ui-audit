@@ -1,13 +1,13 @@
 # Proof Points
 
-Real-world runs of LayoutGuard, to be cited in README/blog posts. Each entry: version, target, command, findings.
+Real-world runs of wtf-desktop-ui-audit, to be cited in README/blog posts. Each entry: version, target, command, findings.
 
 ## 2026-11-10 — ProxyBridgeApp 1.2.0 (production WinForms app)
 
 Target: `ProxyBridge.App` (net8.0-windows, WinForms, zh/en localized proxy-client GUI), Release build.
 
 ```
-layoutguard check ProxyBridgeApp.dll
+wtf-desktop-ui-audit check ProxyBridgeApp.dll
 Skipped SettingsForm: no parameterless constructor.
 
 Total: 4 | Errors: 1 | Warnings: 3 | Controls: 6
@@ -38,7 +38,7 @@ name key, so rules saw ~1000 phantom cross-container overlaps. Fixed with per-in
 name keys (`ControlWalker.NameScope`).
 
 ```
-layoutguard check ProxyBridgeApp.dll
+wtf-desktop-ui-audit check ProxyBridgeApp.dll
 Total: 347 | Errors: 87 | Warnings: 255 | Info: 5 | Controls: 190   → exit 1
 real examples: Label#14 clipped bottom (115>100) in fixed TLP row; Button overlaps Label;
 8pt fonts; 23px-tall TextBoxes below touch target; disabled buttons keep TabStop; PERF001 184 controls.
@@ -57,7 +57,7 @@ box — invisible while tab 1 is active. Heuristic vision run finds it as `VIS00
 `[tab:tabBig]`, i.e. reported per-tab and attributable.
 
 `--visual` policy: final pass only for variants with zero geometry errors —
-`layoutguard check ProxyBridgeApp.dll --visual` prints
+`wtf-desktop-ui-audit check ProxyBridgeApp.dll --visual` prints
 `Visual pass skipped for LogViewerForm: fix 1 error(s) first.` /
 `...for SettingsForm: fix 86 error(s) first.` and runs screenshot analysis on the clean
 MainForm (which produced zero VIS findings — no phantoms from the fixed capture path).

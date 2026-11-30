@@ -1,9 +1,9 @@
-name: LayoutGuard
+name: wtf-desktop-ui-audit
 description: >-
   Headless layout check for WinForms/.NET with a PR regression comment.
   Renders real controls on a windows runner, reports issues, and diffs them
   against a baseline report so only NEW issues fail the job.
-author: LayoutGuard
+author: wtf-desktop-ui-audit
 
 inputs:
   target:
@@ -14,11 +14,11 @@ inputs:
     required: false
     default: dotnet build -c Release
   baseline:
-    description: Baseline report (json or sarif from `layoutguard check`) to diff against
+    description: Baseline report (json or sarif from `wtf-desktop-ui-audit check`) to diff against
     required: false
     default: ''
   cli-version:
-    description: LayoutGuard CLI release tag to install (default: latest release)
+    description: wtf-desktop-ui-audit CLI release tag to install (default: latest release)
     required: false
     default: latest
   fail-on-regression:
@@ -41,7 +41,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install layoutguard CLI
+    - name: Install wtf-desktop-ui-audit CLI
       shell: pwsh
       run: |
         $repo = '${{ github.action_repository }}'
@@ -49,13 +49,13 @@ runs:
         if ($tag -eq 'latest') {
           $tag = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest").tag_name
         }
-        $zip = "$env:RUNNER_TEMP/layoutguard.zip"
-        Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/releases/download/$tag/layoutguard-$tag-win-x64.zip" -OutFile $zip
-        $dir = "$env:RUNNER_TEMP/layoutguard"
+        $zip = "$env:RUNNER_TEMP/wtf-desktop-ui-audit.zip"
+        Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/releases/download/$tag/wtf-desktop-ui-audit-$tag-win-x64.zip" -OutFile $zip
+        $dir = "$env:RUNNER_TEMP/wtf-desktop-ui-audit"
         Expand-Archive -Path $zip -DestinationPath $dir -Force
-        $exeDir = (Get-ChildItem -Path $dir -Filter LayoutGuard.Cli.exe -Recurse | Select-Object -First 1).DirectoryName
+        $exeDir = (Get-ChildItem -Path $dir -Filter Wtf.DesktopUiAudit.Cli.exe -Recurse | Select-Object -First 1).DirectoryName
         Add-Content -Path $env:GITHUB_PATH -Value $exeDir
-        Write-Host "Installed layoutguard from $tag ($exeDir)"
+        Write-Host "Installed wtf-desktop-ui-audit from $tag ($exeDir)"
 
     - name: Build
       shell: pwsh
@@ -65,7 +65,7 @@ runs:
       id: check
       shell: pwsh
       continue-on-error: true
-      run: LayoutGuard.Cli.exe check "${{ inputs.target }}" --format sarif --output layoutguard-current.sarif
+      run: Wtf.DesktopUiAudit.Cli.exe check "${{ inputs.target }}" --format sarif --output wtf-desktop-ui-audit-current.sarif
 
     - name: Diff against baseline
       id: diff
@@ -78,8 +78,8 @@ runs:
           "added=" >> $env:GITHUB_OUTPUT
           exit 0
         }
-        $json = LayoutGuard.Cli.exe diff --against '${{ inputs.baseline }}' layoutguard-current.sarif --json | Out-String
-        $json | Set-Content -Path layoutguard-diff.json
+        $json = Wtf.DesktopUiAudit.Cli.exe diff --against '${{ inputs.baseline }}' wtf-desktop-ui-audit-current.sarif --json | Out-String
+        $json | Set-Content -Path wtf-desktop-ui-audit-diff.json
         $summary = $json | ConvertFrom-Json
         "added=$($summary.added)" >> $env:GITHUB_OUTPUT
         "removed=$($summary.removed)" >> $env:GITHUB_OUTPUT
@@ -93,16 +93,16 @@ runs:
         ADDED: ${{ steps.diff.outputs.added }}
         REMOVED: ${{ steps.diff.outputs.removed }}
       run: |
-        $marker = '<!-- layoutguard-bot -->'
-        $sarif = Get-Content layoutguard-current.sarif -Raw | ConvertFrom-Json
+        $marker = '<!-- wtf-desktop-ui-audit-bot -->'
+        $sarif = Get-Content wtf-desktop-ui-audit-current.sarif -Raw | ConvertFrom-Json
         $results = @($sarif.runs[0].results)
-        $body = "## LayoutGuard`n`n"
+        $body = "## wtf-desktop-ui-audit`n`n"
         if ($results.Count -eq 0) { $body += ":white_check_mark: No layout issues found.`n" }
         else { $body += "**$($results.Count)** layout issue(s) in this build." }
         if ($env:BASELINE -ne '' -and $env:ADDED -ne '') {
           $body += "`n`nvs baseline: **+$($env:ADDED)** new, **-$($env:REMOVED)** fixed"
           if ([int]$env:ADDED -gt 0) {
-            $added = (Get-Content layoutguard-diff.json -Raw | ConvertFrom-Json).addedIssues | Select-Object -First 20
+            $added = (Get-Content wtf-desktop-ui-audit-diff.json -Raw | ConvertFrom-Json).addedIssues | Select-Object -First 20
             foreach ($i in $added) { $body += "`n- ``$($i.ruleId)`` $($i.ruleName) @ $($i.control): $($i.detail)" }
           }
         } else {
@@ -110,7 +110,7 @@ runs:
         }
         $body += "`n`n$marker"
         $api = "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments"
-        $existing = Invoke-RestMethod "$api?per_page=100" | Where-Object { $_.body -like "*layoutguard-bot*" } | Select-Object -First 1
+        $existing = Invoke-RestMethod "$api?per_page=100" | Where-Object { $_.body -like "*wtf-desktop-ui-audit-bot*" } | Select-Object -First 1
         $payload = @{ body = $body } | ConvertTo-Json
         if ($existing) {
           Invoke-RestMethod -Method Patch "$api/$($existing.id)" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -Body $payload -ContentType 'application/json' | Out-Null
@@ -122,10 +122,10 @@ runs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: layoutguard-reports
+        name: wtf-desktop-ui-audit-reports
         path: |
-          layoutguard-current.sarif
-          layoutguard-diff.json
+          wtf-desktop-ui-audit-current.sarif
+          wtf-desktop-ui-audit-diff.json
         if-no-files-found: ignore
 
     - name: Regression gate

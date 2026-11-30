@@ -2,7 +2,7 @@
 .SYNOPSIS
   Find and benchmark vision-capable models on an OpenAI-compatible server
   (llama.cpp / Ollama /v1), then recommend the best speed+quality pick for
-  LayoutGuard's `--visual` layer.
+  Wtf.DesktopUiAudit's `--visual` layer.
 .DESCRIPTION
   1. GET /v1/models - list everything the server exposes.
   2. Probe each model with a tiny red image; models that name the color are vision-capable.
@@ -15,7 +15,7 @@
      Latency is the average of the benchmark calls. Score /4:
        structured JSON on both, broken issue detected, clean empty, stable across repeats.
   4. Print a table and recommend the fastest model with full quality.
-  Request shape mirrors src/LayoutGuard/VisualAnalysis/ExternalVisionBackend.cs.
+  Request shape mirrors src/Wtf.DesktopUiAudit/VisualAnalysis/ExternalVisionBackend.cs.
 .EXAMPLE
   powershell -File scripts/vision-bench.ps1
   powershell -File scripts/vision-bench.ps1 -BaseUrl http://127.0.0.1:11434 -Repeats 2 -ProbeAll

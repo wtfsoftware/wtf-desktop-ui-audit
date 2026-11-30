@@ -1,4 +1,4 @@
-# LayoutGuard → Ultimate Headless UI Testing Framework
+# wtf-desktop-ui-audit → Ultimate Headless UI Testing Framework
 
 ## Vision
 
@@ -126,7 +126,7 @@
 
 **Новые файлы:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 ├── Rules/
 │   ├── IRule.cs                  ← new: public interface
 │   ├── RuleContext.cs            ← new: context passed to rules
@@ -139,7 +139,7 @@ src/LayoutGuard/
 
 **Изменённые файлы:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 ├── LayoutChecker.cs              ← refactor: use RuleEngine
 ├── LayoutReport.cs               ← add alias: InspectionReport = LayoutReport
 ├── LayoutIssue.cs                ← add alias/interface implementation
@@ -280,7 +280,7 @@ public static class TouchTargetSize
 
 **Новые файлы:**
 ```
-src/LayoutGuard/Headless/Rules/
+src/Wtf.DesktopUiAudit/Headless/Rules/
 ├── TabOrderAlignmentRule.cs
 ├── EmptyAccessibleNameRule.cs
 ├── LowContrastColorRule.cs
@@ -295,7 +295,7 @@ src/LayoutGuard/Headless/Rules/
 
 **Новые утилиты:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 └── ColorContrast.cs
 └── TabOrder.cs
 └── TouchTargetSize.cs
@@ -458,20 +458,20 @@ public static class SnapshotTester
 
 ```bash
 # Capture baseline
-layoutguard snapshot capture MainForm.dll --baseline-dir .layoutguard/baselines
+wtf-desktop-ui-audit snapshot capture MainForm.dll --baseline-dir .layoutguard/baselines
 
 # Compare against baseline
-layoutguard snapshot compare MainForm.dll --baseline-dir .layoutguard/baselines --tolerance 0.02
+wtf-desktop-ui-audit snapshot compare MainForm.dll --baseline-dir .layoutguard/baselines --tolerance 0.02
 
 # Update baseline
-layoutguard snapshot update MainForm.dll --baseline-dir .layoutguard/baselines
+wtf-desktop-ui-audit snapshot update MainForm.dll --baseline-dir .layoutguard/baselines
 ```
 
 #### Реализация
 
 **Новые файлы:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 ├── ScreenshotCapture.cs        ← Graphics.CopyFromScreen alternative for headless
 ├── ImageDiff.cs                ← System.Drawing.Common pixel comparison
 ├── SnapshotTester.cs           ← Public API
@@ -480,8 +480,8 @@ src/LayoutGuard/
 
 **Изменения:**
 ```
-src/LayoutGuard/Reporters/HtmlReporter.cs  ← add diff visualization
-cli/LayoutGuard.Cli/Program.cs              ← add snapshot command
+src/Wtf.DesktopUiAudit/Reporters/HtmlReporter.cs  ← add diff visualization
+cli/Wtf.DesktopUiAudit.Cli/Program.cs              ← add snapshot command
 ```
 
 #### Сложность
@@ -523,7 +523,7 @@ public static byte[] RenderToBitmap(Control control)
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/your-username/LayoutGuard/main/schema.json",
+  "$schema": "https://raw.githubusercontent.com/wtfsoftware/wtf-desktop-ui-audit/main/schema.json",
   
   "version": "2.0",
   
@@ -627,7 +627,7 @@ public static byte[] RenderToBitmap(Control control)
 
 **Новые:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 ├── Config/
 │   ├── LintConfig.cs           ← root config model
 │   ├── RuleSeverityConfig.cs   ← per-rule severity
@@ -657,8 +657,8 @@ src/LayoutGuard/
 ```csharp
 public static class SarifReporter
 {
-    public static string Serialize(LayoutReport report, string toolName = "LayoutGuard");
-    public static void Save(LayoutReport report, string filePath, string toolName = "LayoutGuard");
+    public static string Serialize(LayoutReport report, string toolName = "wtf-desktop-ui-audit");
+    public static void Save(LayoutReport report, string filePath, string toolName = "wtf-desktop-ui-audit");
 }
 ```
 
@@ -672,7 +672,7 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
   "runs": [{
     "tool": {
       "driver": {
-        "name": "LayoutGuard",
+        "name": "wtf-desktop-ui-audit",
         "version": "2.0.0",
         "rules": [
           {
@@ -685,7 +685,7 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
         ]
       },
       "extensions": [{
-        "name": "LayoutGuard",
+        "name": "wtf-desktop-ui-audit",
         "version": "2.0.0"
       }]
     },
@@ -709,14 +709,14 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
 #### JUnit XML Reporter
 
 ```xml
-<testsuite name="LayoutGuard" tests="5" failures="2" errors="0">
-  <testcase name="MainForm_Check" classname="LayoutGuard" time="0.523">
+<testsuite name="wtf-desktop-ui-audit" tests="5" failures="2" errors="0">
+  <testcase name="MainForm_Check" classname="wtf-desktop-ui-audit" time="0.523">
     <failure message="L001: panel1 overlaps panel2">...</failure>
   </testcase>
-  <testcase name="SettingsForm_Check" classname="LayoutGuard" time="0.312">
+  <testcase name="SettingsForm_Check" classname="wtf-desktop-ui-audit" time="0.312">
     <failure message="L002: button1 clipped by panel1">...</failure>
   </testcase>
-  <testcase name="DashboardForm_Check" classname="LayoutGuard" time="0.445"/>
+  <testcase name="DashboardForm_Check" classname="wtf-desktop-ui-audit" time="0.445"/>
 </testsuite>
 ```
 
@@ -732,7 +732,7 @@ SARIF (Static Analysis Results Interchange Format) — стандарт Microsof
 
 **Новые:**
 ```
-src/LayoutGuard/Reporters/
+src/Wtf.DesktopUiAudit/Reporters/
 ├── SarifReporter.cs        ← new
 ├── JUnitXmlReporter.cs     ← new
 └── GitHubActionsReporter.cs ← new
@@ -797,7 +797,7 @@ public void MainForm_Layout_ShouldBeValid()
 
 **Новые файлы:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 ├── Testing/
 │   ├── LayoutAssertions.cs     ← MSTest extensions
 │   ├── LayoutExtensions.cs     ← NUnit extensions
@@ -806,7 +806,7 @@ src/LayoutGuard/
 
 **Изменения:**
 ```
-tests/LayoutGuard.Tests/
+tests/Wtf.DesktopUiAudit.Tests/
 └── FluentApiTests.cs           ← tests for fluent API
 ```
 
@@ -867,18 +867,18 @@ public class UnparentedWidthFixer : ICodeFixProvider
 
 ```bash
 # Roslyn-based autofix
-layoutguard fix src --roslyn --dry-run
-layoutguard fix src --roslyn --include-warnings
+wtf-desktop-ui-audit fix src --roslyn --dry-run
+wtf-desktop-ui-audit fix src --roslyn --include-warnings
 
 # Review changes
-layoutguard fix review <diff-file.patch>
+wtf-desktop-ui-audit fix review <diff-file.patch>
 ```
 
 #### Файлы
 
 **Новые:**
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 └── CodeFix/
     ├── CodeFixProvider.cs        ← interface + base
     ├── CodeFixEngine.cs          ← Roslyn engine
@@ -891,7 +891,7 @@ src/LayoutGuard/
 
 **Удалённое (deprecated → removed):**
 ```
-src/LayoutGuard/AutoFix/        ← removed, replaced by CodeFix/ (Roslyn AST)
+src/Wtf.DesktopUiAudit/AutoFix/        ← removed, replaced by CodeFix/ (Roslyn AST)
 ```
 
 **Оценка:** 4-5 дней
@@ -906,30 +906,30 @@ src/LayoutGuard/AutoFix/        ← removed, replaced by CodeFix/ (Roslyn AST)
 
 ```bash
 # New commands
-layoutguard doctor               # Diagnose environment, dependencies
-layoutguard rules                # List all rules with descriptions
-layoutguard profiles             # List available rule profiles
-layoutguard diff                 # Compare current run vs last run
-layoutguard trend                # Show trend over last N runs
-layoutguard schema               # Output JSON schema for config
-layoutguard snapshot capture     # Capture screenshot baseline
-layoutguard snapshot compare     # Compare against baseline
-layoutguard snapshot update      # Update baseline
+wtf-desktop-ui-audit doctor               # Diagnose environment, dependencies
+wtf-desktop-ui-audit rules                # List all rules with descriptions
+wtf-desktop-ui-audit profiles             # List available rule profiles
+wtf-desktop-ui-audit diff                 # Compare current run vs last run
+wtf-desktop-ui-audit trend                # Show trend over last N runs
+wtf-desktop-ui-audit schema               # Output JSON schema for config
+wtf-desktop-ui-audit snapshot capture     # Capture screenshot baseline
+wtf-desktop-ui-audit snapshot compare     # Compare against baseline
+wtf-desktop-ui-audit snapshot update      # Update baseline
 ```
 
 #### Улучшения UX
 
 ```bash
 # Interactive mode (TUI)
-layoutguard check app.dll --interactive
+wtf-desktop-ui-audit check app.dll --interactive
   # Показывает issues в стиле fzf/skim — фильтрация, навигация, подсветка
 
 # Watch mode (dev)
-layoutguard watch src/*.cs --interval 5000
+wtf-desktop-ui-audit watch src/*.cs --interval 5000
   # Перезапуск при изменении файлов, diff против предыдущего результата
 
 # Parallel mode (scan)
-layoutguard scan build/ --parallel 4
+wtf-desktop-ui-audit scan build/ --parallel 4
   # Проверка форм параллельно (N потоков)
 ```
 
@@ -937,8 +937,8 @@ layoutguard scan build/ --parallel 4
 
 **Изменения:**
 ```
-cli/LayoutGuard.Cli/Program.cs  ← extensive rewrite
-cli/LayoutGuard.Cli/            ← new commands
+cli/Wtf.DesktopUiAudit.Cli/Program.cs  ← extensive rewrite
+cli/Wtf.DesktopUiAudit.Cli/            ← new commands
 ```
 
 **Оценка:** 3-4 дня
@@ -979,8 +979,8 @@ jobs:
       
       - name: Layout check (SARIF)
         run: |
-          dotnet tool install -g LayoutGuard.Cli
-          layoutguard scan bin/Release/net8.0-windows/ \
+          dotnet tool install -g Wtf.DesktopUiAudit.Cli
+          wtf-desktop-ui-audit scan bin/Release/net8.0-windows/ \
             --format sarif \
             --report-file layout-results.sarif \
             --github-actions
@@ -993,7 +993,7 @@ jobs:
       
       - name: Check for regressions
         run: |
-          layoutguard diff --against .layoutguard/baseline.sarif
+          wtf-desktop-ui-audit diff --against .layoutguard/baseline.sarif
           # Fails if error count increased
 ```
 
@@ -1005,8 +1005,8 @@ layout-check:
   image: mcr.microsoft.com/dotnet/sdk:8.0
   script:
     - dotnet build -c Release
-    - dotnet tool install -g LayoutGuard.Cli
-    - layoutguard scan bin/Release/net8.0-windows/ --format sarif --report-file results.sarif
+    - dotnet tool install -g Wtf.DesktopUiAudit.Cli
+    - wtf-desktop-ui-audit scan bin/Release/net8.0-windows/ --format sarif --report-file results.sarif
   artifacts:
     reports:
       codequality: results.sarif
@@ -1023,8 +1023,8 @@ RUN dotnet build -c Release
 FROM mcr.microsoft.com/dotnet/runtime:8.0
 WORKDIR /app
 COPY --from=build /src/bin/Release/net8.0-windows/ .
-COPY --from=build /src/cli/LayoutGuard.Cli/bin/Release/net8.0/publish/ /usr/local/bin/
-ENTRYPOINT ["layoutguard", "scan", "."]
+COPY --from=build /src/cli/Wtf.DesktopUiAudit.Cli/bin/Release/net8.0/publish/ /usr/local/bin/
+ENTRYPOINT ["wtf-desktop-ui-audit", "scan", "."]
 ```
 
 #### Тренды
@@ -1051,7 +1051,7 @@ ENTRYPOINT ["layoutguard", "scan", "."]
 #### Архитектура — РЕАЛИЗОВАНО
 
 ```
-src/LayoutGuard.Wpf/
+src/Wtf.DesktopUiAudit.Wpf/
 ├── WpfInspector.cs          ✅ IInspector<Window>
 ├── WpfControlRect.cs        ✅ ControlSnapshot (WPF-specific)
 ├── WpfWalker.cs             ✅ Recursive walk of VisualTree
@@ -1237,10 +1237,10 @@ TESTS: 1187 all passing
 │                                                             │
 │  CLI Layer                                                  │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │ layoutguard check | scan | fix | report | init    │   │
-│  │ layoutguard snapshot capture | compare | update   │   │
-│  │ layoutguard diff | trend | rules | profiles       │   │
-│  │ layoutguard doctor | watch                        │   │
+│  │ wtf-desktop-ui-audit check | scan | fix | report | init    │   │
+│  │ wtf-desktop-ui-audit snapshot capture | compare | update   │   │
+│  │ wtf-desktop-ui-audit diff | trend | rules | profiles       │   │
+│  │ wtf-desktop-ui-audit doctor | watch                        │   │
 │  └─────────────────────────────────────────────────────┘   │
 │                                                             │
 │  Library Layer (NuGet)                                      │
@@ -1325,10 +1325,10 @@ TESTS: 1187 all passing
 
 ```bash
 # Old v1 config
-layoutguard init  # → .layoutguard.json (v1 format)
+wtf-desktop-ui-audit init  # → .layoutguard.json (v1 format)
 
 # Auto-migrate to v2
-layoutguard doctor  # detects v1 config, offers migration
+wtf-desktop-ui-audit doctor  # detects v1 config, offers migration
 
 # New v2 config
 {
@@ -1423,15 +1423,15 @@ layoutguard doctor  # detects v1 config, offers migration
 - [x] Проверить `Directory.Build.props`: `<CollectCoverage>true</CollectCoverage>`, `<CoverletOutputFormat>opencover</CoverletOutputFormat>`, `<CoverletOutput>./coverage/coverage.opencover.xml</CoverletOutput>`
 - [x] Проверить `coverlet.source MSTest` compatibility: `dotnet test` + `MSTest v3` + `coverlet.msbuild` — работают корректно
 - [x] Убедиться, что `coverage.opencover.xml` содержит `visitedSequencePoints > 0`
-- [x] Добавить `ExcludeByAttribute` и `ExcludeByFile` в `LayoutGuard.Tests.csproj`
-- [x] Coverage report генерируется в `tests/LayoutGuard.Tests/coverage/coverage.opencover.xml`
+- [x] Добавить `ExcludeByAttribute` и `ExcludeByFile` в `Wtf.DesktopUiAudit.Tests.csproj`
+- [x] Coverage report генерируется в `tests/Wtf.DesktopUiAudit.Tests/coverage/coverage.opencover.xml`
 - [x] Добавить `CoverletReportThreshold=50` для enforcement минимального покрытия
 - [x] Добавить `test.runsettings` с `<RunSettings><CodeCoverage><ModulePaths><exclude>...</exclude></ModulePaths></CodeCoverage></RunSettings>`
 
 #### Файлы
 | Файл | Описание |
 |------|----------|
-| `tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj` | Coverlet настройки |
+| `tests/Wtf.DesktopUiAudit.Tests/Wtf.DesktopUiAudit.Tests.csproj` | Coverlet настройки |
 
 **Оценка:** 0.5 дня
 **Статус:** ✅ DONE — CollectCoverage=true, threshold=50, все настройки в .csproj
@@ -1661,7 +1661,7 @@ public void Program_CheckCommand_OutputsReport()
 |---|----------|---------|--------|
 | P1 | Ноль коммитов в git | .gitignore + initial commit | ✅ |
 | P2 | Release-сборка заблокирована лицензией SixLabors ImageSharp 4.1.3 | Перевести `ColorAnalyzer` + `SnapshotTester` на System.Drawing, удалить пакет | ✅ |
-| P3 | CI сломан: триггеры на `main` (ветка `master`), тесты запускаются с `--no-build` без сборки тестового проекта, шаг SARIF зовёт несуществующую команду `layoutguard scan`, samples-fallback без `UseWindowsForms` | Переписать `ci.yml` | ✅ |
+| P3 | CI сломан: триггеры на `main` (ветка `master`), тесты запускаются с `--no-build` без сборки тестового проекта, шаг SARIF зовёт несуществующую команду `wtf-desktop-ui-audit scan`, samples-fallback без `UseWindowsForms` | Переписать `ci.yml` | ✅ |
 | P4 | Нет релизного конвейера; версия 1.0.0 «сожжена», CHANGELOG с датой `2025-xx-xx` | `publish.yml` по тегу + версия 1.1.0 | ✅ |
 
 ### 🟡 Качество инструмента
@@ -1678,7 +1678,7 @@ public void Program_CheckCommand_OutputsReport()
 
 | # | Проблема | Решение | Статус |
 |---|----------|---------|--------|
-| T1 | Тестовые проекты `LayoutGuard.Avalonia.Tests` / `Wpf.Tests` существуют, но не входят в прогоны | Запустить, починить, включить в CI | ✅ (7 WPF + 15 Avalonia, в slnx и ci.yml) |
+| T1 | Тестовые проекты `Wtf.DesktopUiAudit.Avalonia.Tests` / `Wpf.Tests` существуют, но не входят в прогоны | Запустить, починить, включить в CI | ✅ (7 WPF + 15 Avalonia, в slnx и ci.yml) |
 | T2 | Analyzers ~18% покрытия | Roslyn Verifier-тесты для WFL001–WFL005 | ✅ (компиляция-тесты pos/neg ×5; попутно исправлен мёртвый баг: цели присваиваний в object-initializer — `IdentifierNameSyntax` — не распознавались, анализаторы никогда не срабатывали на валидном коде; `SyntaxHelpers.TargetName/GetTypeName`) |
 | T3 | Нет сканирования CVE зависимостей | `dotnet list package --vulnerable` шаг в CI + Dependabot | ✅ |
 | T4 | Порог покрытия `total=50` маскирует пер-модульную деградацию | Вернуть per-module gate после T1/T2 | ⏳ (гейты в csproj добавлены, пороги финализируются по замерам) |
@@ -1721,7 +1721,7 @@ public void Program_CheckCommand_OutputsReport()
 
 Превращает инструмент в «встроенного ревьюера»: диф уже есть (`diff --against`), не хватает упаковки.
 
-- `action.yml` (composite, runs-on windows): checkout → build → `layoutguard check` → upload baseline артефактом → `diff` против baseline из последней merge-коммиты → комментарий к PR в стиле «+2 errors, -1 warning».
+- `action.yml` (composite, runs-on windows): checkout → build → `wtf-desktop-ui-audit check` → upload baseline артефактом → `diff` против baseline из последней merge-коммиты → комментарий к PR в стиле «+2 errors, -1 warning».
 - Baseline-кэш: GitHub cache по ключу `main`-коммита артефакта SARIF.
 - Дистрибутив внутри action: zip из GitHub Releases (T7 уже готов).
 
@@ -1729,7 +1729,7 @@ public void Program_CheckCommand_OutputsReport()
 
 ### F4: `init --tests` — генератор тестов 🟡 приоритет ④ — ✅ сделано (13e5a7f)
 
-- `layoutguard init --tests` скаффолдит `LayoutTests.cs` (по тесту на форму, `form.PassLayout()`), подхваченные из уже найденных форм + CI-workflow сниппет.
+- `wtf-desktop-ui-audit init --tests` скаффолдит `LayoutTests.cs` (по тесту на форму, `form.PassLayout()`), подхваченные из уже найденных форм + CI-workflow сниппет.
 - Чистый скаффолд кода поверх существующего LayoutExtensions — дёшево, резко снижает time-to-first-check.
 
 **Оценка:** 1 день.

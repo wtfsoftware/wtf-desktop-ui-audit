@@ -1,6 +1,6 @@
-# LayoutGuard
+# wtf-desktop-ui-audit
 
-[![Build, Test & Layout Check](https://github.com/your-username/LayoutGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/LayoutGuard/actions/workflows/ci.yml)
+[![Build, Test & Layout Check](https://github.com/wtfsoftware/wtf-desktop-ui-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/wtfsoftware/wtf-desktop-ui-audit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/8.0)
 
@@ -30,31 +30,31 @@ The CLI targets `net8.0-windows` (it hosts WinForms), so it is distributed as a
 self-contained build from GitHub Releases rather than a NuGet dotnet tool:
 
 ```bash
-# Option 1: download layoutguard-<version>-win-x64.zip from GitHub Releases,
+# Option 1: download wtf-desktop-ui-audit-<version>-win-x64.zip from GitHub Releases,
 # extract it and add the folder to PATH.
 
 # Option 2: build from source and run the CLI dll directly
-dotnet build cli/LayoutGuard.Cli
-dotnet cli/LayoutGuard.Cli/bin/Debug/net8.0-windows/LayoutGuard.Cli.dll check MyApp.dll
+dotnet build cli/Wtf.DesktopUiAudit.Cli
+dotnet cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Cli.dll check MyApp.dll
 ```
 
 ### Check a WinForms Assembly
 
 ```bash
-layoutguard check MyApp.dll
+wtf-desktop-ui-audit check MyApp.dll
 ```
 
 ### Check with SARIF Output (for CI code scanning)
 
 ```bash
-layoutguard check MyApp.dll --format sarif --output results.sarif
+wtf-desktop-ui-audit check MyApp.dll --format sarif --output results.sarif
 ```
 
 ### Auto-Fix Layout Issues (source files)
 
 ```bash
-layoutguard fix ./src --dry-run
-layoutguard fix Form1.cs
+wtf-desktop-ui-audit fix ./src --dry-run
+wtf-desktop-ui-audit fix Form1.cs
 ```
 
 Fixable mechanically: WFL001–WFL005, UX001 (TabIndex renumber among siblings),
@@ -65,8 +65,8 @@ as runtime z-order/tab order, not in source).
 ### Snapshot & Compare
 
 ```bash
-layoutguard snapshot capture MyForm MyApp.dll
-layoutguard snapshot compare MyForm MyApp.dll
+wtf-desktop-ui-audit snapshot capture MyForm MyApp.dll
+wtf-desktop-ui-audit snapshot compare MyForm MyApp.dll
 ```
 
 Baselines live in `.layoutguard/baselines` under the current directory. Every tab page is
@@ -75,15 +75,15 @@ captured too: `MyForm.png` plus `MyForm.<page>.png` per TabPage. Options:
 
 ### Every Tab, Every Render Variant
 
-`layoutguard check` sweeps all TabPages by default — controls are keyed per instance, so
+`wtf-desktop-ui-audit check` sweeps all TabPages by default — controls are keyed per instance, so
 same-named controls on different tabs don't collide. Add a render matrix and optional vision pass:
 
 ```bash
-layoutguard check MyApp.dll --dpi 96,120,144 --font-scale 1.0,1.5
-layoutguard check MyApp.dll --pseudo-locale --rtl
-layoutguard check MyApp.dll --visual
-layoutguard check MyApp.dll --profile ux            # UX conventions + a11y + layout
-layoutguard check MyApp.dll --fail-on error         # exit 1 only on errors (CI gate)
+wtf-desktop-ui-audit check MyApp.dll --dpi 96,120,144 --font-scale 1.0,1.5
+wtf-desktop-ui-audit check MyApp.dll --pseudo-locale --rtl
+wtf-desktop-ui-audit check MyApp.dll --visual
+wtf-desktop-ui-audit check MyApp.dll --profile ux            # UX conventions + a11y + layout
+wtf-desktop-ui-audit check MyApp.dll --fail-on error         # exit 1 only on errors (CI gate)
 ```
 
 `--fail-on any|warning|error` chooses which severities fail the run; the default (`any`) exits
@@ -104,7 +104,7 @@ llama.cpp `http://127.0.0.1:12345/v1/chat/completions` or Ollama `http://127.0.0
 ## Programmatic API
 
 ```csharp
-using LayoutGuard;
+using wtf-desktop-ui-audit;
 
 var report = await LayoutChecker.CheckAsync<MyForm>();
 
@@ -132,17 +132,17 @@ public class MyFormTests
 
 ## AI Agents (Agentic Coding)
 
-LayoutGuard plugs into coding agents (OpenCode, Hermes, Claude Code, Cursor):
+wtf-desktop-ui-audit plugs into coding agents (OpenCode, Hermes, Claude Code, Cursor):
 
 ```bash
-layoutguard init --agents
+wtf-desktop-ui-audit init --agents
 ```
 
-- Writes a managed `<!-- layoutguard:start --> … <!-- layoutguard:end -->` instructions
+- Writes a managed `<!-- wtf-desktop-ui-audit:start --> … <!-- wtf-desktop-ui-audit:end -->` instructions
   block into `AGENTS.md` (everything outside the markers is never touched);
 - installs the skill (`SKILL.md`, source: `skill/SKILL.md`, shipped with the CLI) into the
-  three known project-level skills directories — `.claude/skills/layoutguard/`,
-  `.opencode/skills/layoutguard/`, `.hermes/skills/layoutguard/`. Harnesses without skill
+  three known project-level skills directories — `.claude/skills/wtf-desktop-ui-audit/`,
+  `.opencode/skills/wtf-desktop-ui-audit/`, `.hermes/skills/wtf-desktop-ui-audit/`. Harnesses without skill
   support (Cursor, Codex) still read the AGENTS.md block — it is the universal layer.
 
 The block teaches the loop: build → `check --format summary` (scope with `--form` /
@@ -154,8 +154,8 @@ PNGs for multimodal review.
 ### MCP server
 
 ```bash
-layoutguard mcp        # stdio JSON-RPC server: check / fix / diff / rules / doctor tools
-layoutguard init --mcp # register it in .mcp.json (Claude Code standard; prints the
+wtf-desktop-ui-audit mcp        # stdio JSON-RPC server: check / fix / diff / rules / doctor tools
+wtf-desktop-ui-audit init --mcp # register it in .mcp.json (Claude Code standard; prints the
                        # command for OpenCode/Hermes configs)
 ```
 
@@ -215,11 +215,11 @@ powershell -File scripts/vision-bench.ps1 -BaseUrl http://127.0.0.1:12345
 
 | Project | Target | Package | Description |
 |---------|--------|---------|-------------|
-| `LayoutGuard` | `net8.0-windows` | `LayoutGuard` | Core library: headless checker, rules, reporters, CodeFix |
-| `LayoutGuard.Analyzers` | `netstandard2.0` | `LayoutGuard.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
-| `LayoutGuard.Wpf` | `net8.0-windows` | `LayoutGuard.Wpf` | WPF inspector and layout rules |
-| `LayoutGuard.Avalonia` | `net8.0-windows` | `LayoutGuard.Avalonia` | Avalonia inspector and layout rules |
-| `LayoutGuard.Cli` | `net8.0-windows` | `LayoutGuard.Cli` | CLI tool (`layoutguard`); not packable as a dotnet tool — distributed via GitHub Releases |
+| `wtf-desktop-ui-audit` | `net8.0-windows` | `wtf-desktop-ui-audit` | Core library: headless checker, rules, reporters, CodeFix |
+| `Wtf.DesktopUiAudit.Analyzers` | `netstandard2.0` | `Wtf.DesktopUiAudit.Analyzers` | Roslyn analyzers (WFL001–WFL005) |
+| `Wtf.DesktopUiAudit.Wpf` | `net8.0-windows` | `Wtf.DesktopUiAudit.Wpf` | WPF inspector and layout rules |
+| `Wtf.DesktopUiAudit.Avalonia` | `net8.0-windows` | `Wtf.DesktopUiAudit.Avalonia` | Avalonia inspector and layout rules |
+| `Wtf.DesktopUiAudit.Cli` | `net8.0-windows` | `Wtf.DesktopUiAudit.Cli` | CLI tool (`wtf-desktop-ui-audit`); not packable as a dotnet tool — distributed via GitHub Releases |
 
 ## Rule Reference
 
@@ -286,14 +286,14 @@ checks, and posts/updates a PR comment comparing against a baseline — only **n
 
 ```yaml
 jobs:
-  layoutguard:
+  wtf-desktop-ui-audit:
     runs-on: windows-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - uses: your-org/layoutguard@v1        # this repository
+      - uses: your-org/wtf-desktop-ui-audit@v1        # this repository
         with:
           target: ./bin/Release/net8.0-windows/MyApp.dll
           build-command: dotnet build -c Release
@@ -304,7 +304,7 @@ jobs:
 
 ```yaml
 - name: Run layout check
-  run: layoutguard check ./build/MyApp.dll --format sarif --output layout-results.sarif
+  run: wtf-desktop-ui-audit check ./build/MyApp.dll --format sarif --output layout-results.sarif
 
 - name: Upload SARIF
   uses: github/codeql-action/upload-sarif@v3
@@ -312,14 +312,14 @@ jobs:
     sarif_file: layout-results.sarif
 
 - name: Fail on regressions
-  run: layoutguard diff --against .layoutguard/baseline.sarif layout-results.sarif
+  run: wtf-desktop-ui-audit diff --against .layoutguard/baseline.sarif layout-results.sarif
 ```
 
 `--format github-actions` prints `::error::`/`::warning::` annotations inline instead (write them to
 `$GITHUB_STEP_SUMMARY` with `--output`); `--format gitlab` writes a `gl-code-quality-report.json`.
 
 > AI-assistant users: an agent skill for this framework ships at
-> [`skills/layoutguard/SKILL.md`](skills/layoutguard/SKILL.md) — copy it
+> [`skills/wtf-desktop-ui-audit/SKILL.md`](skills/wtf-desktop-ui-audit/SKILL.md) — copy it
 > into your agent's skills directory (`~/.claude/skills/`, `~/.opencode/skills/`, …).
 
 ### Docker (Windows containers)
@@ -328,8 +328,8 @@ Layout checking instantiates real WinForms controls, so the image is a Windows
 container — build it with Docker Desktop in Windows-containers mode:
 
 ```bash
-docker build -t layoutguard .
-docker run --rm -v C:\path\to\app:C:\app layoutguard check C:\app\MyApp.dll --format json
+docker build -t wtf-desktop-ui-audit .
+docker run --rm -v C:\path\to\app:C:\app wtf-desktop-ui-audit check C:\app\MyApp.dll --format json
 ```
 
 ## Code Coverage
@@ -338,7 +338,7 @@ docker run --rm -v C:\path\to\app:C:\app layoutguard check C:\app\MyApp.dll --fo
 dotnet test --collect:"XPlat Code Coverage"
 ```
 
-Coverage reports are generated in `tests/LayoutGuard.Tests/coverage/`.
+Coverage reports are generated in `tests/Wtf.DesktopUiAudit.Tests/coverage/`.
 
 ## License
 
@@ -349,8 +349,8 @@ MIT — See [LICENSE](LICENSE) for details.
 1. Fork the repository
 2. Create a feature branch
 3. Add tests for new rules/features
-4. Run `dotnet build LayoutGuard.slnx` and
-   `dotnet test tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj`
+4. Run `dotnet build Wtf.DesktopUiAudit.slnx` and
+   `dotnet test tests/Wtf.DesktopUiAudit.Tests/Wtf.DesktopUiAudit.Tests.csproj`
 5. Submit a pull request
 
 ## Roadmap

@@ -396,7 +396,7 @@ public void UnparentedWidthAnalyzer_Detects_WidthWithoutParent()
 4. **FixedSizeInFlowAnalyzer** — Width inside FlowLayoutPanel → diagnostic
 5. **ManualLocationInFlowAnalyzer** — Location inside FlowLayoutPanel → diagnostic
 
-**Файл:** `tests/LayoutGuard.Tests/AnalyzerIntegrationTests.cs`
+**Файл:** `tests/Wtf.DesktopUiAudit.Tests/AnalyzerIntegrationTests.cs`
 
 ---
 

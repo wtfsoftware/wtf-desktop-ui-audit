@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Wtf.DesktopUiAudit</RootNamespace>
+    <Version>1.2.0</Version>
+    <PackageId>Wtf.DesktopUiAudit.Avalonia</PackageId>
+    <Title>Wtf.DesktopUiAudit - Avalonia</Title>
+    <Description>Avalonia inspector and layout rules for the Wtf.DesktopUiAudit headless UI testing framework. Extends layout validation to Avalonia applications.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/your-username/Wtf.DesktopUiAudit</PackageProjectUrl>
+    <PackageTags>winforms;avalonia;layout;testing;inspect;dotnet;ui</PackageTags>
+    <Summary>Avalonia inspector for the Wtf.DesktopUiAudit headless UI testing framework</Summary>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Wtf.DesktopUiAudit\Wtf.DesktopUiAudit.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.1" />
+  </ItemGroup>
+</Project>

@@ -1,13 +1,13 @@
 ---
-name: layoutguard
-description: Use when checking WinForms (or WPF XAML) layouts for overlaps, clipping, gaps, accessibility, UX conventions, or visual regressions with the LayoutGuard framework or layoutguard CLI — running check/fix/diff in a code-edit loop, wiring CI gates, or when commands like layoutguard check don't exist or fail.
+name: wtf-desktop-ui-audit
+description: Use when checking WinForms (or WPF XAML) layouts for overlaps, clipping, gaps, accessibility, UX conventions, or visual regressions with the wtf-desktop-ui-audit framework or wtf-desktop-ui-audit CLI — running check/fix/diff in a code-edit loop, wiring CI gates, or when commands like wtf-desktop-ui-audit check don't exist or fail.
 ---
 
-# LayoutGuard
+# wtf-desktop-ui-audit
 
-LayoutGuard validates WinForms layout at runtime (it instantiates real Forms headlessly),
+wtf-desktop-ui-audit validates WinForms layout at runtime (it instantiates real Forms headlessly),
 WPF XAML statically, and optionally pixels (`--visual`). It ships as a .NET library,
-Roslyn analyzers (build-time WFL001–WFL005), and the `layoutguard` CLI.
+Roslyn analyzers (build-time WFL001–WFL005), and the `wtf-desktop-ui-audit` CLI.
 
 ## When to use
 
@@ -21,41 +21,41 @@ runtime checks need a DLL with public Forms and parameterless ctors or a
 
 ## Locate the CLI
 
-`layoutguard` comes from GitHub Releases (not a dotnet tool). Try `layoutguard` on PATH;
-else look for `LayoutGuard.Cli.exe` under the repo's `cli/LayoutGuard.Cli/bin/*/net8.0-windows/`
+`wtf-desktop-ui-audit` comes from GitHub Releases (not a dotnet tool). Try `wtf-desktop-ui-audit` on PATH;
+else look for `Wtf.DesktopUiAudit.Cli.exe` under the repo's `cli/Wtf.DesktopUiAudit.Cli/bin/*/net8.0-windows/`
 or a `tools/` folder. If missing, tell the human to install it — do not build the world.
 
 ## The loop
 
 ```bash
-layoutguard check <app.dll> --format summary              # quick, grouped by rule
-layoutguard check <app.dll> --form Login,Settings         # scope to changed forms
-layoutguard check <app.dll> --changed                     # forms touched in git diff
-layoutguard check <app.dll> --profile layout --fail-on error   # geometry only, error gate
-layoutguard check <app.dll> --format json --output report.json # machine-readable
-layoutguard check-wpf <window.xaml> --format summary      # WPF XAML (x:Class/handlers stripped automatically)
-layoutguard check <app.dll> --baseline .layoutguard/baseline.json  # gate: exit 1 only on ADDED issues (first run captures)
-layoutguard check <app.dll> --baseline .layoutguard/baseline.json --update-baseline # re-take after fixes; show the diff first
-layoutguard diff <baseline.json> <report.json>            # standalone two-file diff (exit 1 on regressions)
-layoutguard fix <file.cs|dir> --dry-run                   # preview mechanical fixes
-layoutguard fix <file.cs|dir>                             # apply (show the human the diff first)
+wtf-desktop-ui-audit check <app.dll> --format summary              # quick, grouped by rule
+wtf-desktop-ui-audit check <app.dll> --form Login,Settings         # scope to changed forms
+wtf-desktop-ui-audit check <app.dll> --changed                     # forms touched in git diff
+wtf-desktop-ui-audit check <app.dll> --profile layout --fail-on error   # geometry only, error gate
+wtf-desktop-ui-audit check <app.dll> --format json --output report.json # machine-readable
+wtf-desktop-ui-audit check-wpf <window.xaml> --format summary      # WPF XAML (x:Class/handlers stripped automatically)
+wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json  # gate: exit 1 only on ADDED issues (first run captures)
+wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json --update-baseline # re-take after fixes; show the diff first
+wtf-desktop-ui-audit diff <baseline.json> <report.json>            # standalone two-file diff (exit 1 on regressions)
+wtf-desktop-ui-audit fix <file.cs|dir> --dry-run                   # preview mechanical fixes
+wtf-desktop-ui-audit fix <file.cs|dir>                             # apply (show the human the diff first)
 ```
 
 - Exit codes: 0 clean/gate passed, 1 issues or usage error. `--fail-on error` keeps CI
   green over warnings; default fails on any issue.
 - Profiles: `strict`, `relaxed`, `a11y`, `performance`, `layout-only`, `ux`; named profiles
   in `.layoutguard.json`.
-- `layoutguard rules` — all rule IDs with descriptions (the prescription source);
-  `layoutguard doctor` — environment problems; `layoutguard schema` — config schema URL.
+- `wtf-desktop-ui-audit rules` — all rule IDs with descriptions (the prescription source);
+  `wtf-desktop-ui-audit doctor` — environment problems; `wtf-desktop-ui-audit schema` — config schema URL.
 
 ## Render matrix and pixels
 
 ```bash
-layoutguard check app.dll --dpi 96,120,144 --pseudo-locale   # scaling + localization overflow
-layoutguard check app.dll --screenshot shots/                # PNGs for visual review
-layoutguard check app.dll --visual                           # OCR/pixel pass (needs "visual" in .layoutguard.json)
-layoutguard snapshot capture MainForm app.dll                # pixel baselines (.layoutguard/baselines)
-layoutguard snapshot compare MainForm app.dll --tolerance 0.01
+wtf-desktop-ui-audit check app.dll --dpi 96,120,144 --pseudo-locale   # scaling + localization overflow
+wtf-desktop-ui-audit check app.dll --screenshot shots/                # PNGs for visual review
+wtf-desktop-ui-audit check app.dll --visual                           # OCR/pixel pass (needs "visual" in .layoutguard.json)
+wtf-desktop-ui-audit snapshot capture MainForm app.dll                # pixel baselines (.layoutguard/baselines)
+wtf-desktop-ui-audit snapshot compare MainForm app.dll --tolerance 0.01
 ```
 
 `--screenshot` PNGs are readable by multimodal agents — look at them when geometry rules

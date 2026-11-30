@@ -1,6 +1,6 @@
-# Parse coverage.opencover.xml to find low-coverage files in LayoutGuard.dll
+# Parse coverage.opencover.xml to find low-coverage files in Wtf.DesktopUiAudit.dll
 $doc = New-Object System.Xml.XmlDocument
-$doc.Load("tests/LayoutGuard.Tests/coverage/coverage.opencover.xml")
+$doc.Load("tests/Wtf.DesktopUiAudit.Tests/coverage/coverage.opencover.xml")
 
 $ns = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
 $ns.AddNamespace("ns", $doc.DocumentElement.NamespaceURI)
@@ -9,7 +9,7 @@ $files = @{}
 $doc.SelectNodes("//ns:File", $ns) | ForEach-Object {
     $uid = $_.getAttribute("uid")
     $path = $_.getAttribute("fullPath")
-    if ($path -match "src\\LayoutGuard\\") {
+    if ($path -match "src\\Wtf.DesktopUiAudit\\") {
         $files[$uid] = @{ Path = $path; Name = [System.IO.Path]::GetFileName($path) }
     }
 }

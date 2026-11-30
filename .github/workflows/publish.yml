@@ -22,20 +22,20 @@ jobs:
         # .slnx needs SDK 9.0.200+; 8.0 runtime for the tests
 
       - name: Restore
-        run: dotnet restore LayoutGuard.slnx
+        run: dotnet restore Wtf.DesktopUiAudit.slnx
 
       - name: Build (Release)
-        run: dotnet build LayoutGuard.slnx -c Release --no-restore
+        run: dotnet build Wtf.DesktopUiAudit.slnx -c Release --no-restore
 
       - name: Test
-        run: dotnet test tests/LayoutGuard.Tests/LayoutGuard.Tests.csproj -c Release --no-build
+        run: dotnet test tests/Wtf.DesktopUiAudit.Tests/Wtf.DesktopUiAudit.Tests.csproj -c Release --no-build
 
       - name: Pack
         run: |
-          dotnet pack src/LayoutGuard/LayoutGuard.csproj -c Release -o ./nupkg --no-build
-          dotnet pack src/LayoutGuard.Analyzers/LayoutGuard.Analyzers.csproj -c Release -o ./nupkg --no-build
-          dotnet pack src/LayoutGuard.Wpf/LayoutGuard.Wpf.csproj -c Release -o ./nupkg --no-build
-          dotnet pack src/LayoutGuard.Avalonia/LayoutGuard.Avalonia.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/Wtf.DesktopUiAudit/Wtf.DesktopUiAudit.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/Wtf.DesktopUiAudit.Analyzers/Wtf.DesktopUiAudit.Analyzers.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/Wtf.DesktopUiAudit.Wpf/Wtf.DesktopUiAudit.Wpf.csproj -c Release -o ./nupkg --no-build
+          dotnet pack src/Wtf.DesktopUiAudit.Avalonia/Wtf.DesktopUiAudit.Avalonia.csproj -c Release -o ./nupkg --no-build
 
       - name: Push to NuGet
         run: dotnet nuget push "./nupkg/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

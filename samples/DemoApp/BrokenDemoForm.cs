@@ -1,7 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace LayoutGuard.Samples.DemoApp;
+namespace Wtf.DesktopUiAudit.Samples.DemoApp;
 
 /// <summary>
 /// Demo form with deliberately broken layout for testing the inspector.

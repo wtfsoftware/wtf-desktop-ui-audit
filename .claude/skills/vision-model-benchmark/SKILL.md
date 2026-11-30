@@ -1,6 +1,6 @@
 ---
 name: vision-model-benchmark
-description: "Use when the user wants to find, test, or pick a vision-capable LLM for LayoutGuard's --visual layer, benchmark vision models on a llama.cpp/Ollama server, or asks which vision model is fastest/most accurate. Examples: \"Which vision model should I use?\", \"Test the models on my server\", \"Benchmark --visual\"."
+description: "Use when the user wants to find, test, or pick a vision-capable LLM for wtf-desktop-ui-audit's --visual layer, benchmark vision models on a llama.cpp/Ollama server, or asks which vision model is fastest/most accurate. Examples: \"Which vision model should I use?\", \"Test the models on my server\", \"Benchmark --visual\"."
 ---
 
 # Vision Model Benchmark
@@ -49,6 +49,6 @@ remember the layer's findings are quarantined final-pass leads, never hard error
 ## Regenerating fixtures
 
 ```powershell
-cli/LayoutGuard.Cli/bin/Debug/net8.0-windows/LayoutGuard.Cli.exe snapshot capture BrokenFormForTests tests/LayoutGuard.Tests/bin/Debug/net8.0-windows/LayoutGuard.Tests.dll --baseline-dir <tmp>
+cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Cli.exe snapshot capture BrokenFormForTests tests/Wtf.DesktopUiAudit.Tests/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Tests.dll --baseline-dir <tmp>
 # then copy <tmp>/.layoutguard/baselines/{BrokenFormForTests,GoodForm}.png to scripts/vision-bench/fixtures/
 ```

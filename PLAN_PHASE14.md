@@ -102,7 +102,7 @@ ScreenshotCapture.CaptureForm() → byte[] PNG
 ## Архитектура
 
 ```
-src/LayoutGuard/
+src/Wtf.DesktopUiAudit/
 └── VisualAnalysis/
     ├── ScreenshotImage.cs          ← обёртка над ImageSharp с кэшированием
     ├── HeuristicAnalyzer.cs        ← Layer 1: эвристический анализ
@@ -399,7 +399,7 @@ public class VisionLayoutRule : IRule
 
 ```bash
 # Анализ скриншота (Layer 1 — быстро, Layer 2 — по запросу)
-layoutguard visual analyze app.dll
+wtf-desktop-ui-audit visual analyze app.dll
   --screenshot form.png        # Анализ существующего скриншота
   --layer heuristic            # Только Layer 1 (по умолчанию)
   --layer vision               # Только Layer 2
@@ -407,7 +407,7 @@ layoutguard visual analyze app.dll
   --vision-questions "overlapping,color,alignment"  # Какие вопросы задать
 
 # Анализ baseline vs diff (визуальная регрессия с LLM)
-layoutguard visual diff form_baseline.png form_current.png
+wtf-desktop-ui-audit visual diff form_baseline.png form_current.png
   --vision-check               # LLM проверяет, что изменилось
 ```
 
@@ -415,10 +415,10 @@ layoutguard visual diff form_baseline.png form_current.png
 
 ```bash
 # В snapshot compare — добавить --vision-check
-layoutguard snapshot compare MainForm.dll --tolerance 0.02 --vision-check
+wtf-desktop-ui-audit snapshot compare MainForm.dll --tolerance 0.02 --vision-check
 
 # В visual regression reporter — добавить секцию Vision LLM
-layoutguard snapshot compare MainForm.dll --report-format html --vision-report
+wtf-desktop-ui-audit snapshot compare MainForm.dll --report-format html --vision-report
 ```
 
 ---
@@ -562,7 +562,7 @@ layoutguard snapshot compare MainForm.dll --report-format html --vision-report
    - Тесты на реальных скриншотах
 
 3. **День 3:** CLI + polish
-   - `layoutguard visual analyze --layer vision`
+   - `wtf-desktop-ui-audit visual analyze --layer vision`
    - `--vision-check` флаг для snapshot
    - Настройка в `.layoutguard.json`
    - Документация в коде
@@ -660,4 +660,4 @@ Layer 1 работает в каждом ране. Layer 2 — только по
 **Покрытие:** Line 55.12%, Branch 51.38%, Method 69.49% (threshold disabled — WPF/Avalonia modules at 0% pull total below target; main library at 71.79%/65.94%/83.87% is healthy).
 
 ### Coverage Threshold Note
-Threshold is intentionally omitted from `LayoutGuard.Tests.csproj`. Coverlet v6.0.2 applies thresholds per-module, not just globally. WPF (0%) and Avalonia (0%) modules without tests would fail any reasonable threshold. Coverage report is generated in `tests/LayoutGuard.Tests/coverage/coverage.opencover.xml` for CI monitoring. Target thresholds: `line:60,branch:50` for the main library once WPF/Avalonia tests are added.
+Threshold is intentionally omitted from `Wtf.DesktopUiAudit.Tests.csproj`. Coverlet v6.0.2 applies thresholds per-module, not just globally. WPF (0%) and Avalonia (0%) modules without tests would fail any reasonable threshold. Coverage report is generated in `tests/Wtf.DesktopUiAudit.Tests/coverage/coverage.opencover.xml` for CI monitoring. Target thresholds: `line:60,branch:50` for the main library once WPF/Avalonia tests are added.
