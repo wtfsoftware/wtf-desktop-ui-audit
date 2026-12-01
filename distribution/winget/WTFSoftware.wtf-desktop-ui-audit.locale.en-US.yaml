@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
-PackageIdentifier: WtfSoftware.wtf-desktop-ui-audit
+PackageIdentifier: WTFSoftware.wtf-desktop-ui-audit
 PackageVersion: 2.1.2
 PackageLocale: en-US
 Publisher: WTF Software
@@ -11,6 +11,8 @@ License: MIT
 LicenseUrl: https://github.com/wtfsoftware/wtf-desktop-ui-audit/blob/master/LICENSE
 ShortDescription: Headless layout, accessibility and visual-regression checker for WinForms, WPF and Avalonia.
 Description: wtf-desktop-ui-audit validates WinForms, WPF and Avalonia UIs headlessly on CI agents - no monitor or remote desktop required. It detects overlapping and clipped controls, layout gaps, WCAG 2.2 accessibility issues, UX convention violations and visual regressions, fixes mechanical issues through Roslyn CodeFix, and gates builds with baselines, SARIF/JUnit/GitHub-Actions reports and an agent-readable JSON contract.
+Commands:
+  - wtf-desktop-ui-audit
 Tags:
   - layout
   - accessibility
