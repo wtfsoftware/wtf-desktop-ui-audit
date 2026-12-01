@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: WtfSoftware.wtf-desktop-ui-audit
-PackageVersion: 2.1.0
+PackageVersion: 2.1.1
 InstallerLocale: en-US
 Platform:
   - Windows.Desktop
@@ -8,12 +8,12 @@ MinimumOSVersion: 10.0.0.0
 InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
-  - RelativeFilePath: Wtf.DesktopUiAudit.Cli.exe
+  - RelativeFilePath: wtf-desktop-ui-audit.exe
     PortableCommandAlias: wtf-desktop-ui-audit
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/wtfsoftware/wtf-desktop-ui-audit/releases/download/v2.1.0/wtf-desktop-ui-audit-v2.1.0-win-x64.zip
-    InstallerSha256: AE54A42C74A0A6A9A9E21F0E5C4CCA82A59A96FE4CFAC4E773ADC4D85BD1B934
+    InstallerUrl: https://github.com/wtfsoftware/wtf-desktop-ui-audit/releases/download/v2.1.1/wtf-desktop-ui-audit-v2.1.1-win-x64.zip
+    InstallerSha256: 0870A5A7F6E5B2F41BA41BFF09BD16530367E1093D7359BFD2264A9D0A7FD63A
 UpgradeBehavior: uninstallPrevious
 Commands:
   - wtf-desktop-ui-audit
