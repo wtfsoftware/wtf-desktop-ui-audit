@@ -1,0 +1,10 @@
+{
+  "stryker-config": {
+    "mutate": [
+      "**/Contract/AgentContract.cs",
+      "**/UnifiedDiff.cs"
+    ],
+    "reporters": ["progress", "json"],
+    "thresholds": { "high": 80, "low": 60 }
+  }
+}

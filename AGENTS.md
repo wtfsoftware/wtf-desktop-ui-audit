@@ -36,6 +36,10 @@ dotnet tool install -g --add-source ./src/Wtf.DesktopUiAudit/bin/Release ./src/W
 
 # Run tests
 dotnet test tests/Wtf.DesktopUiAudit.Tests/Wtf.DesktopUiAudit.Tests.csproj
+
+# Mutation gate (scoped to the agent-contract core; thresholds high 80 / low 60 in stryker-config.json)
+dotnet tool restore
+dotnet stryker
 ```
 
 The repo relies on `dotnet build` only — no separate lint/typecheck/formatter config.

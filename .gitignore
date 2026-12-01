@@ -31,3 +31,7 @@ nupkg/
 # harness-local dirs (skill files under .claude/skills stay tracked)
 .opencode/
 .hermes/
+
+# Stryker.NET mutation gate
+.stryker-tmp/
+reports/
