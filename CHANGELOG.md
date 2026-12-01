@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-01
+
+### Changed
+- **CLI binary renamed** to `wtf-desktop-ui-audit.exe`/`.dll` (`<AssemblyName>`), matching the
+  command name in PATH, the winget alias and the `ToolInfo.Name` brand. The namespace
+  (`Wtf.DesktopUiAudit.Cli`), package id and project layout are unchanged. Composite action,
+  CI, Dockerfile, README and skills updated; the action's install step still finds the old
+  exe name for pins on pre-2.1.1 releases.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added

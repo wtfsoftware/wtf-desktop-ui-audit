@@ -36,7 +36,7 @@ self-contained build from GitHub Releases rather than a NuGet dotnet tool:
 
 # Option 2: build from source and run the CLI dll directly
 dotnet build cli/Wtf.DesktopUiAudit.Cli
-dotnet cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Cli.dll check MyApp.dll
+dotnet cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/wtf-desktop-ui-audit.dll check MyApp.dll
 ```
 
 ### Check a WinForms Assembly

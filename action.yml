@@ -53,7 +53,8 @@ runs:
         Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/releases/download/$tag/wtf-desktop-ui-audit-$tag-win-x64.zip" -OutFile $zip
         $dir = "$env:RUNNER_TEMP/wtf-desktop-ui-audit"
         Expand-Archive -Path $zip -DestinationPath $dir -Force
-        $exeDir = (Get-ChildItem -Path $dir -Filter Wtf.DesktopUiAudit.Cli.exe -Recurse | Select-Object -First 1).DirectoryName
+        # renamed to wtf-desktop-ui-audit.exe in 2.1.1; the old name covers pins on older releases
+        $exeDir = (Get-ChildItem -Path $dir -Include wtf-desktop-ui-audit.exe,Wtf.DesktopUiAudit.Cli.exe -Recurse | Select-Object -First 1).DirectoryName
         Add-Content -Path $env:GITHUB_PATH -Value $exeDir
         Write-Host "Installed wtf-desktop-ui-audit from $tag ($exeDir)"
 
@@ -65,7 +66,7 @@ runs:
       id: check
       shell: pwsh
       continue-on-error: true
-      run: Wtf.DesktopUiAudit.Cli.exe check "${{ inputs.target }}" --format sarif --output wtf-desktop-ui-audit-current.sarif
+      run: wtf-desktop-ui-audit.exe check "${{ inputs.target }}" --format sarif --output wtf-desktop-ui-audit-current.sarif
 
     - name: Diff against baseline
       id: diff
@@ -78,7 +79,7 @@ runs:
           "added=" >> $env:GITHUB_OUTPUT
           exit 0
         }
-        $json = Wtf.DesktopUiAudit.Cli.exe diff --against '${{ inputs.baseline }}' wtf-desktop-ui-audit-current.sarif --json | Out-String
+        $json = wtf-desktop-ui-audit.exe diff --against '${{ inputs.baseline }}' wtf-desktop-ui-audit-current.sarif --json | Out-String
         $json | Set-Content -Path wtf-desktop-ui-audit-diff.json
         $summary = $json | ConvertFrom-Json
         "added=$($summary.added)" >> $env:GITHUB_OUTPUT

@@ -49,6 +49,6 @@ remember the layer's findings are quarantined final-pass leads, never hard error
 ## Regenerating fixtures
 
 ```powershell
-cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Cli.exe snapshot capture BrokenFormForTests tests/Wtf.DesktopUiAudit.Tests/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Tests.dll --baseline-dir <tmp>
+cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/wtf-desktop-ui-audit.exe snapshot capture BrokenFormForTests tests/Wtf.DesktopUiAudit.Tests/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Tests.dll --baseline-dir <tmp>
 # then copy <tmp>/.layoutguard/baselines/{BrokenFormForTests,GoodForm}.png to scripts/vision-bench/fixtures/
 ```

@@ -80,7 +80,7 @@ jobs:
       - name: Run layout check (SARIF)
         run: |
           $dll = (Get-ChildItem ./build/output/BrokenSample.dll).FullName
-          dotnet cli/Wtf.DesktopUiAudit.Cli/bin/Release/net8.0-windows/Wtf.DesktopUiAudit.Cli.dll check $dll --format sarif --output layout-results.sarif
+          dotnet cli/Wtf.DesktopUiAudit.Cli/bin/Release/net8.0-windows/wtf-desktop-ui-audit.dll check $dll --format sarif --output layout-results.sarif
           # exit 1 means issues found (expected for the sample) — the SARIF file is what matters
           exit 0
         continue-on-error: true

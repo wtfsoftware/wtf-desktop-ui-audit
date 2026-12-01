@@ -7,7 +7,7 @@
     <OutputType>Library</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Wtf.DesktopUiAudit</RootNamespace>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <PackageId>Wtf.DesktopUiAudit</PackageId>
     <Title>Wtf.DesktopUiAudit</Title>
     <Description>Automated layout validation for WinForms applications. Headless checker, Roslyn analyzers, and CLI tool.</Description>

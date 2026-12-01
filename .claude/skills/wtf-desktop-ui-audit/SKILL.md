@@ -22,7 +22,7 @@ runtime checks need a DLL with public Forms and parameterless ctors or a
 ## Locate the CLI
 
 `wtf-desktop-ui-audit` comes from GitHub Releases (not a dotnet tool). Try `wtf-desktop-ui-audit` on PATH;
-else look for `Wtf.DesktopUiAudit.Cli.exe` under the repo's `cli/Wtf.DesktopUiAudit.Cli/bin/*/net8.0-windows/`
+else look for `wtf-desktop-ui-audit.exe` (2.1.1+; older releases: `Wtf.DesktopUiAudit.Cli.exe`) under the repo's `cli/Wtf.DesktopUiAudit.Cli/bin/*/net8.0-windows/`
 or a `tools/` folder. If missing, tell the human to install it — do not build the world.
 
 ## The loop

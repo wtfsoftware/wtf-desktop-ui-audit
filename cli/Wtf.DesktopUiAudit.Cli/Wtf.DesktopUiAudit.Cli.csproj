@@ -2,13 +2,15 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- Published binary matches the command name; namespace stays Wtf.DesktopUiAudit.Cli. -->
+    <AssemblyName>wtf-desktop-ui-audit</AssemblyName>
     <TargetFramework>net8.0-windows</TargetFramework>
     <LangVersion>12</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageType>DotTool</PackageType>
     <PackageId>Wtf.DesktopUiAudit.Cli</PackageId>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <Title>Wtf.DesktopUiAudit CLI</Title>
     <Description>CLI tool for WinForms layout validation. Check, fix, and report layout issues.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

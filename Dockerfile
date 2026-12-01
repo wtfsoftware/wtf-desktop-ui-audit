@@ -13,4 +13,4 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2022
 WORKDIR C:\src
 COPY . .
 RUN dotnet publish cli\Wtf.DesktopUiAudit.Cli\Wtf.DesktopUiAudit.Cli.csproj -c Release -o C:\wtf-desktop-ui-audit --nologo
-ENTRYPOINT ["dotnet", "C:\\wtf-desktop-ui-audit\\Wtf.DesktopUiAudit.Cli.dll"]
+ENTRYPOINT ["dotnet", "C:\\wtf-desktop-ui-audit\\wtf-desktop-ui-audit.dll"]
