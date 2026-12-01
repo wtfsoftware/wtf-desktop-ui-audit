@@ -46,10 +46,10 @@ public static class UnifiedDiff
         var changes = Enumerable.Range(0, ops.Count).Where(k => ops[k].Item1 != 0).ToList();
         var sb = new System.Text.StringBuilder();
         sb.Append($"--- a/{path}\n+++ b/{path}\n");
+        // seed with the first change's own window and skip that change: its iteration would always merge into exactly this window
         int s = Math.Max(0, changes[0] - context);
-        // Stryker disable next-line all: the first change always merges with its own window (L53), so e is reset before any emit
         int e = Math.Min(ops.Count, changes[0] + 1 + context);
-        foreach (int k in changes.Append(int.MaxValue))
+        foreach (int k in changes.Skip(1).Append(int.MaxValue))
         {
             if (k != int.MaxValue && Math.Max(0, k - context) <= e)
             {
