@@ -197,4 +197,137 @@ public class AgentContractTests
         var parsed = JsonReporter.Parse(json);
         Assert.AreEqual(3, parsed.TotalCount, "baseline diffing still round-trips issues");
     }
+
+    // ---- mutation killers: branch boundaries and StepSummary pins ----
+
+    private static ControlRect[] Tree() =>
+    [
+        Rect("MainForm", "Form", null, 0),
+        Rect("panelOk", "Panel", "MainForm", 1),
+        Rect("btnOk", "Button", "panelOk", 2),
+    ];
+
+    private static LayoutReport Report(params LayoutIssue[] issues) => new(issues, Tree());
+
+    [TestMethod]
+    public void ControlPaths_FirstOccurrenceWins_OnMergedDuplicateKey()
+    {
+        var paths = AgentContract.ControlPaths(
+        [
+            Rect("btnOk", "Button", "panelOk", 2),
+            Rect("btnOk", "Button", "otherPanel", 2), // merged multi-form snapshot repeats the key
+        ]);
+        Assert.AreEqual("panelOk/btnOk", paths["btnOk"], "first form must win");
+    }
+
+    [TestMethod]
+    public void Build_StaticBranchBoundaries_EmptyFileIsRuntime_LineAndControlOnlyWhenPositive()
+    {
+        var c = AgentContract.Build(Report(
+            LayoutIssue.CreateForSource("WFL003", "DockConflict", Severity.Warning, "", 3, detail: "empty file path"),
+            LayoutIssue.CreateForSource("WFL003", "DockConflict", Severity.Warning, "a.cs", 0, detail: "line 0 is noise"),
+            LayoutIssue.CreateForSource("WFL003", "DockConflict", Severity.Warning, "b.cs", null, controlName: "", detail: "blank control")), "fail");
+        var f = c["findings"]!.AsArray();
+        Assert.IsFalse(f[0]!["loc"]!.AsObject().ContainsKey("file"), "FilePath=\"\" is the runtime branch");
+        Assert.AreEqual("", (string)f[0]!["loc"]!["control"]);
+        Assert.AreEqual("a.cs", (string)f[1]!["loc"]!["file"]);
+        Assert.IsFalse(f[1]!["loc"]!.AsObject().ContainsKey("line"), "line 0 is not a real position");
+        Assert.AreEqual(AgentContract.FindingKey("WFL003", "a.cs|", "line 0 is noise"), (string)f[1]!["key"]);
+        Assert.AreEqual("b.cs", (string)f[2]!["loc"]!["file"]);
+        Assert.IsFalse(f[2]!["loc"]!.AsObject().ContainsKey("control"), "blank ControlName is omitted");
+        Assert.AreEqual(AgentContract.FindingKey("WFL003", "b.cs|", "blank control"), (string)f[2]!["key"], "identity uses the empty control, not the blank string twice");
+    }
+
+    [TestMethod]
+    public void Build_RuntimeBranch_NullControlKeyedEmpty_UnknownControlKeyedByItself()
+    {
+        var c = AgentContract.Build(Report(
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: null, detail: "form level"),
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "ghost", detail: "detached control")), "fail");
+        var f = c["findings"]!.AsArray();
+        Assert.AreEqual("", (string)f[0]["loc"]!["control"]!, "null control keys as empty string, not a sentinel");
+        Assert.AreEqual(AgentContract.FindingKey("L001", "", "form level"), (string)f[0]["key"]);
+        Assert.AreEqual("ghost", (string)f[1]["loc"]!["control"], "a control missing from the tree keeps its raw name");
+        Assert.AreEqual(AgentContract.FindingKey("L001", "ghost", "detached control"), (string)f[1]["key"]);
+    }
+
+    [TestMethod]
+    public void Build_Severities_MapToErrorWarnInfo()
+    {
+        var f = AgentContract.Build(Report(
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "btnOk", detail: "e"),
+            LayoutIssue.Create("L002", "NoClipping", Severity.Warning, controlName: "btnOk", detail: "w"),
+            LayoutIssue.Create("L003", "NoGaps", Severity.Info, controlName: "btnOk", detail: "i")), "fail")["findings"]!.AsArray();
+        Assert.AreEqual("error", (string)f[0]["severity"]);
+        Assert.AreEqual("warn", (string)f[1]["severity"]);
+        Assert.AreEqual("info", (string)f[2]["severity"]);
+    }
+
+    [TestMethod]
+    public void Build_NextActions_FixFilesSortedDistinct_ManualOnce_EmptyBaselineNoHatch()
+    {
+        var next = AgentContract.Build(Report(
+            LayoutIssue.CreateForSource("WFL001", "UnparentedWidth", Severity.Error, "z.cs", 1, detail: "z file"),
+            LayoutIssue.CreateForSource("WFL002", "AutoSizeConflict", Severity.Error, "a.cs", 2, detail: "a file"),
+            LayoutIssue.CreateForSource("WFL003", "DockConflict", Severity.Error, "a.cs", 3, detail: "same a file again"),
+            LayoutIssue.CreateForSource("A11y001", "LowContrast", Severity.Error, "manual.cs", 4, detail: "not fixable")), "pass")["nextActions"]!.AsArray();
+        Assert.AreEqual(3, next.Count, "one entry per fixable file + one manual; unfixable files never get fix commands");
+        Assert.AreEqual("apply-fix", (string)next[0]!["action"]);
+        Assert.AreEqual("wtf-desktop-ui-audit fix --diff a.cs", (string)next[0]!["command"], "files sorted Ordinal, distinct");
+        Assert.AreEqual("wtf-desktop-ui-audit fix --diff z.cs", (string)next[1]!["command"]);
+        Assert.AreEqual("manual", (string)next[2]!["action"]);
+        Assert.IsFalse(AgentContract.Build(Report(LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "btnOk", detail: "x")), "fail", "")["nextActions"]!
+            .AsArray().Any(a => (string)a!["action"] == "re-pin"), "baselinePath=\"\" is not a baseline");
+    }
+
+    [TestMethod]
+    public void Build_NextActions_FixableOnlyAndManualOnly_ExcludeEachOther()
+    {
+        var fixOnly = AgentContract.Build(Report(
+            LayoutIssue.Create("WFL001", "UnparentedWidth", Severity.Error, controlName: "btnOk", detail: "fixable at runtime, no file")), "fail")["nextActions"]!.AsArray();
+        Assert.AreEqual(1, fixOnly.Count, "runtime fixable finding has no file → the generic fix hint only");
+        Assert.AreEqual("wtf-desktop-ui-audit fix --diff <file-or-dir>", (string)fixOnly[0]!["command"]);
+
+        var manualOnly = AgentContract.Build(Report(
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "btnOk", detail: "x")), "fail")["nextActions"]!.AsArray();
+        Assert.AreEqual(1, manualOnly.Count, "manual report must carry no apply-fix entry");
+        Assert.AreEqual("manual", (string)manualOnly[0]!["action"]);
+    }
+
+    [TestMethod]
+    public void StepSummary_ZeroFindings_NoTableButJsonFenceAndPassHeader()
+    {
+        var c = AgentContract.Build(new LayoutReport([], []), "pass");
+        var text = AgentContract.StepSummary(c);
+        Assert.AreEqual(0, text.Split('\n').Count(l => l.StartsWith("|")), "an empty report renders no table at all");
+        StringAssert.StartsWith(text, "## wtf-desktop-ui-audit — PASS");
+        StringAssert.Contains(text, "findings=0 error=0 warn=0 fixable=0");
+        StringAssert.Contains(text, "```json\n" + c.ToJsonString() + "\n```\n");
+    }
+
+    [TestMethod]
+    public void StepSummary_EscapesPipesAndNewlines_WherePrefersFileThenControl()
+    {
+        var c = AgentContract.Build(Report(
+            LayoutIssue.CreateForSource("WFL001", "UnparentedWidth", Severity.Error, "a|b.cs", 1, detail: "two\r\nlines|piped"),
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "btnOk", detail: "runtime")), "fail");
+        var lines = AgentContract.StepSummary(c).Split('\n');
+        StringAssert.Contains(lines[6], @"a\|b.cs", "file column wins over control");
+        StringAssert.Contains(lines[6], @"two  lines\|piped", "pipes escaped, CRLF folded, table stays one row per finding");
+        StringAssert.Contains(lines[7], "MainForm/panelOk/btnOk", "runtime finding locates by control path");
+    }
+
+    [TestMethod]
+    public void StepSummary_CapPinsNoteAndOmittedCount_AndCapAtOrAboveCountHasNoNote()
+    {
+        var c = AgentContract.Build(Report(
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "c1", detail: "one"),
+            LayoutIssue.Create("L002", "NoClipping", Severity.Error, controlName: "c2", detail: "two"),
+            LayoutIssue.Create("L003", "NoGaps", Severity.Warning, controlName: "c3", detail: "three")), "fail");
+        var capped = AgentContract.StepSummary(c, 2);
+        StringAssert.Contains(capped, "| L001 | error | c1 | one |");
+        Assert.IsFalse(capped.Contains("| L003 |"), "rows past the cap must not render (the fenced json still carries them)");
+        StringAssert.Contains(capped, "_table capped at 2 of 3; full list in report.json_");
+        Assert.IsFalse(AgentContract.StepSummary(c, 3).Contains("capped"), "cap == count must not claim truncation");
+    }
 }
