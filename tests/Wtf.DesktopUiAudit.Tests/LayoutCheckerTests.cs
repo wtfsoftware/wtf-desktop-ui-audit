@@ -208,7 +208,7 @@ public class LayoutCheckerTests
     {
         // A form whose Shown handler blocks must raise TimeoutException instead of
         // the caller waiting forever on the unfinished result (WPF-side precedent).
-        Assert.ThrowsException<TimeoutException>(() =>
+        Assert.Throws<TimeoutException>(() =>
             LayoutChecker.Check<SlowForm>(startupDelayMs: 10, timeoutSeconds: 1));
     }
 

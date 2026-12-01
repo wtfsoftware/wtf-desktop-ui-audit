@@ -446,13 +446,13 @@ public class FrameworkIntegrationTests
     [TestMethod]
     public void PassLayout_BrokenForm_Throws()
     {
-        Assert.ThrowsException<LayoutAssertException>(() => LayoutExtensions.PassLayout<BrokenFormForTests>());
+        Assert.Throws<LayoutAssertException>(() => LayoutExtensions.PassLayout<BrokenFormForTests>());
     }
 
     [TestMethod]
     public void PassLayoutWithoutErrors_BrokenForm_DetectsErrors()
     {
-        Assert.ThrowsException<LayoutAssertException>(() => LayoutExtensions.PassLayoutWithoutErrors(new BrokenFormForTests()));
+        Assert.Throws<LayoutAssertException>(() => LayoutExtensions.PassLayoutWithoutErrors(new BrokenFormForTests()));
     }
 
     [TestMethod]

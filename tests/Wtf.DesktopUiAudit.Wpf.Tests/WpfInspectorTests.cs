@@ -269,13 +269,13 @@ public class WpfInspectorTests
     [TestMethod]
     public void CheckWindow_Null_ThrowsArgumentNullException()
     {
-        Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckWindow(null!));
+        Assert.Throws<ArgumentNullException>(() => WpfInspector.CheckWindow(null!));
     }
 
     [TestMethod]
     public void CheckUserControl_Null_ThrowsArgumentNullException()
     {
-        Assert.ThrowsException<ArgumentNullException>(() => WpfInspector.CheckUserControl(null!));
+        Assert.Throws<ArgumentNullException>(() => WpfInspector.CheckUserControl(null!));
     }
 
     [TestMethod]
@@ -339,7 +339,7 @@ public class WpfInspectorTests
 
         try
         {
-            var ex = Assert.ThrowsException<TimeoutException>(() =>
+            var ex = Assert.Throws<TimeoutException>(() =>
                 WpfInspector.CheckUserControlAsync(control!, startupDelayMs: 0, timeoutSeconds: 1).GetAwaiter().GetResult());
             StringAssert.Contains(ex.Message, "pumping");
         }
@@ -483,7 +483,7 @@ public class WpfInspectorTests
         Assert.IsTrue(created.Wait(TimeSpan.FromSeconds(10)), "STA thread did not create the window");
         try
         {
-            var ex = Assert.ThrowsException<TimeoutException>(
+            var ex = Assert.Throws<TimeoutException>(
                 () => WpfInspector.CheckWindow(window!, startupDelayMs: 0, timeoutSeconds: 1));
             StringAssert.Contains(ex.Message, "not pumping");
         }

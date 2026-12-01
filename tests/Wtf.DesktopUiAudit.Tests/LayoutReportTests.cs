@@ -160,7 +160,7 @@ public class LayoutReportTests
     {
         var issue = LayoutIssue.Create("L001", "NoOverlaps", Severity.Error);
         var report = new LayoutReport(new[] { issue }, Array.Empty<ControlRect>());
-        Assert.ThrowsException<System.NotSupportedException>(() =>
+        Assert.Throws<System.NotSupportedException>(() =>
         {
             ((System.Collections.IList)report.Issues).Add(LayoutIssue.Create("L002", "NoClipping", Severity.Error));
         });
@@ -212,7 +212,7 @@ public class LayoutReportTests
     {
         var issue = LayoutIssue.Create("L003", "NoGaps", Severity.Warning);
         var report = new LayoutReport(new[] { issue }, Array.Empty<ControlRect>());
-        var ex = Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        var ex = Assert.Throws<LayoutAssertException>(() => report.AssertPass());
         Assert.IsTrue(ex.Message.Contains("1 issue"));
         Assert.AreEqual(1, ex.Issues.Count);
     }
@@ -222,7 +222,7 @@ public class LayoutReportTests
     {
         var issue = LayoutIssue.Create("L001", "NoOverlaps", Severity.Error);
         var report = new LayoutReport(new[] { issue }, Array.Empty<ControlRect>());
-        var ex = Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        var ex = Assert.Throws<LayoutAssertException>(() => report.AssertPass());
         Assert.IsTrue(ex.Message.Contains("ERROR"));
     }
 
@@ -235,7 +235,7 @@ public class LayoutReportTests
             LayoutIssue.Create("L003", "NoGaps", Severity.Warning, "panel1", "Panel", "Gap B"),
         };
         var report = new LayoutReport(issues, Array.Empty<ControlRect>());
-        var ex = Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        var ex = Assert.Throws<LayoutAssertException>(() => report.AssertPass());
         Assert.AreEqual(2, ex.Issues.Count);
         Assert.IsTrue(ex.Message.Contains("2 issue(s)"));
         Assert.IsTrue(ex.Message.Contains("L001"));
@@ -254,7 +254,7 @@ public class LayoutReportTests
             "button1 (50x50+10+10) overlaps button2",
             "Set button2 location to (100, 10)");
         var report = new LayoutReport(new[] { issue }, Array.Empty<ControlRect>());
-        var ex = Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        var ex = Assert.Throws<LayoutAssertException>(() => report.AssertPass());
         Assert.IsTrue(ex.Message.Contains("NoOverlaps"));
         Assert.IsTrue(ex.Message.Contains("btn1"));
         Assert.IsTrue(ex.Message.Contains("Overlaps"));
@@ -271,7 +271,7 @@ public class LayoutReportTests
             LayoutIssue.Create("L006", "AutoSizeCorrect", Severity.Info, "lbl1", "Label", "AutoSize ok"),
         };
         var report = new LayoutReport(issues, Array.Empty<ControlRect>());
-        var ex = Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        var ex = Assert.Throws<LayoutAssertException>(() => report.AssertPass());
         Assert.IsTrue(ex.Message.Contains("--- ERROR ---"));
         Assert.IsTrue(ex.Message.Contains("--- WARNING ---"));
         Assert.IsFalse(ex.Message.Contains("--- INFO ---"));

@@ -43,7 +43,7 @@ public class AdditionalCoverageTests2
     [TestMethod]
     public void CreateConfiguredRegistry_InvalidConfigPath_Throws()
     {
-        Assert.ThrowsException<FileNotFoundException>(() =>
+        Assert.Throws<FileNotFoundException>(() =>
             LayoutChecker.CreateConfiguredRegistry("/nonexistent/path/.layoutguard.json"));
     }
 

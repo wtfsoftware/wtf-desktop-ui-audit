@@ -61,10 +61,10 @@ public class ScreenshotImageTests
         var bytes = WhiteImage(100, 100);
         var img = ScreenshotImage.FromBytes(bytes);
 
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => img.GetPixel(-1, 0));
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => img.GetPixel(200, 0));
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => img.GetPixel(0, -1));
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => img.GetPixel(0, 200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => img.GetPixel(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => img.GetPixel(200, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => img.GetPixel(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => img.GetPixel(0, 200));
     }
 
     [TestMethod]

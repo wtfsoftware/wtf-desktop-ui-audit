@@ -70,7 +70,7 @@ public class LayoutExtensionsTests
         var form = new BrokenFormForTests();
         form.CreateControl();
 
-        Assert.ThrowsException<LayoutAssertException>(() => form.PassLayout());
+        Assert.Throws<LayoutAssertException>(() => form.PassLayout());
     }
 
     [TestMethod]
@@ -85,7 +85,7 @@ public class LayoutExtensionsTests
     [TestMethod]
     public void PassLayoutT_BrokenForm_Throws()
     {
-        Assert.ThrowsException<LayoutAssertException>(() => LayoutExtensions.PassLayout<BrokenFormForTests>());
+        Assert.Throws<LayoutAssertException>(() => LayoutExtensions.PassLayout<BrokenFormForTests>());
     }
 
     [TestMethod]
@@ -105,7 +105,7 @@ public class LayoutExtensionsTests
         var form = new BrokenFormForTests();
         form.CreateControl();
 
-        Assert.ThrowsException<LayoutAssertException>(() => form.PassLayoutWithoutErrors());
+        Assert.Throws<LayoutAssertException>(() => form.PassLayoutWithoutErrors());
     }
 
     [TestMethod]

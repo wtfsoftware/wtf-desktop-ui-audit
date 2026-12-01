@@ -96,7 +96,7 @@ public class HeadlessRulesTests
     public void BrokenForm_AssertPass_ShouldThrow()
     {
         var report = LayoutChecker.Check<BrokenFormForTests>();
-        Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        Assert.Throws<LayoutAssertException>(() => report.AssertPass());
     }
 
     [TestMethod]

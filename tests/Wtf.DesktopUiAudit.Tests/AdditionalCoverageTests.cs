@@ -117,7 +117,7 @@ public class LayoutExtensionsBaselineTests
         using var form = new GoodForm();
         form.CreateControl();
 
-        Assert.ThrowsException<FileNotFoundException>(() =>
+        Assert.Throws<FileNotFoundException>(() =>
             form.MatchBaseline("nonexistent", _testDir!));
     }
 
@@ -147,7 +147,7 @@ public class LayoutExtensionsBaselineTests
         using var otherForm = new BrokenFormForTests();
         otherForm.CreateControl();
 
-        Assert.ThrowsException<LayoutAssertException>(() =>
+        Assert.Throws<LayoutAssertException>(() =>
             otherForm.MatchBaseline("tolerance_test", _testDir!, tolerance: 0.01));
     }
 

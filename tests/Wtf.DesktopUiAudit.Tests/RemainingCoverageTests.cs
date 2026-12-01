@@ -629,7 +629,7 @@ public class RemainingCoverageTests
 
         var report = LayoutChecker.Check(form);
         // PassLayout should throw if there are warnings
-        Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        Assert.Throws<LayoutAssertException>(() => report.AssertPass());
     }
 
     [TestMethod]
@@ -640,7 +640,7 @@ public class RemainingCoverageTests
         form.Controls.Add(new Button { Name = "btn2", Bounds = new Rectangle(50, 0, 100, 30) });
 
         var report = LayoutChecker.Check(form);
-        Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        Assert.Throws<LayoutAssertException>(() => report.AssertPass());
     }
 
     [TestMethod]
@@ -669,7 +669,7 @@ public class RemainingCoverageTests
     [TestMethod]
     public void PassLayoutT_WithBrokenForm_Throws()
     {
-        Assert.ThrowsException<LayoutAssertException>(() => LayoutChecker.Check<BrokenFormForTests>().AssertPass());
+        Assert.Throws<LayoutAssertException>(() => LayoutChecker.Check<BrokenFormForTests>().AssertPass());
     }
 
     #endregion
@@ -937,7 +937,7 @@ public class RemainingCoverageTests
         var issue = LayoutIssue.Create("L003", "NoGaps", Severity.Warning);
         var report = new LayoutReport(new[] { issue }, Array.Empty<ControlRect>());
         Assert.IsFalse(report.IsPass);
-        Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        Assert.Throws<LayoutAssertException>(() => report.AssertPass());
     }
 
     [TestMethod]
@@ -946,7 +946,7 @@ public class RemainingCoverageTests
         var issue = LayoutIssue.Create("L001", "NoOverlaps", Severity.Error);
         var report = new LayoutReport(new[] { issue }, Array.Empty<ControlRect>());
         Assert.IsFalse(report.IsPass);
-        Assert.ThrowsException<LayoutAssertException>(() => report.AssertPass());
+        Assert.Throws<LayoutAssertException>(() => report.AssertPass());
     }
 
     #endregion
@@ -1057,7 +1057,7 @@ public class RemainingCoverageTests
     [TestMethod]
     public void ScreenshotImage_FromBytes_EmptyArray_Throws()
     {
-        Assert.ThrowsException<ArgumentException>(() => ScreenshotImage.FromBytes(Array.Empty<byte>()));
+        Assert.Throws<ArgumentException>(() => ScreenshotImage.FromBytes(Array.Empty<byte>()));
     }
 
     [TestMethod]
@@ -1080,8 +1080,8 @@ public class RemainingCoverageTests
         using (var g = Graphics.FromImage(bmp)) g.Clear(Color.White);
         var png = BitmapToPng(bmp);
         var image = ScreenshotImage.FromBytes(png);
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => image.GetPixel(10, 5));
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => image.GetPixel(5, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => image.GetPixel(10, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => image.GetPixel(5, 10));
     }
 
     [TestMethod]

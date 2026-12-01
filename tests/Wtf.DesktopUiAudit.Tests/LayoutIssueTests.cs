@@ -102,7 +102,7 @@ public class LayoutIssueTests
             "SettingsForm.Designer.cs",
             55);
         Assert.AreEqual("WFL002", issue.RuleId);
-        Assert.AreEqual("MainForm.Designer.cs" != "SettingsForm.Designer.cs", true);
+        Assert.AreNotEqual("MainForm.Designer.cs", issue.FilePath);
         Assert.AreEqual("SettingsForm.Designer.cs", issue.FilePath);
         Assert.AreEqual(55, issue.Line);
         Assert.IsNull(issue.ControlName);

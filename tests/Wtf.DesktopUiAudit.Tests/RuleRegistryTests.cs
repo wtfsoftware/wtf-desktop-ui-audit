@@ -20,14 +20,14 @@ public class RuleRegistryTests
         var registry = new RuleRegistry();
         registry.Register(new NoOverlapsRule());
 
-        Assert.ThrowsException<ArgumentException>(() => registry.Register(new NoOverlapsRule()));
+        Assert.Throws<ArgumentException>(() => registry.Register(new NoOverlapsRule()));
     }
 
     [TestMethod]
     public void RuleRegistry_Register_NullRule_Throws()
     {
         var registry = new RuleRegistry();
-        Assert.ThrowsException<ArgumentNullException>(() => registry.Register((IRule)null!));
+        Assert.Throws<ArgumentNullException>(() => registry.Register((IRule)null!));
     }
 
     [TestMethod]

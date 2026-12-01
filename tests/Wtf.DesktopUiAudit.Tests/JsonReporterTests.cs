@@ -304,13 +304,13 @@ public class JsonReporterTests
     {
         var json = "this is not valid json {{{";
 
-        Assert.ThrowsException<System.Text.Json.JsonException>(() => JsonReporter.Parse(json));
+        Assert.Throws<System.Text.Json.JsonException>(() => JsonReporter.Parse(json));
     }
 
     [TestMethod]
     public void Parse_NullJson_ThrowsArgumentNullException()
     {
-        Assert.ThrowsException<ArgumentNullException>(() => JsonReporter.Parse(null!));
+        Assert.Throws<ArgumentNullException>(() => JsonReporter.Parse(null!));
     }
 
     [TestMethod]

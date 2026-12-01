@@ -149,7 +149,7 @@ public class VisionFindingVerifierTests
         Assert.AreEqual(1, VisionFindingVerifier.Verify(issues, ctx).Count);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("misalignment")]
     [DataRow("color_contrast")]
     [DataRow("accessibility")]

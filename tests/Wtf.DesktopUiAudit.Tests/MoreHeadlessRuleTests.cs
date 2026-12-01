@@ -467,7 +467,7 @@ public class MoreHeadlessRuleTests
         var form = new BrokenFormForTests();
         form.CreateControl();
 
-        Assert.ThrowsException<LayoutAssertException>(() => form.PassLayoutWithoutErrors());
+        Assert.Throws<LayoutAssertException>(() => form.PassLayoutWithoutErrors());
     }
 
     [TestMethod]
