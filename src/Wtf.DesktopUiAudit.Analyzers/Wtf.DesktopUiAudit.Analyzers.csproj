@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
     <RootNamespace>Wtf.DesktopUiAudit.Analyzers</RootNamespace>
-    <Version>2.1.1</Version>
+    <Version>2.1.2</Version>
     <PackageId>Wtf.DesktopUiAudit.Analyzers</PackageId>
     <Title>Wtf.DesktopUiAudit - Roslyn Analyzers</Title>
     <Description>Roslyn analyzers for WinForms layout issues. Catches bugs at build time.</Description>

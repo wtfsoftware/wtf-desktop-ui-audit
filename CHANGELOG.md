@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-01
+
+### Fixed
+- **Release zip size** back to ~23 MB (v2.1.1 shipped 54 MB): Avalonia 12 pulled native
+  debug symbols (`libSkiaSharp.pdb`, `libHarfBuzzSharp.pdb`, ~100 MB uncompressed) into the
+  publish output and `Compress-Archive` took everything. The Zip step now drops `lib*.pdb`
+  (native unix-prefixed symbols); managed PDBs stay so stack traces keep line numbers.
+  No behavior change in the tool itself.
+
 ## [2.1.1] - 2026-12-01
 
 ### Changed

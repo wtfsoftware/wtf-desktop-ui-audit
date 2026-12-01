@@ -10,7 +10,7 @@
     <Nullable>enable</Nullable>
     <PackageType>DotTool</PackageType>
     <PackageId>Wtf.DesktopUiAudit.Cli</PackageId>
-    <Version>2.1.1</Version>
+    <Version>2.1.2</Version>
     <Title>Wtf.DesktopUiAudit CLI</Title>
     <Description>CLI tool for WinForms layout validation. Check, fix, and report layout issues.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
