@@ -10,13 +10,14 @@ Universal headless UI testing framework for .NET that validates layout correctne
 
 - **Headless validation** — No monitor, no RDP, no Docker required. Runs on CI/CD agents.
 - **7 runtime rules** — Overlaps, clipping, gaps, scroll accessibility, auto-size correctness, dock hierarchy, minimum size.
-- **5 Roslyn analyzers** — Catch layout bugs at build time (WFL001–WFL005).
+- **6 Roslyn analyzers** — Catch layout bugs at build time (WFL001–WFL006).
 - **Roslyn CodeFix** — AST-based automatic fixes with full source rewriting.
 - **Accessibility** — 10 WCAG 2.2 rules (color contrast, labels, focus).
 - **Checks every tab** — TabControls are swept page by page; every page is rendered, checked and screenshotted
 - **Visual analysis** — 6 heuristic rules (empty areas, text overflow, alignment, color, clipping, density) + `--visual` vision QA: a local VLM (llama.cpp / Ollama) reviews a screenshot of every tab
 - **Render matrix** — `--dpi 96,120,144 --font-scale 1.0,1.5` re-renders each form per variant; `--pseudo-locale` / `--rtl` surface localization overflow
-- **Multi-framework** — WinForms, WPF, Avalonia support with unified API.
+- **Multi-framework** — WinForms (GA), WPF and Avalonia (preview) support with unified API; the preview
+  frameworks cover the core layout and accessibility rules with a smaller rule set and test surface than WinForms.
 - **CI/CD-ready** — SARIF, JUnit XML, GitHub Actions, GitLab JSON reporters, version-stamped reports.
 - **CLI tool** — `check`, `fix`, `report`, `init`, `rules`, `profiles`, `snapshot`, `doctor`, `schema`, `check-wpf`, `diff`, `trend`, `mcp`.
 - **Configuration** — `.layoutguard.json` v2 with profiles, ignores, severity overrides.
