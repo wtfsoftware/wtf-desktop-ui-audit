@@ -295,6 +295,18 @@ public class AgentContractTests
     }
 
     [TestMethod]
+    public void Build_NextActions_FixableMixedWithManual_KeepsPlaceholderActionAndCommand()
+    {
+        var next = AgentContract.Build(Report(
+            LayoutIssue.Create("WFL001", "UnparentedWidth", Severity.Error, controlName: "btnOk", detail: "fixable, no file"),
+            LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "btnOk", detail: "manual next to it")), "fail")["nextActions"]!.AsArray();
+        Assert.AreEqual(2, next.Count, "Any() semantics: one fixable among manual items must still offer the generic hint");
+        Assert.AreEqual("apply-fix", (string)next[0]!["action"]);
+        Assert.AreEqual("wtf-desktop-ui-audit fix --diff <file-or-dir>", (string)next[0]!["command"]);
+        Assert.AreEqual("manual", (string)next[1]!["action"]);
+    }
+
+    [TestMethod]
     public void StepSummary_ZeroFindings_NoTableButJsonFenceAndPassHeader()
     {
         var c = AgentContract.Build(new LayoutReport([], []), "pass");
@@ -303,6 +315,28 @@ public class AgentContractTests
         StringAssert.StartsWith(text, "## wtf-desktop-ui-audit — PASS");
         StringAssert.Contains(text, "findings=0 error=0 warn=0 fixable=0");
         StringAssert.Contains(text, "```json\n" + c.ToJsonString() + "\n```\n");
+        var lines = text.Split('\n');
+        Assert.AreEqual("", lines[1], "blank line under the header");
+        Assert.AreEqual("", lines[3], "blank line under the counts line");
+        Assert.AreEqual("```json", lines[4], "no findings means no table: the fence follows the blanks directly");
+        Assert.AreEqual("```", lines[6]);
+        Assert.AreEqual("", lines[^1], "the summary ends with a blank line for markdown");
+    }
+
+    [TestMethod]
+    public void StepSummary_LocWithoutFileOrControl_RendersEmptyWhereCell()
+    {
+        var contract = new JsonObject
+        {
+            ["outcome"] = "fail",
+            ["counts"] = new JsonObject { ["error"] = 1, ["warn"] = 0, ["fixable"] = 0 },
+            ["findings"] = new JsonArray(new JsonObject
+            {
+                ["rule"] = "R", ["severity"] = "error", ["message"] = "m", ["loc"] = new JsonObject(),
+            }),
+        };
+        var lines = AgentContract.StepSummary(contract).Split('\n');
+        Assert.AreEqual("| R | error |  | m |", lines[6], "empty where cell, not a placeholder string");
     }
 
     [TestMethod]
@@ -312,6 +346,8 @@ public class AgentContractTests
             LayoutIssue.CreateForSource("WFL001", "UnparentedWidth", Severity.Error, "a|b.cs", 1, detail: "two\r\nlines|piped"),
             LayoutIssue.Create("L001", "NoOverlaps", Severity.Error, controlName: "btnOk", detail: "runtime")), "fail");
         var lines = AgentContract.StepSummary(c).Split('\n');
+        Assert.AreEqual("| rule | severity | where | message |", lines[4]);
+        Assert.AreEqual("| --- | --- | --- | --- |", lines[5], "the separator row is part of the table contract");
         StringAssert.Contains(lines[6], @"a\|b.cs", "file column wins over control");
         StringAssert.Contains(lines[6], @"two  lines\|piped", "pipes escaped, CRLF folded, table stays one row per finding");
         StringAssert.Contains(lines[7], "MainForm/panelOk/btnOk", "runtime finding locates by control path");
@@ -328,6 +364,13 @@ public class AgentContractTests
         StringAssert.Contains(capped, "| L001 | error | c1 | one |");
         Assert.IsFalse(capped.Contains("| L003 |"), "rows past the cap must not render (the fenced json still carries them)");
         StringAssert.Contains(capped, "_table capped at 2 of 3; full list in report.json_");
+        var cappedLines = capped.Split('\n');
+        Assert.AreEqual("", cappedLines[8], "blank line separates rows from the cap note");
+        Assert.AreEqual("_table capped at 2 of 3; full list in report.json_", cappedLines[9]);
+        Assert.AreEqual("", cappedLines[10], "blank line separates the note from the json fence");
+        Assert.AreEqual("```json", cappedLines[11]);
+        Assert.AreEqual("```", cappedLines[13]);
+        Assert.AreEqual("", cappedLines[^1]);
         Assert.IsFalse(AgentContract.StepSummary(c, 3).Contains("capped"), "cap == count must not claim truncation");
     }
 }

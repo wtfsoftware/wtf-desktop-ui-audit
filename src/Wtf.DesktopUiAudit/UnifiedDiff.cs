@@ -47,6 +47,7 @@ public static class UnifiedDiff
         var sb = new System.Text.StringBuilder();
         sb.Append($"--- a/{path}\n+++ b/{path}\n");
         int s = Math.Max(0, changes[0] - context);
+        // Stryker disable next-line all: the first change always merges with its own window (L53), so e is reset before any emit
         int e = Math.Min(ops.Count, changes[0] + 1 + context);
         foreach (int k in changes.Append(int.MaxValue))
         {
@@ -61,6 +62,7 @@ public static class UnifiedDiff
             sb.Append($"@@ -{aStart + 1},{aLen} +{bStart + 1},{bLen} @@\n");
             for (int j = s; j < e; j++)
                 sb.Append((char)(ops[j].Item1 switch { -1 => '-', 1 => '+', _ => ' ' })).Append(ops[j].Item2).Append('\n');
+            // Stryker disable next-line all: int.MaxValue is the last element; dropping the break only runs dead assignments
             if (k == int.MaxValue) break;
             s = Math.Max(0, k - context);
             e = Math.Min(ops.Count, k + 1 + context);
