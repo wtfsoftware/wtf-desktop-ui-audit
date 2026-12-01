@@ -9,8 +9,11 @@ namespace Wtf.DesktopUiAudit;
 
 /// <summary>
 /// Public API for headless Avalonia layout checking.
-/// Creates an Avalonia Window headlessly, walks the visual tree,
-/// and runs layout accessibility rules via the shared RuleEngine.
+/// Walks the visual tree of a caller-owned Window/Control and runs layout
+/// accessibility rules via the shared RuleEngine. Checks execute on the calling
+/// thread: since Avalonia 12 every AvaloniaObject is bound to the Dispatcher of
+/// the thread that created it, so a worker thread cannot access it. The
+/// timeoutSeconds parameters are kept for API compatibility and are unused.
 /// </summary>
 public static class AvaloniaInspector
 {
@@ -38,95 +41,48 @@ public static class AvaloniaInspector
     /// <summary>
     /// Check an Avalonia Window async using default settings.
     /// </summary>
-    public static async Task<LayoutReport> CheckWindowAsync(Window window, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    public static Task<LayoutReport> CheckWindowAsync(Window window, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        var resultTcs = new TaskCompletionSource<LayoutReport>();
-        var exceptionTcs = new TaskCompletionSource<Exception>();
-
         if (window is null)
-        {
-            exceptionTcs.TrySetResult(new ArgumentNullException(nameof(window)));
-            throw exceptionTcs.Task.Result;
-        }
+            throw new ArgumentNullException(nameof(window));
 
-        Thread thread = new Thread(() =>
-        {
-            try
-            {
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Thread.Sleep(startupDelayMs);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Thread.Sleep(startupDelayMs);
 
-                List<AvaloniaControlRect> avaloniaRects = AvaloniaWalker.Walk(window);
-                var controls = ConvertToControlRects(avaloniaRects);
-                var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+        List<AvaloniaControlRect> avaloniaRects = AvaloniaWalker.Walk(window);
+        var controls = ConvertToControlRects(avaloniaRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
-                var registry = CreateDefaultRegistry();
-                var context = new RuleContext(WithoutChrome(controls), GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
+        var registry = CreateDefaultRegistry();
+        var context = new RuleContext(WithoutChrome(controls), GetFormSize(window), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        var issues = registry.Execute(context);
 
-                resultTcs.SetResult(new LayoutReport(issues, controls));
-            }
-            catch (Exception ex)
-            {
-                exceptionTcs.TrySetResult(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Name = $"AvaloniaInspector-{window.GetType().Name}";
-        thread.Start();
-
-        var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
-        if (completed == exceptionTcs.Task)
-            throw await exceptionTcs.Task.ConfigureAwait(false);
-        return resultTcs.Task.Result!;
+        return Task.FromResult(new LayoutReport(issues, controls));
     }
 
     /// <summary>
     /// Check an Avalonia control async using default settings.
     /// </summary>
-    public static async Task<LayoutReport> CheckControlAsync(Control control, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    public static Task<LayoutReport> CheckControlAsync(Control control, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        var resultTcs = new TaskCompletionSource<LayoutReport>();
-        var exceptionTcs = new TaskCompletionSource<Exception>();
-
         if (control is null)
-        {
-            exceptionTcs.TrySetResult(new ArgumentNullException(nameof(control)));
-            throw exceptionTcs.Task.Result;
-        }
+            throw new ArgumentNullException(nameof(control));
 
-        Thread thread = new Thread(() =>
-        {
-            try
-            {
-                control.Measure(new Avalonia.Size(double.PositiveInfinity, double.PositiveInfinity));
-                control.Arrange(new AvaloniaRect(control.DesiredSize));
+        control.Measure(new Avalonia.Size(double.PositiveInfinity, double.PositiveInfinity));
+        control.Arrange(new AvaloniaRect(control.DesiredSize));
 
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Thread.Sleep(startupDelayMs);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Thread.Sleep(startupDelayMs);
 
-                List<AvaloniaControlRect> avaloniaRects = AvaloniaWalker.Walk(control);
-                var controls = ConvertToControlRects(avaloniaRects);
-                var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+        List<AvaloniaControlRect> avaloniaRects = AvaloniaWalker.Walk(control);
+        var controls = ConvertToControlRects(avaloniaRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
-                var registry = CreateDefaultRegistry();
-                var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
+        var registry = CreateDefaultRegistry();
+        var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        var issues = registry.Execute(context);
 
-                resultTcs.SetResult(new LayoutReport(issues, controls));
-            }
-            catch (Exception ex)
-            {
-                exceptionTcs.TrySetResult(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
-        if (completed == exceptionTcs.Task)
-            throw await exceptionTcs.Task.ConfigureAwait(false);
-        return resultTcs.Task.Result!;
+        return Task.FromResult(new LayoutReport(issues, controls));
     }
 
     /// <summary>
@@ -137,50 +93,27 @@ public static class AvaloniaInspector
         return CheckWithRulesAsync(control, configureRules, startupDelayMs, timeoutSeconds).GetAwaiter().GetResult();
     }
 
-    public static async Task<LayoutReport> CheckWithRulesAsync(Control control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
+    public static Task<LayoutReport> CheckWithRulesAsync(Control control, Action<RuleRegistry> configureRules, int startupDelayMs = DefaultStartupDelayMs, int timeoutSeconds = DefaultTimeoutSeconds)
     {
-        var resultTcs = new TaskCompletionSource<LayoutReport>();
-        var exceptionTcs = new TaskCompletionSource<Exception>();
-
         if (control is null)
-        {
-            exceptionTcs.TrySetResult(new ArgumentNullException(nameof(control)));
-            throw exceptionTcs.Task.Result;
-        }
+            throw new ArgumentNullException(nameof(control));
 
-        Thread thread = new Thread(() =>
-        {
-            try
-            {
-                control.Measure(new Avalonia.Size(double.PositiveInfinity, double.PositiveInfinity));
-                control.Arrange(new AvaloniaRect(control.DesiredSize));
+        control.Measure(new Avalonia.Size(double.PositiveInfinity, double.PositiveInfinity));
+        control.Arrange(new AvaloniaRect(control.DesiredSize));
 
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Thread.Sleep(startupDelayMs);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Thread.Sleep(startupDelayMs);
 
-                List<AvaloniaControlRect> avaloniaRects = AvaloniaWalker.Walk(control);
-                var controls = ConvertToControlRects(avaloniaRects);
-                var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
+        List<AvaloniaControlRect> avaloniaRects = AvaloniaWalker.Walk(control);
+        var controls = ConvertToControlRects(avaloniaRects);
+        var renderTimeMs = (int)stopwatch.ElapsedMilliseconds;
 
-                var registry = new RuleRegistry();
-                configureRules(registry);
-                var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
-                var issues = registry.Execute(context);
+        var registry = new RuleRegistry();
+        configureRules(registry);
+        var context = new RuleContext(WithoutChrome(controls), GetFormSize(control), DefaultDpiX, DefaultDpiY, renderTimeMs, registry);
+        var issues = registry.Execute(context);
 
-                resultTcs.SetResult(new LayoutReport(issues, controls));
-            }
-            catch (Exception ex)
-            {
-                exceptionTcs.TrySetResult(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        var completed = await WaitForAny(resultTcs.Task, exceptionTcs.Task, timeoutSeconds).ConfigureAwait(false);
-        if (completed == exceptionTcs.Task)
-            throw await exceptionTcs.Task.ConfigureAwait(false);
-        return resultTcs.Task.Result!;
+        return Task.FromResult(new LayoutReport(issues, controls));
     }
 
     // Rules judge the app, not third-party template internals: chrome is dropped from
@@ -273,11 +206,5 @@ public static class AvaloniaInspector
             .Register<DeepNestingRule>()
             .Register<LargeControlCountRule>()
             .Register<HiddenControlWasteRule>();
-    }
-
-    private static async Task<Task> WaitForAny(Task t1, Task t2, int timeoutSeconds)
-    {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
-        return await Task.WhenAny(t1, t2, Task.Delay(int.MaxValue, cts.Token)).ConfigureAwait(false);
     }
 }
