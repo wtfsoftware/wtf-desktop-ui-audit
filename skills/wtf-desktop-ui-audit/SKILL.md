@@ -1,97 +1,88 @@
 ---
 name: wtf-desktop-ui-audit
-description: Use when checking WinForms (or WPF XAML) layouts for overlaps, clipping, gaps, accessibility and minimum-size problems with the wtf-desktop-ui-audit framework or its wtf-desktop-ui-audit CLI — running checks in CI/CD (GitHub Actions/GitLab), gating builds on layout regressions against a baseline, using the LayoutChecker API or test framework, auto-fixing with CodeFix, capturing visual snapshots, or when commands like scan/report-file/dotnet tool install for wtf-desktop-ui-audit are expected but don't exist.
+description: Use when checking WinForms (or WPF XAML) layouts for overlaps, clipping, gaps, accessibility, UX conventions, or visual regressions with the wtf-desktop-ui-audit framework or wtf-desktop-ui-audit CLI — running check/fix/diff in a code-edit loop, wiring CI gates, or when commands like wtf-desktop-ui-audit check don't exist or fail.
 ---
 
-# wtf-desktop-ui-audit (wtf-desktop-ui-audit)
+# wtf-desktop-ui-audit
 
-Headless layout validation: instantiates real WinForms controls on an STA thread,
-walks the control tree, and applies rules — runtime `L00x`/`A11y00x`/`PERF00x`/`VIS00x`
-(dll), Roslyn `WFL00x` (build-time analyzers), `WPF00x`, `AVAL00x`.
+wtf-desktop-ui-audit validates WinForms layout at runtime (it instantiates real Forms headlessly),
+WPF XAML statically, and optionally pixels (`--visual`). It ships as a .NET library,
+Roslyn analyzers (build-time WFL001–WFL005), and the `wtf-desktop-ui-audit` CLI.
 
-## Install — it is NOT a dotnet global tool
+## When to use
 
-The CLI targets `net8.0-windows` and cannot be packed as a NuGet dotnet tool (NETSDK1146).
-`dotnet tool install -g Wtf.DesktopUiAudit.Cli` **fails — never suggest it.**
+- After editing `*Form*.cs`, `*.Designer.cs`, or `*.xaml` in a WinForms/WPF app.
+- Before committing layout work: gate with `check --baseline` (only ADDED issues fail).
+- When a human asks to "check the layout", "find overlapping controls", "why is text clipped".
 
-```powershell
-# CI: download wtf-desktop-ui-audit-<version>-win-x64.zip from GitHub Releases (asset name
-# includes the version tag, e.g. wtf-desktop-ui-audit-1.1.0-win-x64.zip), extract, add to PATH.
-# From source:
-dotnet cli/Wtf.DesktopUiAudit.Cli/bin/Debug/net8.0-windows/Wtf.DesktopUiAudit.Cli.dll check MyApp.dll
+When NOT to use: non-layout code changes; apps without compiled output (build first —
+runtime checks need a DLL with public Forms and parameterless ctors or a
+`public static Form CreateForLayoutCheck()` factory).
+
+## Locate the CLI
+
+`wtf-desktop-ui-audit` comes from GitHub Releases (not a dotnet tool). Try `wtf-desktop-ui-audit` on PATH;
+else look for `Wtf.DesktopUiAudit.Cli.exe` under the repo's `cli/Wtf.DesktopUiAudit.Cli/bin/*/net8.0-windows/`
+or a `tools/` folder. If missing, tell the human to install it — do not build the world.
+
+## The loop
+
+```bash
+wtf-desktop-ui-audit check <app.dll> --format summary              # quick, grouped by rule
+wtf-desktop-ui-audit check <app.dll> --form Login,Settings         # scope to changed forms
+wtf-desktop-ui-audit check <app.dll> --changed                     # forms touched in git diff
+wtf-desktop-ui-audit check <app.dll> --profile layout --fail-on error   # geometry only, error gate
+wtf-desktop-ui-audit check <app.dll> --format json --output report.json # machine-readable
+wtf-desktop-ui-audit check-wpf <window.xaml> --format summary      # WPF XAML (x:Class/handlers stripped automatically)
+wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json  # gate: exit 1 only on ADDED issues (first run captures)
+wtf-desktop-ui-audit check <app.dll> --baseline .layoutguard/baseline.json --update-baseline --note "<why>" # re-take after fixes; show the diff first
+wtf-desktop-ui-audit diff <baseline.json> <report.json>            # standalone two-file diff (exit 1 on regressions)
+wtf-desktop-ui-audit fix <file.cs|dir> --diff                       # unified diff preview; --apply writes
+wtf-desktop-ui-audit fix <file.cs|dir>                             # apply (show the human the diff first)
 ```
 
-## Exit codes (the CI trap)
+- Exit codes: 0 clean/gate passed, 1 issues or usage error. `--fail-on error` keeps CI
+  green over warnings; default fails on any issue.
+- `--format json`'s `report.json` also carries an **agent-contract v1** block: stable
+  `findingKey` per finding (same sha256 scheme as the web sibling wtf-web-ui-audit),
+  normalized `severity`, `fixable`, `counts`, `nextActions`. With `GITHUB_STEP_SUMMARY`
+  set, the same table + contract JSON is appended to the CI job summary.
+- A re-take (`--update-baseline`) always journals timestamp+note+sha256 to `baseline.log`
+  next to the baseline; pass `--note "<why>"` so the justification is reviewable.
+- Profiles: `strict`, `relaxed`, `a11y`, `performance`, `layout-only`, `ux`; named profiles
+  in `.layoutguard.json`.
+- `wtf-desktop-ui-audit rules` — all rule IDs with descriptions (the prescription source);
+  `wtf-desktop-ui-audit doctor` — environment problems; `wtf-desktop-ui-audit schema` — config schema URL.
 
-| Command | 0 | 1 |
-|---|---|---|
-| `check` | no issues at all | **any issue found** (even warnings) |
-| `check --baseline <p>` | no issues ADDED vs baseline (first run captures it) | issues were added |
-| `check-wpf` | no errors | any **Error**-severity issue |
-| `diff <before> <after>` | no issues added | issues were added |
+## Render matrix and pixels
 
-Baseline-gated pipelines gate directly on `check --baseline` — no `continue-on-error`
-juggling needed; the baseline tolerates pre-existing issues and only regressions fail:
-
-```yaml
-- name: Layout gate
-  run: wtf-desktop-ui-audit check bin/Release/net8.0-windows/MyApp.dll --baseline .layoutguard/baseline.json
+```bash
+wtf-desktop-ui-audit check app.dll --dpi 96,120,144 --pseudo-locale   # scaling + localization overflow
+wtf-desktop-ui-audit check app.dll --screenshot shots/                # PNGs for visual review
+wtf-desktop-ui-audit check app.dll --visual                           # OCR/pixel pass (needs "visual" in .layoutguard.json)
+wtf-desktop-ui-audit snapshot capture MainForm app.dll                # pixel baselines (.layoutguard/baselines)
+wtf-desktop-ui-audit snapshot compare MainForm app.dll --tolerance 0.01
 ```
 
-A `"baseline"` key in `.layoutguard.json` makes a plain `check` gate the same way.
-After fixing errors, review the printed diff, then re-take with `--update-baseline --note "<why>"` (journaled to `baseline.log`)
-(full-assembly runs only). `check` exits 1 with 1 instead of gating when you want a
-raw run; use `diff <before> <after>` for standalone two-file comparisons (SARIF
-uploads still work: `--format sarif --output x.sarif` + codeql action).
-Requires a `windows-latest` runner (real controls, WPF/WinForms).
+`--screenshot` PNGs are readable by multimodal agents — look at them when geometry rules
+are silent but the human says "it looks wrong".
 
-## Commands (all verified; there is NO `scan`, NO `--report-file` — it's `--output`)
+## Fixing issues
 
-| Command | What it does |
-|---|---|
-| `check <dll> [--format console\|json\|html\|sarif\|junit\|github-actions\|gitlab] [--output p] [--visual] [--baseline p] [--update-baseline] [--note t]` | check every public Form in the assembly; `--baseline` gates on ADDED issues; `json` carries the agent-contract v1 block |
-| `check-wpf <xaml> [--format console\|summary\|json\|sarif] [--exclude-rules <ids>] [--no-tab-expansion]` | parse XAML (STA; `x:Class`/event handlers stripped automatically) and run WPF rules |
-| `diff <before> <after>` \| `diff --against <baseline> <current>` | issue-level diff, input JSON or SARIF (auto-detected by content), keyed by RuleId+ControlName (multiset) |
-| `trend [--runs N]` | history table from `.layoutguard/metrics.json` |
-| `fix <file.cs\|dir> [--diff\|--apply\|--dry-run]` | Roslyn CodeFix for WFL001–WFL005, UX001, A11y009 on **source files**; `--diff` previews a unified diff and never writes, `--apply` writes |
-| `report <json> --output <html>` | HTML report from a saved JSON report |
-| `snapshot capture\|compare\|update <name> <dll>` | pixel baselines in `.layoutguard/baselines` |
-| `init` / `rules` / `profiles` / `doctor` / `schema` / `--version` | config, rule list, diagnostics |
+1. Read the issue's `ruleId` + `FIX:` suggestion in the report.
+2. Mechanical patterns (fixed widths in flow panels, manual Location in TLP) — `fix --diff`
+   then `fix`. The fixer rewrites real source via Roslyn; still show the diff.
+3. Anything else — edit by hand per the rule's prescription, then re-run `check`.
+4. Never mark an issue as ignored by deleting a rule from the config without the human's OK.
 
-`check` auto-appends a per-form record (errors/warnings/controls/renderTimeMs) to
-`.layoutguard/metrics.json` (next to `.layoutguard.json` if found, else cwd) —
-that is what `trend` reads. No flag needed to enable it.
+## Gotchas
 
-## Programmatic API
-
-```csharp
-var report = LayoutChecker.Check<MyForm>();      // or await CheckAsync<T>()
-report.AssertPass();                             // throws on Error/Warning
-foreach (var i in report.Issues)
-    Console.WriteLine($"[{i.RuleId}] {i.Detail}");   // property is Detail, not Description
-```
-
-Never call `LayoutChecker.Check()` from an existing STA thread — it spawns its own
-message loop. The generic `Check<T>()` needs a public parameterless-ctor Form subclass.
-
-## Configuration — `.layoutguard.json`
-
-```json
-{ "version": "2.0",
-  "rules": { "L001": { "severity": "error" }, "A11y001": { "enabled": false } },
-  "ignores": { "controls": ["statusStrip1"] } }
-```
-
-Discovered upward from cwd. Analyzers ship as a NuGet package
-(`Wtf.DesktopUiAudit.Analyzers`) — reference it and WFL001–WFL005 fire at build time.
-
-## Common mistakes
-
-- Suggesting `dotnet tool install` or `scan` — neither exists.
-- Using `--report-file` — the flag is `--output`.
-- Hand-rolling check + `continue-on-error` + `diff` for a baseline gate — `check --baseline`
-  is the gate; `--update-baseline --note "<why>"` re-takes it after fixes.
-- Diffing SARIF produced by another tool — `SarifReporter.Parse` round-trips *this*
-  tool's SARIF; other producers may not map annotations back to control names.
-- Reading WPF control state from a foreign thread — thread affinity; the inspectors
-  already run on the owning dispatcher, don't wrap them in your own STA hop.
+- `check` needs a built DLL whose Forms have parameterless ctors (or the factory convention);
+  DI-constructed Forms are skipped with a stderr note — that is expected, not a bug.
+- DPI is emulated via font scale (headless CI cannot set process DPI).
+- `--visual` runs once per form and only when every variant is error-free; it is slow.
+- Old serialized snapshots without `TabIndex` make tab-order rules (A11y001, UX001)
+  silently skip — recapture the snapshot after upgrading.
+- `check-wpf` materializes inactive tabs by switching `TabItem`s (the app's
+  `SelectionChanged` handlers run during the check); pass `--no-tab-expansion` to
+  check only the active tab.

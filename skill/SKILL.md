@@ -43,6 +43,12 @@ wtf-desktop-ui-audit fix <file.cs|dir>                             # apply (show
 
 - Exit codes: 0 clean/gate passed, 1 issues or usage error. `--fail-on error` keeps CI
   green over warnings; default fails on any issue.
+- `--format json`'s `report.json` also carries an **agent-contract v1** block: stable
+  `findingKey` per finding (same sha256 scheme as the web sibling wtf-web-ui-audit),
+  normalized `severity`, `fixable`, `counts`, `nextActions`. With `GITHUB_STEP_SUMMARY`
+  set, the same table + contract JSON is appended to the CI job summary.
+- A re-take (`--update-baseline`) always journals timestamp+note+sha256 to `baseline.log`
+  next to the baseline; pass `--note "<why>"` so the justification is reviewable.
 - Profiles: `strict`, `relaxed`, `a11y`, `performance`, `layout-only`, `ux`; named profiles
   in `.layoutguard.json`.
 - `wtf-desktop-ui-audit rules` — all rule IDs with descriptions (the prescription source);
