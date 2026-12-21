@@ -1,0 +1,7 @@
+# Secret scan on every commit (global rule: secret-scan the staged diff).
+# Version pinned here so local and CI hooks cannot drift.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
