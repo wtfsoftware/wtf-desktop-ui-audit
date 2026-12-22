@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    groups:
+      # One PR for all nuget bumps: dependabot used to split interlocked
+      # package sets (e.g. Microsoft.CodeAnalysis.*, Avalonia.*) across PRs,
+      # and each half-branch failed restore with NU1107/NU1608.
+      all-nuget:
+        patterns:
+          - "*"
 
   - package-ecosystem: github-actions
     directory: "/"
