@@ -20,5 +20,6 @@
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0" />
   </ItemGroup>
 </Project>
