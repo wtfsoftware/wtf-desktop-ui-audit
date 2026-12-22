@@ -96,6 +96,17 @@ LayoutChecker.Check<Form>()          ← public entry point
     harness: bare unit-test processes have no `IFontManagerImpl`, so anything touching text layout must
     boot the platform first.
 
+12. **Avalonia 12+ objects are thread-affine even headless.** Since v12 every `AvaloniaObject` captures
+    the constructing thread's Dispatcher (v11 skipped the access check when no `Application` was running),
+    so a dedicated STA worker can no longer touch caller-owned controls ("a different thread owns it").
+    The inspector walk runs inline on the calling thread — the only thread guaranteed to own the control;
+    the `timeoutSeconds` parameters are API-compat only (inert since the inline move).
+13. **The release zip is content-gated after every dependency bump.** Avalonia 12 pulled native
+    `libSkiaSharp.pdb` and `libHarfBuzzSharp.pdb` (~100 MB) into publish output and Compress-Archive took
+    everything, roughly doubling the shipped zip; the Zip step drops native `lib*.pdb` (no consumer
+    attaches) while managed PDBs stay for stack-trace line numbers. After a dependency upgrade, check the
+    archive's file list and size against the previous release.
+
 ## Planning
 
 See `PLAN.md` for the full phase plan, severity classifications, and usage examples. It is the authoritative roadmap — follow it when implementing new rules, CLI commands, or autofixers. Session findings, deferred fixes and disproven claims go to `docs/plans/MASTER.md`.
